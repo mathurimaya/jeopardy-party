@@ -1,0 +1,8 @@
+# Stride working artifacts and credentials (never commit)
+.stride/
+.stride-env-cache
+.stride-changed-files.json
+.stride-diff-upload-state
+.stride-dirty-baseline
+.stride_auth.md
+.exploratory/
