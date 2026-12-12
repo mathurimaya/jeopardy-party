@@ -59,9 +59,9 @@ Real values live only in Vercel: **Project eureka → Settings → Environment V
 
 After changing a setting, redeploy: Deployments → latest → ⋯ → **Redeploy**.
 
-### Custom domain: the one DNS record at Squarespace
+### Custom domain: the eureka DNS record at Squarespace
 
-The domain stays at Squarespace (no transfer). Add exactly **one** record:
+The domain stays at Squarespace (no transfer). The site itself needs exactly **one** record (the other custom records there, on `resend._domainkey`, `send`, `rsend` and `_dmarc`, send sign-in emails: see "Host sign-in" below, and don't remove them):
 
 | Type | Host | Data / Points to |
 |---|---|---|
@@ -94,23 +94,29 @@ The database structure and its security rules live in `supabase/migrations/`, on
 
 Hosts sign in at `/sign-in` with their email: no passwords. Only approved emails (see below) get a link; everyone else sees the same "check your email" message, so the page never reveals who the hosts are. Signed-out visitors to `/games` are sent to sign-in.
 
-These Supabase settings must be in place or the links won't work (do them once):
+These settings must be in place or the links won't work (all done once, in dashboards; no keys go in this repo):
 
-1. **Authentication > URL Configuration**
+1. **Supabase > Authentication > URL Configuration**
    - **Site URL:** `https://eureka.mathurimaya.com`
-   - **Redirect URLs:** add `https://eureka.mathurimaya.com/auth/callback` and `http://localhost:3000/auth/callback`
-2. **Email templates (needs custom SMTP first).** Supabase only lets you edit templates once a custom email sender is set up. Until then, its standard link works, but only when opened in the **same browser** that requested it: on a phone, request the link in Safari or Chrome and open the email in the built-in Mail app (the Gmail app opens links in its own browser, where they fail). Once custom SMTP is on, in both **Magic link** and **Confirm signup**, replace the link with:
+   - **Redirect URLs:** `https://eureka.mathurimaya.com/auth/callback` and `http://localhost:3000/auth/callback`
+2. **Email sender: Resend** (free plan: 100 emails/day, 3,000/month)
+   - In Resend, the domain `mathurimaya.com` is verified. Its DNS records sit at Squarespace (Domains > mathurimaya.com > DNS > Custom records) on `resend._domainkey`, `send`, `rsend` and `_dmarc` only, so the main site forwarding and the `eureka` record are unaffected. Don't turn on Resend "Receiving" for this domain.
+   - Resend API key `supabase-auth`: **Sending access** only, restricted to the `mathurimaya.com` domain.
+   - **Supabase > Authentication > Emails > SMTP Settings:** custom SMTP on; sender `eureka@mathurimaya.com`, name `Eureka!`, host `smtp.resend.com`, port `465`, username `resend`, password = that API key.
+3. **Supabase > Authentication > Emails > Templates:** in both **Confirm signup** and **Magic Link**, the button links to:
 
    ```html
    <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Eureka!</a>
    ```
 
-   Then links work in any browser, including a mail app's own.
+   This link works in any browser, including a phone mail app's own (e.g. the Gmail app).
 
 Things to know:
 
-- Supabase's built-in email sender only sends **2 emails per hour** for the whole project, and only to members of the Supabase team (you). Avoid repeated test sends before a game. **Other hosts can't sign in until a custom email sender (SMTP) is set up.**
+- To let a new host in, add their email to the approved list (next section). They then sign in at `/sign-in`; nobody else needs a Supabase account.
+- Supabase limits auth emails (about 30 per hour with custom SMTP; see Authentication > Rate Limits). A host can request a new link once every 60 seconds.
 - A link works once and expires after an hour. An old link shows a friendly "expired" message with the form to get a new one.
+- If the Resend key is ever exposed, delete it in Resend, create a new **Sending access** key restricted to `mathurimaya.com`, and paste it into Supabase's SMTP password.
 - **Sign out** is on My Games.
 
 ## Approving a new host
