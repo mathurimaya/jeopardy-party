@@ -6,3 +6,30 @@
 .stride-dirty-baseline
 .stride_auth.md
 .exploratory/
+
+# Local env files: real secrets live here (never commit). The example is safe.
+.env*
+!.env.example
+
+# dependencies
+/node_modules
+
+# next.js build output
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# tests
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+.vercel
