@@ -79,6 +79,17 @@ Leave every other record at Squarespace as it is. Plain `http://` visits are red
 
 Vercel's Hobby plan is for non-commercial use only. Before Eureka! takes payments, upgrade to Vercel Pro (about $20/month) or move to a host that allows commercial use (see `docs/requirements.md` §7).
 
+## Database (Supabase)
+
+The database structure and its security rules live in `supabase/migrations/`, one numbered SQL file per change, applied in order. Every table has row-level security, so a host can only ever see and change their own games. Signed-out visitors get no access.
+
+**Applying a new migration** (until we set up the Supabase command-line tool):
+1. In Supabase, open **SQL Editor** and choose **New query**.
+2. Paste the whole migration file and click **Run**. It should say "Success. No rows returned".
+3. In **Table Editor**, each new table should appear without an "RLS disabled" warning.
+
+`npm test` runs each migration in a throwaway in-memory database (`tests/db/`) and checks the security rules. For example, it checks that one host can't read or change another host's games.
+
 ## Project layout
 
 ```
