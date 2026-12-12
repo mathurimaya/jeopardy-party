@@ -15,9 +15,20 @@ export async function createTestDb(): Promise<PGlite> {
   return db;
 }
 
-/** Create a host account (as the database owner). */
-export async function createUser(db: PGlite, id: string, email: string): Promise<void> {
-  await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+/** Add an email to the host allowlist (as the database owner, like the Table Editor). */
+export async function approveEmail(db: PGlite, email: string): Promise<void> {
+  await db.query("insert into approved_host_emails (email) values ($1)", [email]);
+}
+
+/** Create an account the way Supabase Auth does: as supabase_auth_admin. */
+export async function createUser(db: PGlite, id: string, email: string | null): Promise<void> {
+  await db.exec("reset role");
+  await db.exec("set role supabase_auth_admin");
+  try {
+    await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+  } finally {
+    await db.exec("reset role");
+  }
 }
 
 /** Act as a signed-in host: role `authenticated` with that user's JWT subject. */

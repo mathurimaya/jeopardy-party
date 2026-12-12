@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { actAs, actAsAnon, actAsOwner, createTestDb, createUser } from "../db/pglite";
+import { actAs, actAsAnon, actAsOwner, approveEmail, createTestDb, createUser } from "../db/pglite";
 
 const HOST_A = "00000000-0000-4000-8000-00000000000a";
 const HOST_B = "00000000-0000-4000-8000-00000000000b";
@@ -38,6 +38,8 @@ async function count(table: string): Promise<number> {
 
 beforeAll(async () => {
   db = await createTestDb();
+  await approveEmail(db, "a@example.com");
+  await approveEmail(db, "b@example.com");
   await createUser(db, HOST_A, "a@example.com");
   await createUser(db, HOST_B, "b@example.com");
 }, 60_000);
@@ -52,10 +54,20 @@ describe("schema", () => {
   it("creates all four tables with row-level security enabled", async () => {
     const result = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class
-       where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
+       where relnamespace = 'public'::regnamespace and relkind = 'r'
+         and relname = any($1) order by relname`,
+      [[...TABLES]],
     );
     expect(result.rows.map((r) => r.relname).sort()).toEqual([...TABLES].sort());
     for (const row of result.rows) expect(row.relrowsecurity, row.relname).toBe(true);
+  });
+
+  it("has row-level security on every table in public (including future ones)", async () => {
+    const result = await db.query<{ relname: string }>(
+      `select relname from pg_class
+       where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity`,
+    );
+    expect(result.rows.map((r) => r.relname)).toEqual([]);
   });
 
   it("gives signed-out visitors no access to any table", async () => {

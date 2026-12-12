@@ -90,6 +90,24 @@ The database structure and its security rules live in `supabase/migrations/`, on
 
 `npm test` runs each migration in a throwaway in-memory database (`tests/db/`) and checks the security rules. For example, it checks that one host can't read or change another host's games.
 
+## Approving a new host
+
+Host accounts are invite-only. Only emails on the **approved_host_emails** list can create an account. Anyone else is refused, even if they try to go around the app. Add **your own email first**, or you won't be able to sign in either.
+
+To approve someone:
+1. In Supabase, open the **Eureka!** project and choose **Table Editor** in the left sidebar.
+2. Click the **approved_host_emails** table.
+3. Click **Insert**, then **Insert row**.
+4. In **email**, type their address, e.g. `friend@example.com`. Capitals and extra spaces are fine; it's stored lowercase. Leave **created_at** empty, and it fills itself in.
+5. Click **Save**. They can now sign in with that email.
+
+Good to know:
+- **One row per address.** `jane+party@example.com` and `jane@example.com` count as different emails.
+- **Errors:** if Supabase says "duplicate key", that email is already approved. If it mentions "email_format", check the address for typos.
+- **Removing someone:** delete their row. That stops new sign-ups with that email but doesn't delete an account that already exists. To remove an account too, go to **Authentication → Users**.
+- **Keep emails out of git.** Never put real email addresses in code or migration files. The list lives only in Supabase.
+- **Opening sign-up later:** when public sign-up arrives (with paid plans, after the MVP), it's a change in one place, `src/lib/auth/allowlist.ts`, plus the matching database rule in `supabase/migrations/0002_approved_host_emails.sql`.
+
 ## Project layout
 
 ```

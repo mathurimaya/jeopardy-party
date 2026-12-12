@@ -1,5 +1,5 @@
 /**
- * Database row types, matching supabase/migrations/0001_games_schema.sql.
+ * Database row types, matching the SQL files in supabase/migrations/.
  * Keep in step with the migrations (or regenerate with `supabase gen types`).
  * Shape follows Supabase's generated `Database` type so the clients are typed.
  */
@@ -75,6 +75,12 @@ export type GameFinalRoundInsert = Insert<
   "id" | "category" | "clue_text" | "answer" | "created_at" | "updated_at"
 >;
 
+export type ApprovedHostEmailRow = {
+  /** Stored trimmed and lowercase. */
+  email: string;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -125,6 +131,12 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      approved_host_emails: {
+        Row: ApprovedHostEmailRow;
+        Insert: Pick<ApprovedHostEmailRow, "email"> & Partial<Pick<ApprovedHostEmailRow, "created_at">>;
+        Update: Partial<ApprovedHostEmailRow>;
+        Relationships: [];
       };
     };
     Views: Record<never, never>;
