@@ -1,0 +1,875 @@
+{
+  "source_spec": "docs/ideation/2026-12-12T172245-eureka-mvp-requirements.md",
+  "source_spec_sha256": "86954b7d0959727b52980e0c3970615215cdb9b5a1302d99c578abd114d0e847",
+  "decomposition_notes": "This is a revised single-goal batch for the 'Dec 14 · Player flow & buzzer' surface. It covers only the player's phone and is built on top of the sibling goal 'Dec 14 · Host & TV game flow'. That goal owns supabase/migrations/0003_live_sessions.sql (live_sessions, session_players, session_final_entries); the game engine src/lib/game/engine.ts, which covers buzz, judging, scoring, Double Eureka! and Final Round rules; src/lib/game/join-code.ts plus the QR code; the store, projection and live-session hook (src/lib/game/store.ts, projection.ts, use-live-session.ts), including the server entry points for buzz, Double Eureka! wager, final wager and final answer, and a dev-only simulation helper; and all host and TV screens. This goal does not repeat any of that. It has no players, buzzes or wagers migration and no second rules module. CROSS-GOAL CLAIM ORDER: claim this goal only after the sibling's 0003 migration and its 'session state store, host actions and answer-free realtime projection' task have landed in main. Task 0 (fun names) can start earlier because it is a pure module. Task 1's migration must be numbered after 0003_live_sessions.sql. Tasks 2-3 insert into and read session_players. Tasks 5-8 subscribe to the sibling's per-session realtime projection and call its entry points through thin player server actions that work out who the player is from the device cookie. Task 4 adds confirm/deny rejoin buttons to the sibling's control panel, so it also needs that panel in main. Task 2's join URL must match the path the sibling's QR task encodes. Paths under src/app/join, src/components/player, src/lib/game/names.ts, src/lib/game/player-session.ts and the control panel are proposed. Only src/app/games/page.tsx exists today, and the sibling files are not built yet. Grounded: the patterns in src/lib/supabase/admin.ts, src/lib/auth/session.ts, src/app/(auth)/sign-in/actions.ts, tests/db/pglite.ts and tests/unit/db-schema.test.ts, and the npm scripts (test, typecheck, lint, test:e2e) from package.json.",
+  "goals": [
+    {
+      "created_by_agent": "Claude Opus 5.5",
+      "title": "Build the player phone surface: join, rejoin, buzzer, wagers and Final Round answers",
+      "type": "goal",
+      "complexity": "large",
+      "priority": "critical",
+      "needs_review": false,
+      "why": "For the Dec 14 test, every guest must join from their phone via QR or code without help and with no account, buzz in fairly, and enter wagers and Final Round answers. The game engine, live session state and host/TV screens are built by the sibling goal; without a player surface on top of them, nobody can play.",
+      "what": "Add /join and /join/[code] with name entry and a random fun-name button. Add a joinGame server action that inserts into the sibling's session_players and handles late join at $0, and a hashed device ID kept in an httpOnly cookie. Add rejoin: the same phone gets back in automatically, and a new phone stays pending until the host confirms, with a small pending-rejoin migration, host confirm/deny server functions and control-panel buttons. Add a phone shell that subscribes to the sibling's answer-free realtime projection and re-syncs on wake. Add a BUZZ button, a Double Eureka! wager form, Final Round wager and answer forms that call the sibling's entry points, sitting-out and results screens, and a Playwright phone end-to-end spec.",
+      "where_context": "src/app/join/ (proposed), src/components/player/ (proposed), src/lib/game/names.ts and src/lib/game/player-session.ts (proposed), supabase/migrations/ (new migration after 0003_live_sessions.sql), sibling host control panel (proposed path), tests/unit/, tests/e2e/",
+      "description": "Players never sign in. A player is identified only by a random device ID: the raw value lives in an httpOnly cookie and only its hash is stored in session_players. Every player action is a server action that maps the cookie to an active, non-removed player and then calls the sibling's entry point. Those entry points validate session, player and phase and decide the buzz winner atomically. Phones read only the sibling's public projection, which carries no answers, plus the player's own data. Wager limits and Final Round eligibility come from the sibling's engine.ts; do not write a second rules module. Design for 1 to 10 players, and make sure 1 player works fully.",
+      "acceptance_criteria": "A player can join by scanning the QR code or by typing the game code, then entering a name or tapping the random fun-name button\nThe waiting room shows 'You're in! Waiting for host…' and the phone follows the game through how-to-play, rounds, Final Round and results without a manual refresh\nThe BUZZ button shows locked / open / you buzzed first / someone else got it, based on the projection, and the winner is the one the sibling's server-side claim picks\nOnly the player who picked a Double Eureka! sees the wager form; Final Round players above $0 enter a wager and then type an answer within 60 seconds; players at $0 or below see 'You're sitting out this round'\nLate joiners start at $0; the same phone rejoins automatically with name and score kept; a new phone with the same name waits until the host confirms on the control panel\nPending, unknown and removed devices are rejected by the server on every player action\nPhones never receive clue answers\nA 1-player game can be joined and played end to end on a phone",
+      "pitfalls": [
+        "Do not create player, buzz, wager or final-answer tables: session_players and session_final_entries come from the sibling's 0003_live_sessions.sql",
+        "Do not reimplement buzz ordering, scoring, wager limits or Final Round eligibility; call the sibling's entry points and reuse engine.ts rules",
+        "Do not build a second realtime channel or projection; consume the sibling's use-live-session.ts and projection.ts",
+        "Phones sleep between clues: always re-sync from the server when the page becomes visible again, never trust a stale subscription",
+        "Agree the /join/<code> path with the sibling's QR task so scanning lands on the name page"
+      ],
+      "tasks": [
+        {
+          "title": "Add fun-name generator and display-name validation module",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Create a pure TypeScript module that makes random fun names (adjective + noun word lists, original and family-friendly) and normalizes and validates player display names: trim, collapse whitespace, enforce a length limit that matches the display_name rule in the sibling's session_players table, and compare case-insensitively.",
+          "why": "Guests must join without help. A one-tap random name removes friction, and one shared validator keeps the join form and the server action consistent.",
+          "what": "src/lib/game/names.ts exporting randomFunName, normalizeDisplayName and namesMatch, with unit tests.",
+          "where_context": "src/lib/game/, tests/unit/",
+          "acceptance_criteria": "randomFunName returns a non-empty name within the display-name length limit and accepts an injectable random source for tests\nrandomFunName can avoid names already taken in the session\nnormalizeDisplayName trims and collapses whitespace and returns an error for empty or too-long names\nnamesMatch compares names case-insensitively after normalization\nWord lists contain no TV-show trademarks and no offensive words",
+          "patterns_to_follow": "Pure, dependency-injected helpers like src/lib/auth/email.ts and requestMagicLink in src/lib/auth/magic-link.ts\nUnit test layout like tests/unit/allowlist.test.ts",
+          "pitfalls": [
+            "Keep the module free of Supabase and React imports so the client and the server can both use it",
+            "Match the length limit to the display_name constraint in the sibling's 0003_live_sessions.sql; if that migration has none, use the same constant on the client and the server"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/names.ts",
+              "note": "proposed — new name rules module",
+              "position": 0
+            },
+            {
+              "file_path": "tests/unit/names.test.ts",
+              "note": "proposed — unit tests",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/auth/email.ts",
+              "note": "Existing pure-helper pattern reference",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/names.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run lint",
+              "expected_result": "No lint errors",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Deterministic output with a seeded random source",
+              "Avoids taken names",
+              "Normalization and length errors",
+              "Case-insensitive matching"
+            ],
+            "integration_tests": [
+              "None — pure module; the join task covers integration"
+            ],
+            "manual_tests": [
+              "Generate around 20 names and check they read as fun and clean"
+            ],
+            "edge_cases": [
+              "All generated candidates taken",
+              "Emoji and non-Latin names count length sensibly",
+              "Leading and trailing whitespace"
+            ],
+            "coverage_target": "100% of branches in names.ts"
+          },
+          "security_considerations": [
+            "Display names are untrusted input shown on the TV, host panel and other phones. Validation here caps their length, and rendering must rely on React escaping (never dangerouslySetInnerHTML)"
+          ]
+        },
+        {
+          "title": "Add pending rejoin requests migration after live sessions",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add a small migration, numbered after 0003_live_sessions.sql, for new-phone rejoin requests. The table stores session, target session_players row, the hash of the requesting device's ID, requested_at, and a resolution (pending / approved / denied) with resolved_at. Allow at most one pending request per target player. Enable RLS so hosts can read and resolve requests for sessions of their own games, following the sibling's ownership policies. Grant to authenticated and service_role only. Also confirm that session_players stores the device token as a hash (a hash column with a lookup index); if the sibling stored the raw token, add the hash column here and coordinate.",
+          "why": "Taking over a dropped player's spot from a new phone requires host confirmation so nobody can steal another player's score, and that pending state must survive page reloads.",
+          "what": "New SQL migration, matching TypeScript row types, and PGlite RLS and grant tests.",
+          "where_context": "supabase/migrations/, src/lib/types/db.ts, tests/unit/",
+          "acceptance_criteria": "The migration runs cleanly after 0003_live_sessions.sql and references live_sessions and session_players with on delete cascade\nA partial unique index allows at most one pending request per target player\nOnly a hash of the device ID is stored, never the raw value\nRLS: a host can select and update requests only for sessions of games they own; anon has no privileges\nAll privileges are revoked first, then only the needed ones are granted to authenticated and service_role\nsrc/lib/types/db.ts has the new row type and the db-types test passes",
+          "patterns_to_follow": "Follow supabase/migrations/0001_games_schema.sql for the header comment, constraints, set_updated_at trigger, RLS and the revoke-then-grant block\nMirror the host-ownership policies the sibling's 0003_live_sessions.sql uses for session_players\nTests with createTestDb, actAs and actAsAnon from tests/db/pglite.ts, as in tests/unit/db-schema.test.ts",
+          "pitfalls": [
+            "Auto-grant is off in this Supabase project: without explicit grants even service_role cannot read the table",
+            "Do not duplicate any column or table from 0003_live_sessions.sql",
+            "The pending request must not create a session_players row; the new device stays unbound until the host approves"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "supabase/migrations/0004_session_rejoin_requests.sql",
+              "note": "proposed — new migration; must be numbered after the sibling's 0003_live_sessions.sql",
+              "position": 0
+            },
+            {
+              "file_path": "supabase/migrations/0003_live_sessions.sql",
+              "note": "proposed — owned by the sibling goal; referenced, not edited unless coordinating the device-token hash",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/types/db.ts",
+              "note": "Add the rejoin request row type",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/db-rejoin.test.ts",
+              "note": "proposed — RLS, uniqueness and grant tests",
+              "position": 3
+            },
+            {
+              "file_path": "tests/db/pglite.ts",
+              "note": "Existing PGlite test helpers",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/db-rejoin.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/db-types.test.ts",
+              "expected_result": "All tests pass",
+              "position": 1
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Second pending request for the same player is rejected",
+              "Approved or denied requests do not block a new pending one"
+            ],
+            "integration_tests": [
+              "Under actAsAnon all access is denied",
+              "Host A cannot read or resolve requests for host B's session",
+              "Cascade delete from live_sessions removes requests"
+            ],
+            "manual_tests": [
+              "Apply the migration to Supabase and confirm in the dashboard that RLS is on and anon has no grants"
+            ],
+            "edge_cases": [
+              "Request targeting a removed player",
+              "Session deleted while a request is pending"
+            ],
+            "coverage_target": "Every constraint, policy and grant exercised by a test"
+          },
+          "security_considerations": [
+            "Anon must have zero privileges; players reach this table only through server actions",
+            "Store only the device ID hash so leaked rows cannot be replayed to impersonate a player",
+            "RLS must tie resolution rights to game ownership so only the owning host can approve a takeover"
+          ]
+        },
+        {
+          "title": "Build join pages and joinGame action with device cookie and late join",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Add a public /join page for typing the game code and a /join/[code] page (the QR target) for name entry, with the random fun-name button and the name used last time on this device pre-filled from localStorage. The joinGame server action normalizes the code with the sibling's join-code helpers and finds the live session. It validates the name with names.ts and generates a cryptographically random device ID. It inserts a session_players row at $0 that stores only the ID's hash, and sets the raw ID in an httpOnly cookie scoped to that session. Joining works in any phase except a finished game. Repeated wrong codes are slowed down. A name that is already taken returns a 'taken' result the rejoin task builds on.",
+          "why": "Success requires every guest to join via QR or code without help, at any time, with no account.",
+          "what": "Join pages, a joinGame server action, and a server-only player-session helper that maps cookies to players.",
+          "where_context": "src/app/join/ (proposed), src/lib/game/player-session.ts (proposed), src/lib/supabase/admin.ts, src/lib/game/join-code.ts (sibling), src/lib/auth/redirect.ts",
+          "acceptance_criteria": "Entering a valid code (case-insensitive, trimmed) leads to name entry; an unknown or finished game shows a friendly error\n/join/[code] works directly from the URL the sibling's QR encodes\nThe random fun-name button fills the field; the previous name on this device is pre-filled\nA successful join inserts one session_players row at $0 with only the device ID hash, sets an httpOnly, Secure, SameSite=Lax cookie and shows the waiting room\nJoining mid-game lands on the current phase\nRepeated wrong-code attempts from one client are throttled\nplayer-session.ts exports a server-only function that resolves the cookie to an active, non-removed player of a given session or returns null\n/join stays public: isHostRoute does not match it and the proxy does not redirect it",
+          "patterns_to_follow": "Server actions and form state like src/app/(auth)/sign-in/actions.ts and sign-in-form.tsx\nServer-only database access via createAdminClient in src/lib/supabase/admin.ts\nInjectable dependencies for tests as in requestMagicLink (src/lib/auth/magic-link.ts)\nUse the sibling's src/lib/game/join-code.ts for code normalization; do not write a second one",
+          "pitfalls": [
+            "Never import createAdminClient or player-session.ts into a client component",
+            "Put the device ID in an httpOnly cookie, not localStorage; localStorage holds only the name for pre-fill",
+            "If the sibling's insert path for session_players is a store function, call it instead of writing raw inserts"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/join/page.tsx",
+              "note": "proposed — game code entry page",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/page.tsx",
+              "note": "proposed — QR target and name entry",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/join/[code]/actions.ts",
+              "note": "proposed — joinGame server action",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/game/player-session.ts",
+              "note": "proposed — device ID generation, hashing, cookie handling and cookie-to-player lookup",
+              "position": 3
+            },
+            {
+              "file_path": "src/lib/game/join-code.ts",
+              "note": "proposed — owned by the sibling goal; reused for code normalization",
+              "position": 4
+            },
+            {
+              "file_path": "src/lib/supabase/admin.ts",
+              "note": "Existing server-only admin client",
+              "position": 5
+            },
+            {
+              "file_path": "src/lib/auth/redirect.ts",
+              "note": "Confirm isHostRoute does not cover /join",
+              "position": 6
+            },
+            {
+              "file_path": "tests/unit/join-actions.test.ts",
+              "note": "proposed — joinGame and cookie lookup tests",
+              "position": 7
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/join-actions.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Launch a game as host, scan the TV QR code with a phone, tap the random-name button and join",
+              "expected_result": "Phone shows the waiting room and the name appears in the TV lobby and on the host panel",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Valid code and name inserts one player at $0 and sets the cookie",
+              "Unknown or finished code returns an error",
+              "Taken name returns the taken result",
+              "Cookie lookup ignores removed players and other sessions"
+            ],
+            "integration_tests": [
+              "joinGame against PGlite with 0003 applied stores a hash, never the raw device ID"
+            ],
+            "manual_tests": [
+              "Join by typing the code on a second phone",
+              "Join mid-round and land on the current phase"
+            ],
+            "edge_cases": [
+              "Two players submitting the same name at the same moment",
+              "Code with a trailing space or lowercase",
+              "Many wrong codes in a row"
+            ],
+            "coverage_target": "All server-action and lookup branches covered"
+          },
+          "security_considerations": [
+            "Validate code and name on the server; never trust client validation",
+            "Generate the device ID with a cryptographically secure source, store only its hash, and set it as httpOnly, Secure, SameSite=Lax",
+            "Throttle repeated wrong-code attempts so join codes cannot be brute-forced",
+            "Join responses carry only public info (game title, phase), never clues or answers"
+          ]
+        },
+        {
+          "title": "Add same-phone auto rejoin, new-phone pending rejoin and host confirm/deny functions",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "When /join/[code] loads with a device cookie that player-session.ts resolves to a player in that session, skip name entry and return the player to their spot with name and score kept. When a new device submits a name that matches an existing non-removed player, create a pending rejoin request (task 1's table) holding the new device's ID hash, and show 'Waiting for the host to confirm'. Add confirmRejoin and denyRejoin server functions for the host. Approve replaces the player's device hash with the request's hash, which cuts off the old device, and marks the request approved. Deny marks it denied and the phone goes back to name entry. The phone checks the request status through the projection or by polling.",
+          "why": "Phones die, lock or close mid-party; players must keep their place, but nobody may take over someone else's score just by typing their name.",
+          "what": "Rejoin lookup on page load, a pending-request branch in joinGame, host-authorized confirmRejoin and denyRejoin, and the phone's pending screen.",
+          "where_context": "src/app/join/[code]/ (proposed), src/lib/game/player-session.ts (proposed), src/lib/auth/session.ts",
+          "acceptance_criteria": "Reopening the join link on the same phone returns the player with the same name and score\nA new phone entering an existing name creates one pending request and shows a waiting screen\nWhile pending, the new device resolves to no player, so the sibling's buzz, wager and answer entry points reject it\nconfirmRejoin moves the player to the new device; the old device's cookie no longer resolves\ndenyRejoin returns the new phone to name entry with a message\nconfirmRejoin and denyRejoin require a signed-in host who owns the game (getSignedInHost plus an ownership check)\nA cookie from another game's session never matches",
+          "patterns_to_follow": "Host authorization via getSignedInHost in src/lib/auth/session.ts\nServer action structure as in src/app/(auth)/sign-in/actions.ts\nWrites through the sibling's version-checked store in src/lib/game/store.ts when they touch session state",
+          "pitfalls": [
+            "Never auto-merge on a name match; host confirmation is the protection",
+            "A newer request for the same player replaces the older pending one, so the database's at-most-one-pending rule holds",
+            "Do not hand session_players rows to the pending device until approval"
+          ],
+          "dependencies": [
+            1,
+            2
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/player-session.ts",
+              "note": "proposed — rejoin lookup, pending request and confirm/deny logic",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/actions.ts",
+              "note": "proposed — rejoin branch in joinGame",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/join/[code]/page.tsx",
+              "note": "proposed — auto rejoin on load and pending screen",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/auth/session.ts",
+              "note": "Existing getSignedInHost for host authorization",
+              "position": 3
+            },
+            {
+              "file_path": "tests/unit/rejoin.test.ts",
+              "note": "proposed — rejoin tests",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/rejoin.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Join on phone A, close the tab, reopen the join link",
+              "expected_result": "Phone A returns to the game with the same name and score",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Matching cookie returns the existing player",
+              "Name match from a new device creates a pending request",
+              "confirmRejoin rebinds the hash and invalidates the old device",
+              "denyRejoin resolves the request as denied"
+            ],
+            "integration_tests": [
+              "confirmRejoin by a signed-out caller or a non-owner host is rejected",
+              "Pending device is rejected by the sibling's buzz entry point"
+            ],
+            "manual_tests": [
+              "Same-phone rejoin during a round on a real phone"
+            ],
+            "edge_cases": [
+              "Rejoin request for a player the host removed",
+              "Two new devices claiming the same name",
+              "Cookie from a previous game's session"
+            ],
+            "coverage_target": "All rejoin branches covered"
+          },
+          "security_considerations": [
+            "Confirm and deny must verify game ownership on the server; otherwise anyone could hijack a player's score",
+            "Pending devices must be blocked on the server: the cookie lookup resolves only bound, non-removed players",
+            "Swapping the hash on approval must cut off the old device right away"
+          ]
+        },
+        {
+          "title": "Add rejoin confirm and deny buttons to the host control panel",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "On the sibling goal's host control panel, show pending rejoin requests for the live session ('<name> wants to rejoin from a new phone') with Confirm and Deny buttons that call confirmRejoin and denyRejoin. The list updates live as requests arrive and clears once a request is resolved.",
+          "why": "The requirements say the control panel confirms rejoining players. The sibling goal's panel does not include these buttons, so without them a new-phone rejoin can never complete.",
+          "what": "A small pending-rejoins component mounted on the existing control panel.",
+          "where_context": "Sibling host control panel route (proposed path), src/components/host/ (proposed)",
+          "acceptance_criteria": "Pending requests for the current session appear on the control panel within a few seconds of the request\nConfirm calls confirmRejoin and the request disappears; the player's spot moves to the new phone\nDeny calls denyRejoin and the request disappears; the new phone returns to name entry\nThe component never appears on the TV display\nNo pending requests means no visible UI clutter",
+          "patterns_to_follow": "Follow the layout and component style of the sibling's control panel\nRead live data through the sibling's src/lib/game/use-live-session.ts or a host-only read; do not add a new public channel",
+          "pitfalls": [
+            "Pending request data is host-only; do not add it to the public projection that phones and the TV receive",
+            "Coordinate placement with the sibling goal so the panel layout is not reworked twice"
+          ],
+          "dependencies": [
+            3
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/host/pending-rejoins.tsx",
+              "note": "proposed — confirm/deny list component",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[id]/control/page.tsx",
+              "note": "proposed — the sibling goal's control panel route; actual path to be confirmed once it lands",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/pending-rejoins.test.ts",
+              "note": "proposed — component or action wiring tests",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/pending-rejoins.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Join as 'Sam' on phone A, then enter 'Sam' on phone B and press Confirm on the control panel",
+              "expected_result": "Phone B takes over Sam's spot with the score kept; phone A no longer controls it",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Repeat with phone C and press Deny",
+              "expected_result": "Phone C returns to name entry with a message",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Renders one row per pending request",
+              "Confirm and Deny call the right server functions with the request ID"
+            ],
+            "integration_tests": [
+              "End-to-end confirm through the panel updates the player's device binding"
+            ],
+            "manual_tests": [
+              "Confirm and deny flows on real phones during a round"
+            ],
+            "edge_cases": [
+              "Two requests at once",
+              "Request resolved in another host tab"
+            ],
+            "coverage_target": "Component render and button wiring covered"
+          },
+          "security_considerations": [
+            "Rejoin requests are visible only on the authenticated host panel, never on the TV or phones",
+            "Buttons rely on the server-side ownership checks in confirmRejoin and denyRejoin; hiding the UI is not the security boundary"
+          ]
+        },
+        {
+          "title": "Build player phone shell with waiting room, how-to-play, score, rank, sitting-out and results",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Build the in-game phone view that switches by the phase in the sibling's public projection. Views: waiting room ('You're in! Waiting for host…'), how-to-play (same rules as the TV, sized for a phone), in-round view (holds the buzzer slot, shows the player's own score and current rank), Final Round slot, a sitting-out screen for players at $0 or below (eligibility from engine.ts), a results screen with final score and place, and a removed-by-host screen. Subscribe through use-live-session.ts and re-fetch the projection on visibilitychange or reconnect.",
+          "why": "Players need to follow the game on their phone without refreshing, and sleeping phones must catch up the moment they wake.",
+          "what": "Phase-switching client components plus a small server function that returns the projection and the caller's own player ID from the cookie.",
+          "where_context": "src/app/join/[code]/ (proposed), src/components/player/ (proposed), src/lib/game/use-live-session.ts and projection.ts (sibling)",
+          "acceptance_criteria": "The phone moves through waiting room, how-to-play, rounds, Final Round and results as the host advances, with no manual refresh\nThe in-round view shows the player's own score (negative allowed) and current rank, worked out from the projection\nPlayers at $0 or below see 'You're sitting out this round' during the Final Round, using the engine's eligibility rule\nThe results screen shows final score and place; a removed player sees a friendly removed screen\nWhen the page becomes visible again or reconnects, state is re-fetched\nThe phone renders only projection data, and no clue answers appear",
+          "patterns_to_follow": "Subscribe via the sibling's src/lib/game/use-live-session.ts; do not open a separate channel\nReuse the engine's Final Round eligibility from src/lib/game/engine.ts\nBrand strings from src/lib/brand.ts\nPhone views from docs/requirements.md section 5c",
+          "pitfalls": [
+            "Do not read anything host-private from live_sessions; use only the public projection plus the cookie-resolved player ID",
+            "Do not drive phase changes from the phone's clock"
+          ],
+          "dependencies": [
+            2
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/player/player-view.tsx",
+              "note": "proposed — phase-switching client component",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/page.tsx",
+              "note": "proposed — renders the phone shell once joined",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/use-live-session.ts",
+              "note": "proposed — owned by the sibling goal; realtime subscription",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/game/projection.ts",
+              "note": "proposed — owned by the sibling goal; answer-free public state",
+              "position": 3
+            },
+            {
+              "file_path": "src/lib/brand.ts",
+              "note": "Existing brand constants",
+              "position": 4
+            },
+            {
+              "file_path": "tests/unit/player-view.test.ts",
+              "note": "proposed — phase mapping and rank tests",
+              "position": 5
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/player-view.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Join on a phone, lock it for a minute while the host advances to a round, then unlock",
+              "expected_result": "Phone shows the current round view with correct score and rank within a couple of seconds",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Phase-to-view mapping for every projection phase",
+              "Rank with ties and negative scores",
+              "Sitting-out shown at score 0 and below"
+            ],
+            "integration_tests": [
+              "Player state server function returns only projection data and the caller's own player ID"
+            ],
+            "manual_tests": [
+              "Walk a phone through every phase with the host panel",
+              "Lock and unlock the phone mid-round"
+            ],
+            "edge_cases": [
+              "Single-player game rank",
+              "Network drop then reconnect",
+              "Player removed by host mid-round"
+            ],
+            "coverage_target": "Phase mapping and rank logic fully covered"
+          },
+          "security_considerations": [
+            "Identify the player only through the server-side cookie lookup, never from an ID in the URL",
+            "Render only projection fields; if a field outside the projection appears, treat it as a leak to fix in the sibling's projection"
+          ]
+        },
+        {
+          "title": "Add BUZZ button wired to the sibling buzz entry point",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Add a playerBuzz server action that resolves the player from the device cookie (rejecting pending, unknown or removed devices) and calls the sibling's buzz entry point. That entry point validates phase and lockout and runs the atomic conditional-update claim that picks exactly one winner. Build the big BUZZ button with four states taken from the projection: locked, open, you buzzed first, and someone else got it (with the winner's name).",
+          "why": "Fair, undisputed buzzing is the core mechanic. The server already decides the winner; the phone must make buzzing instant and obvious.",
+          "what": "A thin player server action plus a buzzer component.",
+          "where_context": "src/app/join/[code]/actions.ts (proposed), src/components/player/buzzer.tsx (proposed), src/lib/game/store.ts (sibling)",
+          "acceptance_criteria": "The button shows locked when buzzers are closed or the player is locked out after an Incorrect, and open when buzzers are open\nTapping calls playerBuzz, which resolves the player from the cookie and calls the sibling's buzz entry point\nThe winner's phone shows 'you buzzed first'; others show 'someone else got it' with the winner's name\nPending, unknown and removed devices are rejected by playerBuzz\nThe button gives instant pressed feedback and ignores repeat taps until the result arrives",
+          "patterns_to_follow": "Call the sibling's buzz entry point in src/lib/game/store.ts; do not write any buzz ordering or database write here\nCookie-to-player resolution from src/lib/game/player-session.ts",
+          "pitfalls": [
+            "Never send client timestamps or let the phone decide it won; the projection is the source of truth",
+            "Do not optimistically show 'you buzzed first' before the projection confirms it"
+          ],
+          "dependencies": [
+            3,
+            5
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/player/buzzer.tsx",
+              "note": "proposed — BUZZ button with four states",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/actions.ts",
+              "note": "proposed — playerBuzz server action",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/store.ts",
+              "note": "proposed — owned by the sibling goal; buzz entry point with atomic claim",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/player-buzz.test.ts",
+              "note": "proposed — action and button state tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/player-buzz.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "With two phones, have the host open buzzers and both players tap at once",
+              "expected_result": "Exactly one winner is shown on both phones, the TV and the host panel",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Button state from projection for each of the four states",
+              "playerBuzz rejects pending, unknown and removed devices",
+              "playerBuzz forwards the resolved player to the entry point"
+            ],
+            "integration_tests": [
+              "Two concurrent playerBuzz calls produce one winner via the sibling's claim"
+            ],
+            "manual_tests": [
+              "Two- and three-phone buzz races on home Wi-Fi",
+              "1-player game: buzz, get judged, next clue"
+            ],
+            "edge_cases": [
+              "Double tap",
+              "Tap just after buzzers close",
+              "Reopen after Incorrect, with the wrong answerer locked out"
+            ],
+            "coverage_target": "All action branches and button states covered"
+          },
+          "security_considerations": [
+            "The player is identified only from the server-side cookie lookup, so nobody can buzz for someone else",
+            "Add light per-player rate limiting so a held-down or scripted button cannot flood the entry point"
+          ]
+        },
+        {
+          "title": "Add Double Eureka wager form wired to the sibling entry point",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "When the projection shows a Double Eureka! assigned to this player, show a wager form with the allowed range from the engine's Double Eureka! wager rule (in src/lib/game/engine.ts). Other phones show that a Double Eureka! is in play. A playerDoubleEurekaWager server action resolves the player from the cookie and calls the sibling's Double Eureka! wager entry point, which re-validates limits and phase. After locking, the phone shows the locked wager.",
+          "why": "Double Eureka! wagers are in the MVP rules, and only the player who picked the clue enters one, from their phone.",
+          "what": "A reusable wager form component and a thin server action.",
+          "where_context": "src/components/player/wager-form.tsx (proposed), src/app/join/[code]/actions.ts (proposed), src/lib/game/engine.ts and store.ts (sibling)",
+          "acceptance_criteria": "Only the assigned player sees the form; the range shown comes from the engine's rule\nSubmitting calls playerDoubleEurekaWager, which calls the sibling's entry point\nErrors from the entry point (out of range, wrong player, wrong phase, already submitted) show as clear messages\nAfter locking, the phone shows the locked amount; other phones never see the amount before the reveal\nNo clue text or answer is shown on the phone",
+          "patterns_to_follow": "Reuse the wager limit functions in src/lib/game/engine.ts; do not write a second rules module\nForm state handling like src/app/(auth)/sign-in/sign-in-form.tsx",
+          "pitfalls": [
+            "The phone's limit display is only a hint; the sibling's entry point is the authority",
+            "Make the form component reusable so the Final Round wager can use it"
+          ],
+          "dependencies": [
+            3,
+            5
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/player/wager-form.tsx",
+              "note": "proposed — reusable wager form",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/actions.ts",
+              "note": "proposed — playerDoubleEurekaWager",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/engine.ts",
+              "note": "proposed — owned by the sibling goal; wager limit rules",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/player-double-eureka.test.ts",
+              "note": "proposed — form and action tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/player-double-eureka.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Host opens a Double Eureka! for a player; that player enters an over-limit wager, then a valid one",
+              "expected_result": "Over-limit is rejected with a clear message; the valid wager locks and the host panel shows it",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Form visible only for the assigned player",
+              "Range shown matches the engine rule for negative and positive scores",
+              "Entry-point errors map to messages"
+            ],
+            "integration_tests": [
+              "playerDoubleEurekaWager rejects pending and non-assigned devices"
+            ],
+            "manual_tests": [
+              "Double Eureka! with a negative-score player"
+            ],
+            "edge_cases": [
+              "Wager of 0 or exactly the maximum",
+              "Player reconnects before wagering",
+              "Host skips the clue mid-wager"
+            ],
+            "coverage_target": "All action branches covered"
+          },
+          "security_considerations": [
+            "Identify the player from the cookie only; the sibling's entry point re-checks assignment and limits against the server-side score",
+            "Do not include the wager amount in anything broadcast to other phones before the reveal"
+          ]
+        },
+        {
+          "title": "Add Final Round wager and 60-second answer forms wired to sibling entry points",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "During the Final Round phases in the projection, eligible players (engine rule: score above $0) enter a private wager with the reusable wager form, which calls a playerFinalWager action that forwards to the sibling's final-wager entry point. When the clue phase starts, show a typed answer field with a countdown to the deadline in the projection. A playerFinalAnswer action forwards to the sibling's final-answer entry point, which enforces phase and deadline. Text typed so far is submitted automatically when the countdown reaches 0. Ineligible players stay on the sitting-out screen.",
+          "why": "The written Final Round closes the game and is required for the full 2 rounds + Final Round success metric.",
+          "what": "Final Round phone component plus two thin server actions.",
+          "where_context": "src/components/player/final-round.tsx (proposed), src/app/join/[code]/actions.ts (proposed), src/lib/game/store.ts and engine.ts (sibling)",
+          "acceptance_criteria": "Eligible players submit one wager in the range from the engine rule; ineligible players never see the form and are rejected on the server\nThe answer field appears only in the clue phase and counts down to the projection's server deadline\nTyped text is submitted automatically at 0; late submissions rejected by the entry point show a friendly message\nAnswer length is limited on the client to match the server rule\nNo phone shows other players' wagers or answers, and no phone shows the clue text or answer",
+          "patterns_to_follow": "Reuse src/components/player/wager-form.tsx from the Double Eureka! task\nReuse Final Round eligibility and wager rules from src/lib/game/engine.ts\nCall the sibling's final-wager and final-answer entry points in src/lib/game/store.ts",
+          "pitfalls": [
+            "Base the countdown on the server deadline in the projection, not on when the phone noticed the phase change",
+            "If the game has the Final Round turned off, these views never appear",
+            "Reveal order and judging belong to the sibling goal"
+          ],
+          "dependencies": [
+            5,
+            7
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/player/final-round.tsx",
+              "note": "proposed — wager and countdown answer views",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/join/[code]/actions.ts",
+              "note": "proposed — playerFinalWager and playerFinalAnswer",
+              "position": 1
+            },
+            {
+              "file_path": "src/components/player/wager-form.tsx",
+              "note": "proposed — reused from the Double Eureka! task",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/player-final-round.test.ts",
+              "note": "proposed — eligibility, countdown and action tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/player-final-round.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Run a Final Round with one player above $0 and one at $0, and let the timer expire with text typed",
+              "expected_result": "Eligible phone's wager and typed answer are recorded; the $0 phone shows the sitting-out screen",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Countdown is based on the projection deadline",
+              "Auto-submit at 0",
+              "Ineligible player sees no form"
+            ],
+            "integration_tests": [
+              "playerFinalWager and playerFinalAnswer reject pending and ineligible devices and forward valid calls"
+            ],
+            "manual_tests": [
+              "Full Final Round with 1 player and with 2 players"
+            ],
+            "edge_cases": [
+              "Score exactly 0",
+              "Phone sleeps during the 60 seconds and wakes before or after the deadline",
+              "Empty answer at timeout"
+            ],
+            "coverage_target": "All action branches and countdown logic covered"
+          },
+          "security_considerations": [
+            "Deadline and eligibility are enforced by the sibling's entry points; the phone timer is only a display",
+            "Typed answers are untrusted text shown later on the TV and host panel; cap their length and render them escaped",
+            "Wagers and answers never go into the public projection before the host reveals them"
+          ]
+        },
+        {
+          "title": "Add Playwright end-to-end spec for the player phone flow",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add a Playwright spec on a mobile viewport that joins a launched game by code with a random name, sees the waiting room, buzzes when buzzers open, enters a Double Eureka! wager, reloads (same-phone rejoin), and completes a Final Round wager and answer. Drive the host side with the sibling's dev-only simulation helper, or the host control panel if that is simpler. Assert that no answer text ever appears on the phone page.",
+          "why": "The leading metric is a full 1-player game with no errors before Dec 14; an automated phone run catches regressions before game night.",
+          "what": "New spec under tests/e2e.",
+          "where_context": "tests/e2e/",
+          "acceptance_criteria": "The spec joins by code on a mobile viewport and reaches the waiting room\nThe spec buzzes after buzzers open and sees 'you buzzed first'\nThe spec reloads and lands back in the game with the same name and score\nThe spec submits a Double Eureka! wager and a Final Round wager and answer\nThe spec asserts the phone page never contains the clue answers",
+          "patterns_to_follow": "Follow tests/e2e/smoke.spec.ts and tests/e2e/auth.spec.ts for setup and structure\nUse the sibling's dev-only simulation helper for host-side steps",
+          "pitfalls": [
+            "Do not hard-code waits for the 60-second timer; wait on UI state or use a short test deadline if the helper supports it",
+            "Never commit host credentials or service keys; reuse the environment-based setup of the existing e2e specs"
+          ],
+          "dependencies": [
+            3,
+            6,
+            7,
+            8
+          ],
+          "key_files": [
+            {
+              "file_path": "tests/e2e/player-flow.spec.ts",
+              "note": "proposed — new end-to-end spec",
+              "position": 0
+            },
+            {
+              "file_path": "tests/e2e/auth.spec.ts",
+              "note": "Existing pattern reference",
+              "position": 1
+            },
+            {
+              "file_path": "tests/e2e/smoke.spec.ts",
+              "note": "Existing pattern reference",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run test:e2e",
+              "expected_result": "All Playwright specs pass, including player-flow.spec.ts",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Do a 1-player run on a real phone against the deployed site before Dec 14",
+              "expected_result": "Join through Final Round completes with no errors",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "None — this task adds end-to-end coverage only"
+            ],
+            "integration_tests": [
+              "Full phone path from join to results in one Playwright spec"
+            ],
+            "manual_tests": [
+              "Real-phone 1-player run against the deployed site"
+            ],
+            "edge_cases": [
+              "Page reload mid-round (same-phone rejoin)",
+              "Answer text absent throughout"
+            ],
+            "coverage_target": "Every phone phase in docs/requirements.md section 5c is visited at least once"
+          },
+          "security_considerations": [
+            "Test setup must read secrets from the environment like the existing e2e specs and never commit them",
+            "The answer-leak assertion guards the rule that phones never show answers"
+          ]
+        }
+      ]
+    }
+  ]
+}
