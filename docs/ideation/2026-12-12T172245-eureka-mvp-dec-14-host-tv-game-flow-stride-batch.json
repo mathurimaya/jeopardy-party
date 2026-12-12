@@ -1,0 +1,1026 @@
+{
+  "source_spec": "docs/ideation/2026-12-12T172245-eureka-mvp-requirements.md",
+  "source_spec_sha256": "86954b7d0959727b52980e0c3970615215cdb9b5a1302d99c578abd114d0e847",
+  "decomposition_notes": "Scoped to seam 2 only (Dec 14 - Host & TV game flow), as one goal as requested. The goal has 12 tasks, slightly over the ~10 soft cap. I kept them together because they are tightly code-coupled: the host control panel and the TV display render two projections of the same live-session state, and both depend on the same pure game engine and state store. Internal order: live-session schema (0) and pure engine (1, 2) first, then launch + join code (3), then the server-authoritative state store and the realtime layer that strips answers (4). The TV and host surfaces (5-8) come next, then Double Eureka (9) and the Final Round (10, 11). OUT OF SCOPE, belongs to other surfaces: the player phone UI (join by QR or code, name entry, random fun name, BUZZ button, wager entry, final-answer entry, sitting-out screen), rejoin matching and the host confirmation of rejoins on a new phone, the board editor and clue editing, image and video clues, and AI suggestions. This goal still defines the engine events and server entry points for player-originated actions (buzz, Double Eureka wager, final wager, final answer) so the player surface can wire to them. CROSS-SURFACE DEPENDENCY: the Dec 14 leading indicator (a full 1-player game from login to Final Round) also needs the player phone surface. Claim that surface in parallel once task 4 (state store and realtime projection) lands in main. Until then, test player events through the vitest suites and the dev-only helper in task 4. Grounding: the routes sit under src/app/games/[gameId]/ so they get the existing host-only protection from isHostRoute in src/lib/auth/redirect.ts. Tests follow the existing vitest layout (tests/unit/*.test.ts, with DB tests on the PGlite harness in tests/db/pglite.ts). Per the project's Supabase settings (auto-grant off, auto-RLS on), new tables need explicit REVOKE/GRANT, following the pattern in 0001_games_schema.sql.",
+  "goals": [
+    {
+      "created_by_agent": "Claude Opus 5.5",
+      "title": "Build the live Host control panel and TV display game flow for Dec 14",
+      "type": "goal",
+      "complexity": "large",
+      "priority": "critical",
+      "needs_review": false,
+      "why": "On Dec 14, 2026 Mathuri tests a full game with her boyfriend: log in, open a scheduled game, launch it and play Round 1, Round 2 and the Final Round without errors. Today, signed-in hosts can create games with categories, clues, Double Eureka flags and a Final Round, but they cannot run one. There is no live session, no join code, no host control panel and no TV display. The host screen must stay separate from the TV, because the control view shows answers and the TV must never show them.",
+      "what": "Add the live-session data model and a pure, unit-tested game engine for board, buzzer, judging, scoring, Double Eureka and Final Round rules. Add a Launch action that creates a session with a join code and QR and opens the Display and Control tabs. Add a server-authoritative state store that broadcasts only an answer-free public projection in realtime. Build the host control panel (lobby, start, how-to-play, clue picking with the answer shown, open/close buzzers, Correct/Incorrect, skip, score adjustment, round advance, Double Eureka, Final Round reveal order) and the TV display (lobby with QR and live names, how to play, board, flip-and-zoom reveal, buzz winner, scoreboard, Final Round sequence with countdown music, winner screen).",
+      "where_context": "supabase/migrations/ (new live-session migration), src/lib/game/ (proposed: engine, rules, projection, store), src/app/games/[gameId]/ (proposed: launch action, control and display routes), src/components/ (proposed: board, clue card, scoreboard), public/sounds/ (proposed: original countdown music), tests/unit/ (vitest suites, including PGlite DB tests).",
+      "description": "Everything here runs as the signed-in host. Both the Control tab and the Display tab are opened from the host's session, under /games/[gameId]/..., so they inherit the existing host-route protection. The TV view renders only the public projection, which never contains answers. Player phones are a separate surface: this goal exposes the engine events and server entry points they will call but builds no phone UI. Rules come from docs/requirements.md sections 4 and 5a/5b: a 6x5 board using the stored clue values; 1 Double Eureka in Round 1 and 2 in Round 2, taken from game_clues.is_double_eureka; negative scores allowed; the first buzz decided by the server; Incorrect reopens buzzers for the remaining players; only players above $0 enter the 60-second Final Round; the host chooses the reveal order, lowest score first by default; 1 or 2 rounds and Final Round on or off come from the games row.",
+      "acceptance_criteria": "Host can launch a scheduled game, which creates a live session with a unique join code and QR and opens separate Control and Display tabs\nTV lobby shows the game title, QR, join link and code, and player names appear live as they join\nHost can run start -> how to play -> Round 1 -> Round 2 (if enabled) -> Final Round (if enabled) -> winner screen\nPicking a clue on Control flips and zooms that cell on the TV; Control shows the clue with its answer; the TV never receives or renders an answer\nHost opens buzzers; the server decides the first buzz, and the TV and Control both show the winner's name\nCorrect adds the clue value; Incorrect subtracts it and reopens buzzers for the remaining players; skip closes the clue with no score change\nHost can adjust any score at any time; scores can go negative\nDouble Eureka cells require a wager from the picking player, capped at max(current score, round top value), and only that player is judged\nThe Final Round includes only players with a score above 0 and has a 60 s server-enforced countdown with music on the TV; the host reveals players in a chosen order (default lowest score first) and marks each right or wrong to apply the wager\nThe winner screen shows the final standings\nA 1-player game works through every phase\nnpm test, npm run lint and npm run build all pass",
+      "pitfalls": [
+        "Never send clue answers or final-round answers to the TV or to any realtime channel. The public projection is the only thing broadcast; if the host mirrors their laptop to the TV, answers leak, so the Control tab should carry a visible 'do not show on TV' warning",
+        "Browsers block audio until a user gesture: the TV needs a one-time 'Enable sound' click before countdown music can play",
+        "The first buzz must be decided atomically on the server (a conditional update in the database), not by client timestamps or in-memory state on one serverless instance",
+        "New tables need explicit REVOKE/GRANT because auto-grant is off; anon must get nothing on tables that hold answers",
+        "Do not build player-phone UI, rejoin matching, the board editor, media clues or AI features here; those are other surfaces",
+        "Original IP only: no TV-show names, logos, fonts or theme music in UI copy or audio assets"
+      ],
+      "tasks": [
+        {
+          "title": "Add live session, session players and final round entries migration with RLS",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Create a new Supabase migration for the live-play data. The exact names are for the implementer, but the shape should be: a live_sessions table (one per launch: game_id, host ownership through games, a unique join_code, phase/status, a host-private engine state jsonb, a monotonically increasing version for optimistic concurrency, started/ended timestamps); a session_players table (session_id, display_name, score integer that may be negative, joined_at, removed_at, an opaque device token or its hash for later rejoin use by the player surface); and a session_final_entries table (session_id, player_id, wager, answer, submitted_at, judged result). Enable RLS with host-ownership policies that go through games, as the existing child tables do. Add explicit REVOKE ALL then GRANT for authenticated and service_role only. Extend the TypeScript row types in src/lib/types/db.ts.",
+          "why": "Launching a game, tracking players and scores, and the Final Round all need persistent, host-owned rows. Migration 0001 deliberately left out player and live-session tables.",
+          "what": "One new SQL migration with three tables, constraints, indexes, RLS policies, explicit grants, and matching TS types and PGlite tests.",
+          "where_context": "supabase/migrations/, src/lib/types/db.ts, tests/unit/",
+          "acceptance_criteria": "New migration applies cleanly after 0001 and 0002 in the PGlite harness\njoin_code is unique among sessions that are not ended\nsession_players.score allows negative values\nA host can select/insert/update only sessions, players and final entries of their own games\nanon has no privileges on any of the three tables\nauthenticated and service_role privileges are granted explicitly, after revoking everything (no TRUNCATE)\nRow types for the new tables are added to src/lib/types/db.ts, and the db-types test still passes",
+          "patterns_to_follow": "Mirror supabase/migrations/0001_games_schema.sql: header security comment, set_updated_at trigger, ownership-through-games EXISTS policies using (select auth.uid()), revoke-all-then-grant block\nMirror tests/unit/db-schema.test.ts using createTestDb, createUser, actAs and actAsAnon from tests/db/pglite.ts\nFollow the existing row and Insert type style in src/lib/types/db.ts",
+          "pitfalls": [
+            "Do not rely on auto-grant: grants must be explicit",
+            "Do not give anon any privileges here; the player surface will reach these tables through server-side code, not direct anon access",
+            "Do not modify migration 0001; add a new numbered file"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "supabase/migrations/0003_live_sessions.sql",
+              "note": "proposed — new migration for live sessions, session players and final round entries",
+              "position": 0
+            },
+            {
+              "file_path": "supabase/migrations/0001_games_schema.sql",
+              "note": "Existing pattern for RLS policies, triggers and the explicit grants block (read-only reference)",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/types/db.ts",
+              "note": "Add row and insert types for the new tables",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/db-live-sessions.test.ts",
+              "note": "proposed — PGlite RLS and constraint tests for the new tables",
+              "position": 3
+            },
+            {
+              "file_path": "tests/db/pglite.ts",
+              "note": "Existing test DB harness (createTestDb, actAs, actAsAnon)",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/db-live-sessions.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes, including the existing db-schema and db-types tests",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Host A can insert and read a session for their own game",
+              "Host B cannot read or update host A's session, players or final entries",
+              "anon gets a permission error on select from each new table",
+              "A duplicate active join_code is rejected"
+            ],
+            "integration_tests": [
+              "All migrations apply in order on a fresh PGlite DB"
+            ],
+            "manual_tests": [
+              "Apply the migration to the Supabase project and confirm in the Table Editor that RLS is enabled on all three tables"
+            ],
+            "edge_cases": [
+              "Negative score values persist",
+              "Deleting a game cascades to its sessions, players and final entries"
+            ],
+            "coverage_target": "Every policy and grant is exercised by at least one allow and one deny test"
+          },
+          "security_considerations": [
+            "The engine state jsonb holds clue answers, so it must stay unreadable by anon and by other hosts",
+            "Store only a hash or opaque random token for the device identifier, with no personal data",
+            "Revoke all before granting so TRUNCATE (not covered by RLS) is never granted to API roles"
+          ]
+        },
+        {
+          "title": "Implement pure game engine for board, buzzers, judging and scoring",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Create a framework-free TypeScript module that models live game state and its transitions as a reducer: phases (lobby, how-to-play, round board, clue showing, buzzers open, buzz won, round scoreboard, final, game over); select clue; open buzzers; record buzz (first one wins, ignored when closed or from players already locked out on this clue); judge Correct (+value) or Incorrect (-value, then reopen for remaining players, or end the clue when none remain); skip/close clue; manual score adjustment; mark clues played; detect round complete; advance to the next round using games.round_count. Invalid transitions return a typed error instead of throwing.",
+          "why": "Scoring and buzzer bugs are the main risk for game night. A pure reducer can be tested exhaustively in vitest before any UI exists.",
+          "what": "A pure engine module plus thorough vitest coverage.",
+          "where_context": "src/lib/game/ (proposed), tests/unit/",
+          "acceptance_criteria": "Engine exposes an initial-state builder from a game, its categories and clues, plus a reducer over typed events\nThe first buzz while buzzers are open wins; later buzzes and buzzes while closed are ignored\nCorrect adds the clue value to the buzz winner; Incorrect subtracts it and reopens buzzers excluding players who already answered this clue\nWhen every player has answered incorrectly, the clue closes and is marked played\nSkip closes the clue as played with no score change\nManual score adjustment sets or adjusts any player's score, including below zero\nRound is complete when all 30 cells are played; advancing respects round_count (1 or 2)\nA 1-player game can move through every transition",
+          "patterns_to_follow": "Keep the module free of Next.js and Supabase imports, as with the injected deps in src/lib/auth/magic-link.ts\nUse discriminated-union types for events and phases\nPlace tests in tests/unit/ per vitest.config.mts include globs",
+          "pitfalls": [
+            "Use the stored game_clues.value rather than recomputing values from row index",
+            "Do not let the same player buzz twice on one clue after an Incorrect",
+            "Keep the engine deterministic: timestamps are passed in, not read from the clock"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/engine.ts",
+              "note": "proposed — state types, initial-state builder and reducer",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/types/db.ts",
+              "note": "Existing GameRow, GameCategoryRow and GameClueRow types used as engine input",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/game-engine.test.ts",
+              "note": "proposed — reducer tests",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/game-engine.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run lint",
+              "expected_result": "No lint errors",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "First buzz wins; a second buzz is ignored",
+              "Correct and Incorrect score math",
+              "Reopen after Incorrect excludes the wrong player",
+              "All players wrong closes the clue",
+              "Skip marks the clue played",
+              "Manual adjust to a negative score",
+              "Round complete and advance for round_count 1 and 2"
+            ],
+            "integration_tests": [
+              "Scripted full 2-round game with 1 player reaches the round-complete phases with the expected score"
+            ],
+            "manual_tests": [
+              "None — logic module fully covered by unit tests"
+            ],
+            "edge_cases": [
+              "Buzz from a removed player",
+              "Select an already-played clue",
+              "Judge with no buzz winner",
+              "Zero players in session"
+            ],
+            "coverage_target": "Every event type and every invalid-transition branch covered"
+          },
+          "security_considerations": [
+            "Engine validates that every event references a known player and clue, so forged ids from client calls cannot corrupt state",
+            "Engine state includes answers: never expose the raw state outside host-only code (the projection task strips it)"
+          ]
+        },
+        {
+          "title": "Add Double Eureka and Final Round rules to the game engine",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Extend the engine. Double Eureka: when a cell with is_double_eureka is selected, the host names the picking player; the engine waits for that player's wager, validated as an integer from the minimum up to max(current score, round top value), and skips buzzers; Correct or Incorrect applies the wager to that player only. Final Round: available only when final_round_enabled and a final-round row exists; eligible players are those with score above 0; phases are category shown -> wagers (each eligible player, 0 to their score) -> wagers locked -> clue with a 60 s deadline passed in as a timestamp -> answers locked -> reveal. The reveal order defaults to ascending score (lowest first) and can be reordered by the host. Each reveal is judged right or wrong to apply the wager. Game over computes standings, and tied top scores are co-winners. If no player is eligible, or the Final Round is disabled, go straight to game over.",
+          "why": "Double Eureka wagers and the written Final Round are the signature mechanics in the Outcome. Their rules have edge cases (wager caps, eligibility, ties) that need unit tests.",
+          "what": "New engine events and phases, plus wager and eligibility helpers, with tests.",
+          "where_context": "src/lib/game/ (proposed), tests/unit/",
+          "acceptance_criteria": "Selecting a Double Eureka cell enters a wager phase tied to the host-named picking player\nA wager above max(score, round top value) or a non-integer is rejected\nDouble Eureka judging applies +/- wager to the picking player only, with no buzzers involved\nOnly players with score > 0 are Final Round eligible; the others are marked sitting out\nFinal wager is capped at the player's current score\nAnswers submitted after the deadline are rejected\nDefault reveal order is ascending score; the host can set any permutation of eligible players\nJudging each reveal applies +/- wager; game over yields standings, with ties as co-winners\nFinal disabled or zero eligible players skips straight to game over",
+          "patterns_to_follow": "Extend the discriminated unions in the engine module rather than adding a parallel state machine\nKeep rule helpers (wager cap, eligibility, default order) as small exported pure functions with their own tests",
+          "pitfalls": [
+            "The docs do not set a minimum Double Eureka wager: accept 0 and up, and leave a code comment pointing to docs/requirements.md section 4 rather than inventing a TV-show minimum",
+            "Eligibility is decided from scores at the moment the Final Round starts, not recomputed later",
+            "Do not reveal a final answer's correctness to the projection until the host judges it"
+          ],
+          "dependencies": [
+            1
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/engine.ts",
+              "note": "proposed — extend with Double Eureka and Final Round events",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/game/rules.ts",
+              "note": "proposed — wager cap, eligibility and default reveal order helpers",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/game-rules.test.ts",
+              "note": "proposed — Double Eureka and Final Round tests",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/game-rules.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Wager cap when score is below the round top value",
+              "Wager cap when score is above it",
+              "Negative-score player can still wager up to the round top value",
+              "Eligibility excludes 0 and negative scores",
+              "Default reveal order ascending",
+              "Tie for the win produces co-winners"
+            ],
+            "integration_tests": [
+              "Scripted 1-player game through Round 1 with a Double Eureka, then Final Round, to game over"
+            ],
+            "manual_tests": [
+              "None — logic module fully covered by unit tests"
+            ],
+            "edge_cases": [
+              "The single player sits out the Final Round (score <= 0)",
+              "Reveal-order permutation missing a player is rejected",
+              "Answer exactly at the deadline",
+              "Final row missing while final_round_enabled is true"
+            ],
+            "coverage_target": "Every Double Eureka and Final Round branch covered"
+          },
+          "security_considerations": [
+            "Validate wager amounts and answer length server-side in the engine; client-side caps alone are not trusted",
+            "Final answers are free text from players: store them as data and cap their length (align with the existing 200-char answer limit)"
+          ]
+        },
+        {
+          "title": "Add Launch game action with unique join code and QR",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Add a server action for the signed-in host that verifies the game belongs to them through the RLS-scoped server client. It loads categories, clues and the final round, builds the initial engine state, generates a short unique join code (unambiguous characters, retry on collision), and inserts a live_sessions row. It then returns the session id so the UI can open the Display in a new tab and navigate to the Control panel. Add a Launch button where games are listed or opened. Generate the QR for the join URL (site URL plus a join path carrying the code) server-side as SVG, using a small QR dependency chosen by the implementer and recorded in package.json.",
+          "why": "Launch is the entry point of the live flow and produces the join code and QR players need.",
+          "what": "Launch server action, join-code generator, QR helper and a Launch button.",
+          "where_context": "src/app/games/, src/lib/game/ (proposed), src/lib/site-url.ts",
+          "acceptance_criteria": "Launch is only available to the owning signed-in host; launching someone else's game fails\nJoin codes are short, use only unambiguous characters, and are unique among active sessions (collision retried)\nThe QR encodes the full join URL built from getSiteUrl\nAfter launch the host lands on the Control panel and the Display opens in a new tab\nLaunching a game that already has an active session reuses it rather than creating a duplicate",
+          "patterns_to_follow": "Mirror the server-action shape of src/app/(auth)/sign-in/actions.ts\nUse createClient from src/lib/supabase/server.ts (RLS-scoped), not the admin client, for host-owned reads and writes\nBuild absolute URLs with getSiteUrl from src/lib/site-url.ts",
+          "pitfalls": [
+            "Do not use the service-role admin client for host actions where RLS can enforce ownership",
+            "Generate join codes with a crypto-strength random source, not Math.random",
+            "The join path is owned by the player surface; only build the URL here and do not build the join page"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/games/[gameId]/actions.ts",
+              "note": "proposed — launchGame server action",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/page.tsx",
+              "note": "Existing My Games page: add the Launch entry point",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/join-code.ts",
+              "note": "proposed — join code generator and QR SVG helper",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/site-url.ts",
+              "note": "Existing getSiteUrl for the absolute join URL",
+              "position": 3
+            },
+            {
+              "file_path": "tests/unit/join-code.test.ts",
+              "note": "proposed — code alphabet, length and collision-retry tests",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/join-code.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Sign in, open My Games and click Launch on a scheduled game",
+              "expected_result": "Control panel opens and a second tab shows the Display with the join code and a scannable QR",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Generated codes only use the allowed alphabet and length",
+              "Collision triggers a retry and then succeeds",
+              "Join URL is built from the site URL"
+            ],
+            "integration_tests": [
+              "PGlite: launching as the owner inserts a session; as another host the insert is denied"
+            ],
+            "manual_tests": [
+              "Scan the TV QR with a phone and confirm it opens the expected join URL"
+            ],
+            "edge_cases": [
+              "Launching twice",
+              "Game with round_count 1 and final disabled",
+              "Game whose final round row is missing"
+            ],
+            "coverage_target": "Code generator and ownership check fully covered"
+          },
+          "security_considerations": [
+            "Authorization: ownership enforced by RLS through the server client; reject game ids not owned by the host",
+            "Validate the gameId param format before querying",
+            "Join codes are guessable by design; they only grant joining, never host or answer access"
+          ]
+        },
+        {
+          "title": "Add session state store, host actions and answer-free realtime projection",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Build the server-authoritative layer around the engine. Host server actions load the session, apply an engine event, and persist with optimistic concurrency on the version column (retry on conflict). A separate atomic buzz claim uses a conditional database update so that across serverless instances only the first buzz while buzzers are open wins. Add a projection function that produces the public view (phase, board with played cells, current clue text, buzz winner name, scores, final-round progress without answers or unjudged results) and broadcast it on a Supabase Realtime channel per session after every change. Add a separate host view loader that returns answers only to the owning host. Expose server entry points for player events (buzz, Double Eureka wager, final wager, final answer) for the player surface to call, plus a dev-only helper to simulate them for testing before the phone UI exists.",
+          "why": "All three views must stay in sync, the server must decide the first buzz, and answers must never reach the TV or the phones.",
+          "what": "State store, host actions, atomic buzz claim, public projection with realtime broadcast, a host-private loader, and a client subscription hook.",
+          "where_context": "src/lib/game/ (proposed), src/lib/supabase/, src/app/games/[gameId]/",
+          "acceptance_criteria": "Every host action persists through the engine with version-checked writes; a stale write retries or fails cleanly\nConcurrent buzz claims yield exactly one winner\nThe public projection contains no clue answers, final answers or unjudged final results, enforced by a unit test that walks the projected object\nRealtime broadcast fires after each state change; a client hook subscribes and receives updates\nHost view loader returns answers only for the owning host\nPlayer-event entry points validate the session, player and phase\nThe dev simulation helper is unavailable in production builds",
+          "patterns_to_follow": "Use createClient from src/lib/supabase/server.ts for host-owned reads and writes; use createAdminClient from src/lib/supabase/admin.ts only server-side, where no host session exists (player events), and validate inputs first\nUse createClient from src/lib/supabase/client.ts in the subscription hook\nKeep the projection a pure function next to the engine so it is unit-testable",
+          "pitfalls": [
+            "Never broadcast the raw engine state; broadcast only the projection",
+            "Do not decide the first buzz in application memory; serverless instances do not share memory",
+            "Do not import the admin client into any client component"
+          ],
+          "dependencies": [
+            0,
+            1,
+            3
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/store.ts",
+              "note": "proposed — load, apply event, versioned persist, atomic buzz claim",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/game/projection.ts",
+              "note": "proposed — public (answer-free) projection",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/use-live-session.ts",
+              "note": "proposed — client hook subscribing to the session channel",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/supabase/admin.ts",
+              "note": "Existing service-role client; server-only use for player events",
+              "position": 3
+            },
+            {
+              "file_path": "src/lib/supabase/server.ts",
+              "note": "Existing RLS-scoped server client for host actions",
+              "position": 4
+            },
+            {
+              "file_path": "tests/unit/game-projection.test.ts",
+              "note": "proposed — asserts no answers in any projected phase",
+              "position": 5
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/game-projection.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "With Control and Display open, trigger a host action and a simulated buzz",
+              "expected_result": "Display updates within about a second and shows no answer text",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Projection in every phase contains no answer fields",
+              "Version conflict triggers a retry",
+              "Player-event validation rejects wrong phase and unknown player"
+            ],
+            "integration_tests": [
+              "PGlite: two concurrent conditional buzz updates produce exactly one winner"
+            ],
+            "manual_tests": [
+              "Open the Display in a second browser and confirm it stays in sync through clue select, buzz and judge"
+            ],
+            "edge_cases": [
+              "Buzz arriving just after buzzers close",
+              "Host double-clicks Correct",
+              "Realtime reconnect after the TV tab sleeps (refetch the projection on reconnect)"
+            ],
+            "coverage_target": "Projection and validation paths fully covered"
+          },
+          "security_considerations": [
+            "Data exposure: the realtime channel is readable by players, so its payload must be the answer-free projection only",
+            "Service-role use is restricted to server code and preceded by strict validation of session id, player id and token",
+            "Rate-limit or ignore repeated buzz calls from the same player per clue",
+            "Dev simulation helper must be gated off in production"
+          ]
+        },
+        {
+          "title": "Build TV display lobby, how-to-play and board screens with enable-sound gate",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add the Display route for the host's TV tab. It renders only from the public projection via the subscription hook. Lobby: game title, QR, join link and code, and a live Kahoot-style grid of player names as they join. How to play: a short original rules screen. Board: 6 category headers by 5 value cells, with played cells blank. Add a one-time 'Enable sound' click overlay that unlocks audio for later music. Use TV-scale typography and the original Eureka! look.",
+          "why": "The TV is the shared screen for the room: players join from its QR and read clues from it.",
+          "what": "Display route plus lobby, how-to-play and board components.",
+          "where_context": "src/app/games/[gameId]/display/ (proposed), src/components/ (proposed)",
+          "acceptance_criteria": "Display route is host-protected (under /games) and renders only from the public projection\nLobby shows title, QR, join link, code and player names, updating live\nHow-to-play screen shows when the host advances to it\nBoard shows category titles and values; played cells disappear\nEnable-sound overlay appears once and unlocks audio playback\nLayout is readable at TV distance on a 16:9 screen",
+          "patterns_to_follow": "Use APP_NAME and pageTitle from src/lib/brand.ts\nTailwind utility styling consistent with src/app/globals.css\nShared visual pieces (board, scoreboard) live in src/components/ so the Control panel can reuse them",
+          "pitfalls": [
+            "Never import or fetch the host view loader from the Display route",
+            "Do not autoplay audio before the enable-sound click",
+            "No TV-show fonts, colors or logos"
+          ],
+          "dependencies": [
+            4
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/games/[gameId]/display/page.tsx",
+              "note": "proposed — TV display route",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/board.tsx",
+              "note": "proposed — shared board grid",
+              "position": 1
+            },
+            {
+              "file_path": "src/components/display-lobby.tsx",
+              "note": "proposed — lobby with QR and live name grid",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/auth/redirect.ts",
+              "note": "Existing isHostRoute: confirms /games/* is host-protected",
+              "position": 3
+            },
+            {
+              "file_path": "src/lib/brand.ts",
+              "note": "Existing app name and title helper",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Launch a game and view the Display tab full-screen; simulate two players joining",
+              "expected_result": "QR, code and both names visible; names appear without reload",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Advance to the board from Control",
+              "expected_result": "6x5 board with correct values for the round; no answers anywhere on the page or in its network payloads",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Board component marks played cells blank given a projection"
+            ],
+            "integration_tests": [
+              "Display renders lobby, how-to-play and board from fixture projections"
+            ],
+            "manual_tests": [
+              "Open the Display on a real TV or cast tab and check readability",
+              "Click Enable sound and confirm a test sound plays"
+            ],
+            "edge_cases": [
+              "Long category titles (up to 100 chars) wrap without breaking the grid",
+              "Lobby with 10 players and with 1 player",
+              "Empty category title"
+            ],
+            "coverage_target": "Board rendering logic covered; screens checked manually"
+          },
+          "security_considerations": [
+            "Data exposure: the Display must consume only the public projection; verify that network responses contain no answer fields",
+            "Render player display names as escaped text (React default), never as raw HTML"
+          ]
+        },
+        {
+          "title": "Build host control panel for lobby, clue picking, buzzers and Correct/Incorrect",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Add the Control route. Lobby: list of joined players with Remove, and Start. Then How to play and Begin round. Board picker: click a cell to select a clue, which then shows the clue text and its answer prominently. Buttons: Open buzzers / Close buzzers, the buzz winner's name next to the answer, Correct, Incorrect, and Skip clue. Show a persistent 'Host screen: do not show on the TV' banner. All buttons call the host server actions; state refreshes from the host view loader after each action and on realtime updates.",
+          "why": "The host runs the whole game from this screen, and it is the only place answers are shown.",
+          "what": "Control route with lobby, board picker and clue judging UI.",
+          "where_context": "src/app/games/[gameId]/control/ (proposed), src/components/",
+          "acceptance_criteria": "Control lists joined players live and can remove one in the lobby\nStart and How-to-play buttons advance the shared phase, and the TV follows\nClicking an unplayed cell selects it; Control shows the clue and answer\nOpen buzzers enables buzzing; the buzz winner's name appears beside the answer\nCorrect and Incorrect apply scores; after Incorrect, buzzers reopen for the remaining players\nSkip closes the clue with no score change\nButtons are disabled when their action is invalid for the current phase\nThe 'do not show on TV' banner is always visible",
+          "patterns_to_follow": "Reuse src/components/board.tsx from the Display task in picker mode\nCall server actions from src/app/games/[gameId]/actions.ts; never call Supabase tables directly from client components\nKeep the layout usable on a laptop and, as a fallback, on a phone",
+          "pitfalls": [
+            "Guard against double-submits on Correct/Incorrect (disable while pending; the engine also rejects a second judge)",
+            "Rejoin confirmation for players on a new phone belongs to the player/rejoin surface; leave room in the layout but do not implement matching here"
+          ],
+          "dependencies": [
+            4
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/games/[gameId]/control/page.tsx",
+              "note": "proposed — host control panel route",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/control-clue-panel.tsx",
+              "note": "proposed — clue, answer, buzz winner and judging buttons",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/games/[gameId]/actions.ts",
+              "note": "proposed — host server actions from the store task",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/auth/session.ts",
+              "note": "Existing getSignedInHost for the page guard",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run lint",
+              "expected_result": "No lint errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Launch, simulate one player, Start, pick a clue, open buzzers, simulate a buzz, tap Incorrect then Correct with a second simulated player",
+              "expected_result": "Scores change by the clue value; TV shows the buzz winner; Control shows the answer and the TV never does",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Button enablement helper returns the correct enabled set per phase"
+            ],
+            "integration_tests": [
+              "Host actions round-trip through the store against PGlite for select, open, buzz, judge and skip"
+            ],
+            "manual_tests": [
+              "Run a full Round 1 with one simulated player from Control"
+            ],
+            "edge_cases": [
+              "Removing a player who currently holds the buzz",
+              "Selecting a clue while another is open",
+              "Network failure during an action shows an error and does not desync"
+            ],
+            "coverage_target": "Phase-to-button mapping fully covered"
+          },
+          "security_considerations": [
+            "Authorization: the page and every action verify the signed-in host owns the session's game",
+            "The answer is rendered only on this route; ensure no shared layout leaks it into the Display tab"
+          ]
+        },
+        {
+          "title": "Add score adjustment, round transitions and scoreboard to Control and TV",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "On Control, add a scores panel that shows every player and lets the host adjust any score at any time (set or +/- amount, negatives allowed). Add a Show scoreboard toggle and an End round / Next round button that appears when the board is cleared, or early if the host chooses, and moves to Round 2 (doubled values from the stored clues) or onward to the Final Round or game over depending on the game format. On the TV, add a scoreboard screen shown between clues or rounds, sorted by score.",
+          "why": "Hosts need to fix mistakes, the room needs to see standings, and games must move through the 1- or 2-round formats.",
+          "what": "Scores panel, round advance controls and TV scoreboard.",
+          "where_context": "src/app/games/[gameId]/control/, src/app/games/[gameId]/display/, src/components/",
+          "acceptance_criteria": "Host can adjust any player's score at any phase; the change shows on the TV scoreboard\nNegative scores display correctly (e.g. -$400)\nScoreboard on the TV is sorted by score with names\nWhen Round 1 ends, Next round loads the Round 2 board for 2-round games, or goes to Final Round or game over for 1-round games\nThe host can end a round early with confirmation",
+          "patterns_to_follow": "Reuse the engine's manual-adjust and advance events; no score math in components\nShare one money-format helper between Control and TV",
+          "pitfalls": [
+            "Validate adjustment input as an integer server-side",
+            "Do not reset scores between rounds"
+          ],
+          "dependencies": [
+            5,
+            6
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/scoreboard.tsx",
+              "note": "proposed — shared scoreboard",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/control-scores-panel.tsx",
+              "note": "proposed — host score adjustment",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/games/[gameId]/control/page.tsx",
+              "note": "proposed — round advance controls",
+              "position": 2
+            },
+            {
+              "file_path": "src/app/games/[gameId]/display/page.tsx",
+              "note": "proposed — scoreboard phase",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Adjust a player to a negative score, show the scoreboard, then advance from Round 1 to Round 2",
+              "expected_result": "TV shows the negative score; Round 2 board shows $400-$2,000 values",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Money format for positive, zero and negative values",
+              "Scoreboard sort order with ties"
+            ],
+            "integration_tests": [
+              "Adjust and advance actions persist through the store"
+            ],
+            "manual_tests": [
+              "Run a 1-round game with final disabled and confirm it goes straight to game over"
+            ],
+            "edge_cases": [
+              "Adjust during an open clue",
+              "Advance with unplayed cells remaining",
+              "All players tied at 0"
+            ],
+            "coverage_target": "Format and sort helpers fully covered"
+          },
+          "security_considerations": [
+            "Score adjustment is host-only: verify ownership in the action and validate the amount as a bounded integer"
+          ]
+        },
+        {
+          "title": "Add flip-and-zoom clue reveal and buzz winner banner to TV display",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "When the projection enters the clue phase, animate the selected board cell flipping and zooming to fill the screen and show the clue text (no answer). Show a clear buzzers-open indicator. When a buzz is won, show the winner's name prominently over the clue. When the clue closes, return to the board with the cell removed. Respect reduced-motion preferences.",
+          "why": "The flip-and-zoom reveal and the visible first buzz are the core moments of the game on the shared screen.",
+          "what": "Clue reveal animation, buzzer state indicator and buzz winner banner on the Display.",
+          "where_context": "src/components/ (proposed), src/app/games/[gameId]/display/",
+          "acceptance_criteria": "Selecting a clue animates the cell flip and zoom to full screen with the clue text\nBuzzers-open state is visually distinct from closed\nThe buzz winner's name appears within the realtime update latency\nAfter close, the board returns with that cell blank\nA reduced-motion preference gets a simple fade instead\nNo answer text ever appears",
+          "patterns_to_follow": "CSS transforms and transitions via Tailwind; no new animation library\nDrive the animation from projection phase changes only",
+          "pitfalls": [
+            "The animation must not replay when the tab reconnects mid-clue; render the settled state instead",
+            "Media (image/video) clues are a later surface; render text only but leave a slot"
+          ],
+          "dependencies": [
+            5
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/clue-reveal.tsx",
+              "note": "proposed — flip-and-zoom clue card",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/board.tsx",
+              "note": "proposed — provides the cell origin for the zoom",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/globals.css",
+              "note": "Existing global styles; add keyframes if needed",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Pick clues from different board corners, open buzzers and simulate a buzz",
+              "expected_result": "Cell flips and zooms from its position; buzzers-open indicator shows; winner name appears",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Reveal component renders clue text and never an answer prop"
+            ],
+            "integration_tests": [
+              "Display transitions board -> clue -> buzz won -> board from fixture projections"
+            ],
+            "manual_tests": [
+              "Check the animation on the actual TV and with OS reduced-motion enabled"
+            ],
+            "edge_cases": [
+              "500-char clue text fits the screen",
+              "Reload mid-clue shows the settled clue",
+              "Rapid skip right after select"
+            ],
+            "coverage_target": "Component render paths covered; animation checked manually"
+          },
+          "security_considerations": [
+            "Clue text is host-authored: render it as escaped text, never via raw HTML injection",
+            "The component props type must have no answer field, so answers cannot be passed in"
+          ]
+        },
+        {
+          "title": "Wire Double Eureka flow through Control panel and TV display",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "When the host selects a Double Eureka cell, the TV shows an original 'Double Eureka!' splash instead of the normal reveal. Control asks the host which player picked it (player list), then shows 'Waiting for wager' with the allowed range. When the wager arrives (from the player surface, or the dev helper), Control shows the amount and the TV reveals the clue. Control shows the answer with Correct/Incorrect for that player only, with no buzzers, and the wager is applied.",
+          "why": "Double Eureka wagers are a headline mechanic, and the Dec 14 game needs 1 in Round 1 and 2 in Round 2.",
+          "what": "Double Eureka UI states on Control and TV, wired to the engine events.",
+          "where_context": "src/app/games/[gameId]/control/, src/app/games/[gameId]/display/, src/components/",
+          "acceptance_criteria": "Double Eureka cells are indistinguishable on the board until selected\nTV shows a Double Eureka splash, then the clue only after the wager is locked\nControl requires choosing the picking player and shows the allowed wager range\nOpen-buzzers controls are hidden for Double Eureka clues\nCorrect or Incorrect applies the wager to the picking player only\nWorks for a 1-player game",
+          "patterns_to_follow": "Use the wager-cap helper from the engine rules module for the displayed range\nReuse the clue reveal component with a splash variant",
+          "pitfalls": [
+            "Do not leak which cells are Double Eureka in the public projection before selection",
+            "The wager entry UI is on the player phone (other surface); do not add a host-entered wager unless the docs change"
+          ],
+          "dependencies": [
+            2,
+            6,
+            8
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/control-clue-panel.tsx",
+              "note": "proposed — Double Eureka picker and wager wait states",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/clue-reveal.tsx",
+              "note": "proposed — Double Eureka splash variant",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/game/projection.ts",
+              "note": "proposed — ensure Double Eureka flags are hidden until selected",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/game-projection.test.ts",
+              "expected_result": "Includes a test that unselected Double Eureka flags are absent from the projection; passes",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Select the Double Eureka cell, choose the player, submit a wager via the dev helper, mark Correct",
+              "expected_result": "TV shows the splash then the clue; score increases by the wager",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Projection hides is_double_eureka for unselected cells"
+            ],
+            "integration_tests": [
+              "Store-level Double Eureka sequence: select, name picker, wager, judge"
+            ],
+            "manual_tests": [
+              "Play both Round 2 Double Eurekas in one session"
+            ],
+            "edge_cases": [
+              "Picking player has a negative score",
+              "Picking player is removed while waiting for the wager",
+              "Wager over the cap is rejected and Control shows the error"
+            ],
+            "coverage_target": "Projection hiding and store sequence covered"
+          },
+          "security_considerations": [
+            "Data exposure: Double Eureka locations must not be inferable from the public projection or network payloads",
+            "The wager is accepted only from the named picking player and validated server-side"
+          ]
+        },
+        {
+          "title": "Build Final Round flow through wagers and 60-second countdown on Control and TV",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "After the last regular round, if the Final Round is enabled, Control shows the eligible players (score > 0) and the sitting-out players. Step 1: show the category on the TV. Step 2: wagers open, and Control shows which eligible players have locked a wager (not the amounts on TV). Step 3: once all wagers are in, or the host forces a lock, reveal the clue on the TV and start a 60-second countdown: the server stores the deadline and the TV runs a visual timer and plays original countdown music. Step 4: at the deadline, answers lock (server-enforced), and Control shows who submitted. If there are no eligible players or the Final Round is disabled, go to game over.",
+          "why": "The written Final Round is how the game closes, and the 60-second timer and music are explicit requirements.",
+          "what": "Final Round phases up to answers locked, on Control and TV, with server-side deadline and music.",
+          "where_context": "src/app/games/[gameId]/control/, src/app/games/[gameId]/display/, src/components/, public/sounds/ (proposed)",
+          "acceptance_criteria": "Only players with score > 0 are eligible; Control lists sitting-out players separately\nTV shows category, then 'wagers locked', then clue with a 60 s countdown and music\nThe deadline is stored server-side; answers after it are rejected\nThe TV timer is derived from the server deadline, so reloading the tab shows the correct remaining time\nHost can force-lock wagers for players who have not submitted (they are treated as wager 0)\nZero eligible players skips to game over",
+          "patterns_to_follow": "Use engine Final Round events and the eligibility helper; no rule logic in components\nPlay audio only after the enable-sound unlock from the Display task",
+          "pitfalls": [
+            "Countdown music must be original or properly licensed royalty-free; never the TV show's theme",
+            "Do not show wager amounts or answers on the TV before the reveal",
+            "Do not trust client timers for the deadline"
+          ],
+          "dependencies": [
+            2,
+            6,
+            8
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/final-round-display.tsx",
+              "note": "proposed — TV category, locked, clue and countdown screens",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/control-final-panel.tsx",
+              "note": "proposed — host Final Round controls and status",
+              "position": 1
+            },
+            {
+              "file_path": "public/sounds/final-countdown.mp3",
+              "note": "proposed — original or licensed countdown music asset",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/game/store.ts",
+              "note": "proposed — persist deadline and enforce answer lock",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes, including deadline rejection tests",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Reach the Final Round with one positive-score player, submit a wager via the dev helper and start the clue",
+              "expected_result": "TV shows the clue, a 60 s timer and music; a submission after 60 s is rejected",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Remaining-time calculation from the server deadline"
+            ],
+            "integration_tests": [
+              "Store rejects a final answer after the deadline and accepts one before it"
+            ],
+            "manual_tests": [
+              "Reload the TV tab mid-countdown and confirm the timer resumes correctly with music"
+            ],
+            "edge_cases": [
+              "The only player is at $0 (sits out, straight to game over)",
+              "Host forces lock with missing wagers",
+              "Final round enabled but the clue row is empty"
+            ],
+            "coverage_target": "Deadline and eligibility paths covered"
+          },
+          "security_considerations": [
+            "Answers and wagers are private until reveal: keep them out of the public projection",
+            "Server-side deadline enforcement prevents late submissions from manipulated clients",
+            "Cap final answer length server-side"
+          ]
+        },
+        {
+          "title": "Add host-ordered Final Round reveal and winner screen",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "After answers lock, Control shows the reveal order list, defaulting to lowest score first, which the host can reorder (drag or up/down buttons). For each player in order, the host clicks Reveal: the TV shows that player's answer and then the wager, and Control offers Right/Wrong to apply the wager. After the last reveal, the TV shows the winner screen with final standings (co-winners on ties), and Control shows a game-over summary and an End session action that marks the session ended.",
+          "why": "Host-ordered reveal and the winner screen close the game and complete the Dec 14 end-to-end run.",
+          "what": "Reveal ordering, the per-player reveal and judge loop, the TV winner screen and session end.",
+          "where_context": "src/components/, src/app/games/[gameId]/control/, src/app/games/[gameId]/display/",
+          "acceptance_criteria": "Reveal order defaults to ascending score and can be reordered before the first reveal\nEach Reveal shows that player's answer and wager on the TV only at that moment\nRight/Wrong applies +/- wager and updates the TV score\nWinner screen shows standings, with co-winners on ties\nEnd session marks the live session ended, and its join code stops being active\nA full 1-player game reaches the winner screen with no errors",
+          "patterns_to_follow": "Use the engine's reveal-order and judge events and the default-order helper\nReuse the scoreboard component for final standings",
+          "pitfalls": [
+            "Lock the order once the first reveal starts, to avoid skipping or repeating players",
+            "Reveal only the current player's answer in the projection, never the full list"
+          ],
+          "dependencies": [
+            10
+          ],
+          "key_files": [
+            {
+              "file_path": "src/components/control-final-panel.tsx",
+              "note": "proposed — reveal order and Right/Wrong controls",
+              "position": 0
+            },
+            {
+              "file_path": "src/components/final-round-display.tsx",
+              "note": "proposed — per-player reveal screens",
+              "position": 1
+            },
+            {
+              "file_path": "src/components/winner-screen.tsx",
+              "note": "proposed — TV winner screen",
+              "position": 2
+            },
+            {
+              "file_path": "src/components/scoreboard.tsx",
+              "note": "proposed — reused for final standings",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Full vitest suite passes",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Run a full 1-player game from Launch through Round 1, Round 2 and the Final Round to the winner screen, then End session",
+              "expected_result": "No errors; the winner screen shows the player and final score; the session is marked ended",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Projection exposes only the currently revealed player's answer",
+              "Reorder rejected after the first reveal"
+            ],
+            "integration_tests": [
+              "Store-level reveal loop for three players applies wagers in the chosen order"
+            ],
+            "manual_tests": [
+              "Reorder reveal so the leader goes last and confirm the TV reveals in that order"
+            ],
+            "edge_cases": [
+              "Player with no submitted answer (shows blank, still judged)",
+              "Tie for first after the final",
+              "Player removed after answers lock"
+            ],
+            "coverage_target": "Reveal ordering and projection gating covered"
+          },
+          "security_considerations": [
+            "Data exposure: unrevealed final answers and wagers must stay out of the public projection",
+            "Only the owning host can reorder, judge or end the session; verify in each action",
+            "Final answers are player free text: render escaped on the TV"
+          ]
+        }
+      ]
+    }
+  ]
+}
