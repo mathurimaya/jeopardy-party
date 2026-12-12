@@ -1,0 +1,846 @@
+{
+  "source_spec": "docs/ideation/2026-12-12T172245-eureka-mvp-requirements.md",
+  "source_spec_sha256": "3ad8961967ea438f8c6709d49882c54f290e8f4393f21528d396bd584329657a",
+  "decomposition_notes": "Single-goal batch scoped to the 'Dec 14 · Foundations & host accounts' surface (seam 1) as directed. 10 tasks — at the ~10-task soft cap; kept as one goal because they share one schema/migration boundary and auth/session layer (code-coupled). Order is layered: scaffold (0) → Vercel deploy on eureka.mathurimaya.com (1) and Supabase schema + RLS (2) → invite-only allowlist enforcement (3) → magic-link sign-in and route protection (4); in parallel, starter clue bank content + validator (5) → random board generator (6); then create-game flow (7) → My Games dashboard list/open (8) → duplicate/delete (9). Tasks 1, 2 and 5 can run in parallel once 0 lands; 5 and 6 are pure logic with no auth dependency. All key_files paths are proposed (the repo currently has no application code); they follow the planned structure in docs/requirements.md §10 (src/app, src/lib, supabase/, tests/, .env.example). Out of scope here (other surfaces): board editor, AI suggestions, image/video clues, live game views, and an in-app admin UI for approving emails (MVP approval is by adding rows to the allowlist table in the Supabase dashboard). Human to-dos gating this goal: Mathuri reviews the AI-drafted starter clue bank (task 5) and adds the Squarespace DNS record (task 1) before Dec 14.",
+  "goals": [
+    {
+      "created_by_agent": "Claude Opus 5.5",
+      "title": "Build Eureka! foundations, invite-only host accounts and My Games dashboard for the Dec 14 test",
+      "type": "goal",
+      "complexity": "large",
+      "priority": "critical",
+      "needs_review": false,
+      "why": "The Dec 14, 2026 boyfriend test needs a host to log in and open a scheduled game; everything later (live game views, board editor, AI suggestions, the Dec 26 sister-hosted game) depends on a deployed app, a database, invite-only host accounts and an auto-filled board. Invite-only sign-up protects free-tier storage and AI budgets.",
+      "what": "A TypeScript + Next.js app scaffolded with Tailwind, Vitest and Playwright, deployed to Vercel at eureka.mathurimaya.com; a Supabase Postgres schema for games, categories and clues with row-level security; invite-only host sign-up enforced by an approved-email allowlist; emailed magic-link sign-in with no passwords; a My Games dashboard to create (name, date, 1 or 2 rounds, Final Round on/off), open, duplicate and delete games; and a new game's board auto-filled at random from a starter clue bank of about 30 categories.",
+      "where_context": "New Next.js app under src/ (app routes for sign-in, auth callback and host dashboard; src/lib for Supabase clients, game rules, starter bank and board generation), supabase/migrations/ for schema and RLS, tests/ for Vitest and Playwright, .env.example and README.md. Hosted on Vercel with Supabase for database and auth; DNS at Squarespace.",
+      "description": "First build surface of the Eureka! MVP (docs/ideation/2026-12-12T172245-eureka-mvp-requirements.md, seam 1). The repo currently holds only docs. Detailed host screen flows (sign in, My Games, New game) and privacy/RLS expectations are in docs/requirements.md §5a and §10; game rules relevant to the auto-filled board (6x5 board, $200-$1,000 Round 1, $400-$2,000 Round 2, 1 Double Down in Round 1 and 2 in Round 2) are in §4. Mathuri is non-technical: any step needing her action (DNS record, adding approved emails, reviewing the clue bank) must come with exact, plain-language instructions.",
+      "acceptance_criteria": "App is live at https://eureka.mathurimaya.com served from Vercel and auto-deployed from GitHub main\nOnly emails on the approved allowlist can create a host account; non-approved emails get a neutral message and no account is created\nApproved hosts sign in via an emailed magic link; no password field exists anywhere\nA signed-in host sees only their own games on My Games (enforced by Supabase RLS, not just UI filtering)\nA host can create a game with name, date, 1 or 2 rounds, and Final Round on/off\nA new game's board is auto-filled at random from the starter clue bank with correct values and default Double Down cells\nA host can open, duplicate and delete their own games\nNo secrets (Supabase service role key, Anthropic key) are committed or exposed to the browser\nVitest unit tests and a Playwright smoke test pass",
+      "pitfalls": [
+        "Do not build the board editor, AI suggestions, media uploads or live game views here; they belong to later surfaces",
+        "Do not rely on UI filtering for host isolation; RLS must enforce it",
+        "Never expose the Supabase service role key to client code or prefix it with NEXT_PUBLIC_",
+        "Do not use any trademarked names, logos, fonts or music from the TV show; the product is Eureka!",
+        "The starter clue bank needs Mathuri's review before Dec 14; land the content early"
+      ],
+      "tasks": [
+        {
+          "title": "Scaffold the Next.js TypeScript app with Tailwind, Vitest and Playwright",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Create the Next.js (App Router) + TypeScript project at the repo root following the planned structure in docs/requirements.md §10: src/app, src/components, src/lib, src/styles, supabase/, public/, tests/. Add Tailwind CSS, Vitest for logic tests and Playwright for click-through tests with npm scripts (test for Vitest, test:e2e for Playwright). Add .env.example listing the required settings (Supabase URL, Supabase anon key, Supabase service role key, site URL) with placeholder values only, and update README.md with plain-language run instructions.",
+          "why": "Every other task in this goal needs a running app, a test harness and a documented env contract.",
+          "what": "A buildable Next.js app with a Eureka!-branded placeholder home page, Tailwind configured, Vitest and Playwright wired to npm scripts, .env.example and README run instructions.",
+          "where_context": "Repo root: package.json, tsconfig.json, Next/Tailwind/Vitest/Playwright config files, src/app/, tests/, .env.example, README.md",
+          "acceptance_criteria": "npm run build succeeds on a clean checkout\nnpm test runs Vitest and passes at least one sample unit test\nnpm run test:e2e runs Playwright and passes a smoke test that loads the home page\nHome page shows the Eureka! name and no TV-show trademarks\n.env.example lists every required variable with placeholder values and no real secrets\n.gitignore excludes .env*.local and other local env files\nREADME.md explains how to install, run dev, and run tests",
+          "patterns_to_follow": "Follow the folder layout in docs/requirements.md §10 (Planned project structure)\nUse TypeScript strict mode\nKeep secrets in environment variables only; document names in .env.example",
+          "pitfalls": [
+            "Do not commit a real .env file or real keys",
+            "Do not add a UI component library beyond Tailwind; keep the dependency surface small for the Dec 14 deadline",
+            "Do not use TV-show branding, fonts or colors copied from the show"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "package.json",
+              "note": "proposed — new; scripts for dev, build, test (Vitest), test:e2e (Playwright)",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/page.tsx",
+              "note": "proposed — new Eureka! placeholder landing page",
+              "position": 1
+            },
+            {
+              "file_path": ".env.example",
+              "note": "proposed — new; documents required env vars with placeholders",
+              "position": 2
+            },
+            {
+              "file_path": "tests/e2e/smoke.spec.ts",
+              "note": "proposed — new Playwright smoke test",
+              "position": 3
+            },
+            {
+              "file_path": "README.md",
+              "note": "existing file — add run and test instructions",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build completes with no errors",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Vitest runs and all tests pass",
+              "position": 1
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run test:e2e",
+              "expected_result": "Playwright smoke test passes",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Sample Vitest test proving the harness and TypeScript path aliases work"
+            ],
+            "integration_tests": [
+              "Playwright smoke test loads / and asserts the Eureka! heading is visible"
+            ],
+            "manual_tests": [
+              "Run npm run dev and open the home page on a laptop and on a phone-sized viewport"
+            ],
+            "edge_cases": [
+              "Fresh clone with no .env.local still builds the placeholder page"
+            ],
+            "coverage_target": "Harness verified by one unit and one e2e test"
+          },
+          "security_considerations": [
+            ".gitignore must exclude local env files so secrets are never committed",
+            ".env.example must contain placeholders only; mark which variables are server-only (service role key) vs safe for the browser (NEXT_PUBLIC_ anon key and URL)"
+          ]
+        },
+        {
+          "title": "Deploy the app to Vercel and serve it at eureka.mathurimaya.com",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Connect the GitHub repo to a Vercel Hobby project so pushes to main auto-deploy. Configure environment variables in Vercel (values entered by Mathuri in the Vercel dashboard, never committed). Add eureka.mathurimaya.com as a custom domain and give Mathuri the exact DNS record to add at Squarespace in plain-language steps. Record deploy and domain steps in README.md.",
+          "why": "Dec 14 testers join from their own phones over the internet, so the app must be live at the agreed address; the domain stays at Squarespace with one DNS record.",
+          "what": "A Vercel project tied to GitHub main, env vars configured, custom domain verified with HTTPS, and README deploy notes including Mathuri's Squarespace DNS step.",
+          "where_context": "Vercel dashboard, Squarespace DNS settings for mathurimaya.com, README.md",
+          "acceptance_criteria": "Pushing to main triggers a Vercel production deploy\nhttps://eureka.mathurimaya.com serves the app over HTTPS with a valid certificate\nOnly one DNS record is added at Squarespace; no domain transfer\nRequired env vars are set in Vercel and none are committed to git\nREADME.md documents the deploy flow and the exact DNS record type, host and target to add",
+          "patterns_to_follow": "Use Vercel's GitHub integration for automatic deploys (docs/requirements.md §10)\nGive Mathuri step-by-step instructions for anything she must click",
+          "pitfalls": [
+            "Do not transfer the domain or buy a new one (decisions log, 2026-12-12)",
+            "Do not paste env var values into README, commits or Stride; reference names only",
+            "Vercel Hobby is non-commercial; fine for the MVP but note it must change before paid plans"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "README.md",
+              "note": "existing file — add deploy and custom-domain section",
+              "position": 0
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "manual",
+              "step_text": "Open https://eureka.mathurimaya.com on a phone using cell data",
+              "expected_result": "The Eureka! page loads over HTTPS with no certificate warning",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Push a trivial README change to main and check the Vercel dashboard",
+              "expected_result": "A new production deploy runs and succeeds",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "None — infrastructure/configuration task"
+            ],
+            "integration_tests": [
+              "Run the Playwright smoke test against the production URL once via a base-URL override"
+            ],
+            "manual_tests": [
+              "Load the site on a laptop and on a phone over cell data",
+              "Confirm the Vercel deploy log shows the main branch commit"
+            ],
+            "edge_cases": [
+              "DNS propagation delay — the default vercel.app URL must still work meanwhile",
+              "http:// redirects to https://"
+            ],
+            "coverage_target": "Production URL verified manually on two devices"
+          },
+          "security_considerations": [
+            "Secrets only in Vercel environment variables; the service role key must not be exposed to the client bundle",
+            "Enforce HTTPS on the custom domain so magic-link callbacks and session cookies are never sent over plain HTTP"
+          ]
+        },
+        {
+          "title": "Add Supabase schema for games, categories and clues with row-level security",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Create the first SQL migration in supabase/migrations/: games (id, host_id referencing auth.users, name, scheduled_date, round_count limited to 1 or 2, final_round_enabled, timestamps); game_categories (id, game_id, round number, position 0-5, title); game_clues (id, category_id, row 0-4, value, clue_text, answer, is_double_down); and a final-round record per game (category, clue, answer) used when final_round_enabled is true. Enable RLS on every table with policies so a host can select/insert/update/delete only rows belonging to their own games (host_id = auth.uid()). Cascade deletes from games to categories, clues and final round. Add a src/lib Supabase client module (separate browser and server clients) and shared TypeScript types for these rows.",
+          "why": "All host features need persisted games, and RLS is the stated mechanism for host isolation (docs/requirements.md §10 Privacy & data). The schema must also support the later board editor.",
+          "what": "A migration with tables, constraints, cascades and RLS policies, plus Supabase client helpers and row types.",
+          "where_context": "supabase/migrations/, src/lib/supabase/, src/lib/types",
+          "acceptance_criteria": "Migration creates games, game_categories, game_clues and a final-round table with check constraints (round_count in 1..2, position 0..5, row 0..4)\nRLS is enabled on all four tables with policies scoped to the owning host via auth.uid()\nDeleting a game cascades to its categories, clues and final-round record\nBrowser client uses only the public URL and anon key; a separate server client exists for server-only use\nTypeScript row types exist for all four tables\nMigration applies cleanly to the Supabase project",
+          "patterns_to_follow": "Keep all schema and security rules as migrations in supabase/ (docs/requirements.md §10)\nEvery game belongs to a host account so a plan check can later be added in one place (§7)\nName columns in snake_case",
+          "pitfalls": [
+            "Do not leave any table without RLS — a table with RLS disabled is readable with the public anon key",
+            "Do not add player or live-session tables yet; those belong to the live-game surface",
+            "Keep clue rows editable (no denormalized JSON blob) so the board editor can update single clues later"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "supabase/migrations/0001_games_schema.sql",
+              "note": "proposed — new migration for tables, constraints and RLS",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/supabase/client.ts",
+              "note": "proposed — new browser Supabase client (anon key)",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/supabase/server.ts",
+              "note": "proposed — new server-side Supabase client using cookies",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/types/db.ts",
+              "note": "proposed — new row types for games, categories, clues and final round",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "manual",
+              "step_text": "Apply the migration to the Supabase project and open Table Editor",
+              "expected_result": "All four tables exist and each shows RLS enabled",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Using two test host accounts, insert a game as host A and query games as host B",
+              "expected_result": "Host B gets zero rows and cannot update or delete host A's game",
+              "position": 1
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run build",
+              "expected_result": "Build succeeds with the new types and client modules",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Type-level check that row types compile against sample objects"
+            ],
+            "integration_tests": [
+              "RLS check: host B cannot select, update or delete host A's game, categories or clues"
+            ],
+            "manual_tests": [
+              "Inspect RLS status and policies for each table in the Supabase dashboard"
+            ],
+            "edge_cases": [
+              "round_count of 3 is rejected by the check constraint",
+              "Deleting a game removes all child rows",
+              "Unauthenticated anon request returns no rows"
+            ],
+            "coverage_target": "Every table covered by an RLS isolation check"
+          },
+          "security_considerations": [
+            "RLS is the authorization boundary between hosts; policies must check ownership through games.host_id = auth.uid() on child tables, not just on games",
+            "Clue answers are sensitive game data (must not leak to players or the TV); no table may grant anon read access",
+            "The service role key bypasses RLS; restrict it to server-only modules and never import it into client components"
+          ]
+        },
+        {
+          "title": "Enforce invite-only host sign-up with an approved-email allowlist",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Add an approved_host_emails table (email stored lowercase and unique, created_at) in a new migration. Add a database-level guard that rejects creating an auth user whose email is not on the allowlist (a trigger on auth user creation or Supabase's before-user-created auth hook, whichever the project supports). Add a server-only helper in src/lib that checks the allowlist (case-insensitive, trimmed) for the sign-in action to call before requesting a magic link. Document in README.md how Mathuri approves a new email by adding a row in the Supabase Table Editor.",
+          "why": "Host accounts are invite-only for the MVP to protect free-tier storage and AI budgets; only emails Mathuri approves may create accounts.",
+          "what": "Allowlist table, DB-level enforcement on user creation, a server-side allowlist helper and plain-language approval instructions.",
+          "where_context": "supabase/migrations/, src/lib/auth/, README.md",
+          "acceptance_criteria": "approved_host_emails table exists with emails stored lowercase and duplicates rejected\nThe table has RLS enabled with no anon or authenticated read/write policies (server/service role only)\nAttempting to create an auth user with a non-approved email fails at the database/auth layer even if the app check is bypassed\nServer helper returns true for an approved email regardless of case or surrounding whitespace, false otherwise\nREADME.md explains step by step how Mathuri adds an approved email",
+          "patterns_to_follow": "Schema and security rules live in supabase/migrations (docs/requirements.md §10)\nKeep the allowlist check in one helper so a future plan/open-sign-up switch is a single change (§7)",
+          "pitfalls": [
+            "Do not make the allowlist readable from the browser; it would expose approved people's emails",
+            "Do not rely only on the app-level check — Supabase auth endpoints can be called directly with the anon key",
+            "Do not build an admin UI for approvals; dashboard row insertion is enough for the MVP",
+            "Do not put real approved emails into migration or seed files committed to git"
+          ],
+          "dependencies": [
+            2
+          ],
+          "key_files": [
+            {
+              "file_path": "supabase/migrations/0002_approved_host_emails.sql",
+              "note": "proposed — new allowlist table, RLS and user-creation guard",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/auth/allowlist.ts",
+              "note": "proposed — new server-only isApprovedHostEmail helper",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/allowlist.test.ts",
+              "note": "proposed — new normalization tests",
+              "position": 2
+            },
+            {
+              "file_path": "README.md",
+              "note": "existing file — add 'Approving a new host' instructions",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Allowlist normalization tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "In Supabase, try to create a user (Authentication > Add user) with an email not on the allowlist",
+              "expected_result": "Creation is rejected",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Add a test email to approved_host_emails and create a user with it",
+              "expected_result": "User is created successfully",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Email normalization: mixed case and surrounding whitespace match the stored lowercase email",
+              "Non-approved email returns false"
+            ],
+            "integration_tests": [
+              "DB guard blocks auth user creation for a non-approved email and allows an approved one"
+            ],
+            "manual_tests": [
+              "Mathuri follows the README steps to approve a test email without help"
+            ],
+            "edge_cases": [
+              "Email with uppercase letters",
+              "Plus-addressed variants (user+x@domain) are treated as distinct emails",
+              "Empty or malformed email input"
+            ],
+            "coverage_target": "Helper fully covered; DB guard verified for allow and deny paths"
+          },
+          "security_considerations": [
+            "The allowlist is personal data (emails); keep it unreadable to anon and authenticated roles",
+            "DB-level enforcement is required because the public anon key can call Supabase auth directly, bypassing app checks",
+            "The user-creation guard function must run with minimal privileges and pin its search_path to avoid privilege escalation"
+          ]
+        },
+        {
+          "title": "Add magic-link sign-in, auth callback and protected host routes",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Build the host sign-in page with a single email field (no password). A server action normalizes the email, checks the allowlist helper, and only for approved emails asks Supabase to send a magic link redirecting to the app's auth callback route; the page always shows the same neutral 'check your email' message. The callback route exchanges the code for a session cookie and redirects to My Games. Add Next.js middleware that refreshes the session and redirects unauthenticated visitors away from host routes (/games and below) to sign-in. Add a sign-out action.",
+          "why": "Hosts must log in to schedule and run games; sign-in is by emailed magic link with no passwords, and only approved emails may sign up.",
+          "what": "Sign-in page and server action, auth callback route, session middleware with route protection, and sign-out.",
+          "where_context": "src/app/(auth)/sign-in/, src/app/auth/callback/, src/middleware.ts, src/lib/auth/",
+          "acceptance_criteria": "Sign-in page has only an email field and a submit button; no password anywhere\nAn approved email receives a magic link; clicking it signs the host in and lands on My Games\nA non-approved email sees the same neutral confirmation message and no email is sent or account created\nVisiting a host route while signed out redirects to sign-in\nSign-out clears the session and returns to sign-in\nThe callback only redirects to same-site relative paths\nMagic links work on the production domain (Supabase site URL and redirect URLs configured for eureka.mathurimaya.com)",
+          "patterns_to_follow": "Use the server Supabase client from src/lib/supabase/server.ts for session handling\nCall the single allowlist helper in src/lib/auth/allowlist.ts; do not duplicate the check\nMobile-friendly Tailwind layout",
+          "pitfalls": [
+            "Do not reveal whether an email is approved (account enumeration)",
+            "Do not accept an arbitrary absolute 'next' URL in the callback (open redirect)",
+            "Remember to add production and local callback URLs to Supabase's allowed redirect list or links will fail on Dec 14",
+            "Supabase's built-in email sender is rate-limited on the free tier; avoid repeated test sends right before the test"
+          ],
+          "dependencies": [
+            0,
+            3
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/(auth)/sign-in/page.tsx",
+              "note": "proposed — new email-only sign-in page",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/(auth)/sign-in/actions.ts",
+              "note": "proposed — new server action: allowlist check + magic-link request",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/auth/callback/route.ts",
+              "note": "proposed — new code-for-session exchange route",
+              "position": 2
+            },
+            {
+              "file_path": "src/middleware.ts",
+              "note": "proposed — new session refresh and host route protection",
+              "position": 3
+            },
+            {
+              "file_path": "tests/e2e/auth.spec.ts",
+              "note": "proposed — new e2e for sign-in page and protected-route redirect",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run test:e2e",
+              "expected_result": "Sign-in page renders without a password field and signed-out access to /games redirects to sign-in",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "On production, request a magic link with an approved email and click it from a phone mail app",
+              "expected_result": "Host lands on My Games signed in",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Request a magic link with a non-approved email",
+              "expected_result": "Same neutral message; no email arrives and no user appears in Supabase Authentication",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Redirect sanitizer accepts relative paths and rejects absolute or protocol-relative URLs",
+              "Sign-in action returns the same response shape for approved and non-approved emails"
+            ],
+            "integration_tests": [
+              "Playwright: protected route redirects to sign-in when signed out",
+              "Playwright: sign-in form has no password input"
+            ],
+            "manual_tests": [
+              "End-to-end magic link on production from a laptop and from a phone",
+              "Sign out and confirm /games redirects to sign-in"
+            ],
+            "edge_cases": [
+              "Expired or reused magic link shows a friendly error with a retry option",
+              "Link opened in a different browser than the one that requested it"
+            ],
+            "coverage_target": "Every sign-in branch (approved, not approved, callback success, callback error) covered"
+          },
+          "security_considerations": [
+            "Identical responses for approved and non-approved emails prevent account enumeration",
+            "Validate the callback redirect target to prevent open redirects",
+            "Session cookies must be httpOnly and secure; never store tokens in localStorage",
+            "Middleware must protect every host route so answers and game data are never served to anonymous visitors"
+          ]
+        },
+        {
+          "title": "Add the starter clue bank of about 30 categories with a validator",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Draft about 30 original, a-bit-easier-than-TV categories, each with 5 clues (clue text and answer) ordered easiest to hardest, plus a small set of final-round clues (category, clue, answer). Store them as a typed, versioned data module in src/lib/starter-bank/ so Mathuri can review them in a readable form. Add a validator and Vitest test that checks every category has exactly 5 non-empty clues and answers, unique titles, at least 12 categories (enough for two distinct rounds of 6), and at least one final-round clue. Add a plain-language review checklist to the README or a docs page so Mathuri can approve the content.",
+          "why": "New games are auto-filled at random from the starter bank; Dec 14 runs with no clue editing, so this content is what testers play, and Mathuri must review it first.",
+          "what": "Typed starter bank data (about 30 categories x 5 clues plus final-round clues), a validator with a test, and review instructions for Mathuri.",
+          "where_context": "src/lib/starter-bank/, tests/unit/, docs/",
+          "acceptance_criteria": "Starter bank contains about 30 categories, each with exactly 5 clues ordered by difficulty\nAt least 5 final-round clues exist\nAll content is original; no TV-show catchphrases, trademarks or copyrighted clue text\nValidator test passes: unique category titles, non-empty clue and answer strings, counts correct\nA review doc lists every category and clue in a readable format for Mathuri",
+          "patterns_to_follow": "Keep game data and rules in src/lib (docs/requirements.md §10)\nType the bank with explicit TypeScript types so the generator and editor share them",
+          "pitfalls": [
+            "Do not store the bank only in the database; a versioned file is reviewable and diffable",
+            "Avoid time-sensitive facts that may be wrong by the Dec 28 party",
+            "Keep difficulty a bit easier than the TV show per the decisions log",
+            "Mathuri's review is a human gate; flag the task as needing her sign-off before Dec 14"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/starter-bank/categories.ts",
+              "note": "proposed — new typed starter bank data",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/starter-bank/validate.ts",
+              "note": "proposed — new bank validator",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/starter-bank.test.ts",
+              "note": "proposed — new validator test over the real bank",
+              "position": 2
+            },
+            {
+              "file_path": "docs/starter-clue-bank-review.md",
+              "note": "proposed — new readable listing for Mathuri's review",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Starter bank validator test passes",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Mathuri reads docs/starter-clue-bank-review.md and marks it approved or lists changes",
+              "expected_result": "Bank approved (or edits applied) before Dec 14",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Validator rejects a category with 4 or 6 clues",
+              "Validator rejects empty clue or answer text",
+              "Real bank passes the validator"
+            ],
+            "integration_tests": [
+              "None — static data; consumed by the board generator task"
+            ],
+            "manual_tests": [
+              "Mathuri content review for accuracy, fun and difficulty"
+            ],
+            "edge_cases": [
+              "Duplicate category titles differing only by case",
+              "Answers with leading/trailing whitespace"
+            ],
+            "coverage_target": "Validator fully covered"
+          },
+          "security_considerations": [
+            "None — static, author-controlled content with no user input; ensure clue text is rendered as escaped text wherever displayed later"
+          ]
+        },
+        {
+          "title": "Implement random board generation from the starter bank with values and default Double Downs",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Write a pure function in src/lib/game/ that, given a format (1 or 2 rounds, Final Round on/off) and an injectable random source, picks distinct random categories from the starter bank and returns a board: Round 1 with 6 categories x 5 clues valued 200/400/600/800/1000; optional Round 2 with 6 different categories valued 400/800/1200/1600/2000; 1 Double Down cell in Round 1 and 2 in Round 2 placed at random; and a final-round clue when Final Round is on. Put value tables and Double Down counts in a single rules module.",
+          "why": "Each new game must arrive with a ready-to-play board (Dec 14 has no editing), and the rules in docs/requirements.md §4 must be encoded once and reused by the editor and live game.",
+          "what": "A rules constants module and a deterministic-under-seed generateBoard function with Vitest coverage.",
+          "where_context": "src/lib/game/rules.ts, src/lib/game/generate-board.ts, tests/unit/",
+          "acceptance_criteria": "generateBoard returns 6 categories x 5 clues per regular round\nRound 1 values are 200-1000 and Round 2 values are 400-2000\nNo category repeats across rounds within one board\nExactly 1 Double Down in Round 1 and 2 in Round 2, never two in the same cell\nRound 2 is omitted when format is 1 round; the final-round clue is omitted when Final Round is off\nThe same seed produces the same board; different seeds produce different boards",
+          "patterns_to_follow": "Game rules and scoring live in src/lib (docs/requirements.md §10)\nPure functions with injected randomness so tests are deterministic",
+          "pitfalls": [
+            "Do not hard-code values in multiple places; the board editor and live game must reuse rules.ts",
+            "Do not use Math.random directly inside the generator; inject it for testability",
+            "Do not touch the database here; persistence happens in the create-game task"
+          ],
+          "dependencies": [
+            5
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/game/rules.ts",
+              "note": "proposed — new round values and Double Down counts",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/game/generate-board.ts",
+              "note": "proposed — new generateBoard pure function",
+              "position": 1
+            },
+            {
+              "file_path": "tests/unit/generate-board.test.ts",
+              "note": "proposed — new generator tests",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "generate-board tests pass",
+              "position": 0
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "1-round format produces only Round 1",
+              "2-round format produces 12 distinct categories",
+              "Value ladders match rules for each round",
+              "Double Down counts are 1 and 2 with no duplicate cells",
+              "Final Round toggle includes or omits the final clue",
+              "Seeded randomness is reproducible"
+            ],
+            "integration_tests": [
+              "None — pure function; persisted by the create-game task"
+            ],
+            "manual_tests": [
+              "Print a generated board in a test and eyeball it for variety"
+            ],
+            "edge_cases": [
+              "Bank with exactly 12 categories still produces a valid 2-round board",
+              "Bank with too few categories throws a clear error"
+            ],
+            "coverage_target": "All branches of generateBoard covered"
+          },
+          "security_considerations": [
+            "None — pure in-memory function with no user input, I/O or authorization; randomness is for variety, not security"
+          ]
+        },
+        {
+          "title": "Add the create-game flow that saves a scheduled game with an auto-filled board",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Build the New game form at /games/new with name (required), date (required), rounds (1 or 2) and Final Round (on/off). A server action validates input, calls generateBoard, and inserts the game, categories, clues and optional final-round record for the signed-in host atomically so a failure never leaves a half-built game, then redirects to the game's page.",
+          "why": "Hosts schedule games ahead of time (for example 'Christmas Party 2026 · Dec 28'), and the Dec 14 test requires a scheduled game with a ready board.",
+          "what": "A New game page and form, a validated create-game server action, and atomic persistence of the generated board.",
+          "where_context": "src/app/(host)/games/new/, src/lib/games/",
+          "acceptance_criteria": "Form requires a name and date and offers 1 or 2 rounds and a Final Round toggle\nInvalid input (empty name, missing date, rounds outside 1-2) shows inline errors and saves nothing\nOn submit, a game row owned by the signed-in host is created with its full auto-filled board\nPersistence is atomic: if any insert fails, no partial game remains\nAfter creating, the host is redirected to the game's page\nhost_id comes from the server session, never from form input",
+          "patterns_to_follow": "Use generateBoard and rules.ts from src/lib/game\nUse the server Supabase client so RLS applies as the host\nKeep data access in src/lib/games, not in page components",
+          "pitfalls": [
+            "Do not trust a host_id sent from the client",
+            "Do not use the service role client for host writes; it bypasses RLS",
+            "Use a single Postgres function (RPC) or transaction for atomic inserts; sequential client inserts can leave orphaned rows"
+          ],
+          "dependencies": [
+            2,
+            4,
+            6
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/(host)/games/new/page.tsx",
+              "note": "proposed — new New game form",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/games/create-game.ts",
+              "note": "proposed — new validated create-game action and persistence",
+              "position": 1
+            },
+            {
+              "file_path": "supabase/migrations/0003_create_game_fn.sql",
+              "note": "proposed — new Postgres function for atomic board insert, if an RPC is used",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/create-game-validation.test.ts",
+              "note": "proposed — new input validation tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test",
+              "expected_result": "Create-game validation tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Signed in, create 'Test Night' with 2 rounds and Final Round on",
+              "expected_result": "Redirected to the game page; Supabase shows 1 game, 12 categories, 60 clues, 3 Double Downs and 1 final-round record",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Create a game with 1 round and Final Round off",
+              "expected_result": "Only 6 categories and 30 clues saved, no final-round record",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Validation rejects empty name, missing date, rounds of 0 or 3",
+              "Validation trims the name and caps its length"
+            ],
+            "integration_tests": [
+              "Playwright (signed-in test host): fill the New game form, submit, land on the game page"
+            ],
+            "manual_tests": [
+              "Create both formats on production and inspect rows in Supabase"
+            ],
+            "edge_cases": [
+              "Date in the past is allowed (for testing) but displayed clearly",
+              "Double submit does not create two games",
+              "Very long names"
+            ],
+            "coverage_target": "Validation fully covered; create path covered end to end"
+          },
+          "security_considerations": [
+            "Derive host_id from the authenticated session server-side; reject or ignore any client-supplied owner",
+            "Validate and length-limit the name to prevent oversized writes; render it as escaped text",
+            "Writes go through the RLS-enforced client so a host cannot create rows under another host's game"
+          ]
+        },
+        {
+          "title": "Build the My Games dashboard with game list and read-only game page",
+          "type": "work",
+          "complexity": "small",
+          "priority": "critical",
+          "needs_review": false,
+          "description": "Build /games as the signed-in host's landing page: a list of their games as 'Name · Date' (for example 'Christmas Party 2026 · Dec 28, 2026') sorted by date with the format shown, a 'New game' button and an empty state. Clicking a game opens /games/[id], a read-only view of the board by round (categories, values, Double Down markers visible to the host) and the final-round clue if enabled — the page where launch and editing will attach later. Show not-found for games the host does not own.",
+          "why": "My Games is the host's place to find and open scheduled games; on Dec 14 the host must open a scheduled game, and the board preview confirms the auto-fill.",
+          "what": "A dashboard list page with an empty state and a read-only game detail page with board preview.",
+          "where_context": "src/app/(host)/games/page.tsx, src/app/(host)/games/[id]/page.tsx, src/lib/games/",
+          "acceptance_criteria": "/games lists only the signed-in host's games with name, formatted date and format\nEmpty state invites the host to create their first game\n'New game' links to /games/new\n/games/[id] shows each round's 6 categories and values plus Double Down markers, and the final-round clue when enabled\nRequesting another host's game id shows not-found with no data leaked\nPages are usable on a laptop and a phone-sized screen",
+          "patterns_to_follow": "Fetch via src/lib/games data functions using the server Supabase client (RLS applies)\nTailwind with Eureka!'s own look; no TV-show styling",
+          "pitfalls": [
+            "This host page shows answers — it must never be reachable without auth or reused as the TV display",
+            "Do not build editing, launch or the live control panel here; leave a clear spot for them",
+            "Format dates without timezone off-by-one errors (store date-only, display date-only)"
+          ],
+          "dependencies": [
+            7
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/(host)/games/page.tsx",
+              "note": "proposed — new My Games dashboard",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/(host)/games/[id]/page.tsx",
+              "note": "proposed — new read-only game/board page",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/games/queries.ts",
+              "note": "proposed — new listGames and getGameWithBoard functions",
+              "position": 2
+            },
+            {
+              "file_path": "tests/e2e/my-games.spec.ts",
+              "note": "proposed — new dashboard e2e test",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run test:e2e",
+              "expected_result": "Dashboard e2e test passes (create game, see it listed, open it)",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Sign in as host A, copy a game URL, sign in as host B and open it",
+              "expected_result": "Host B sees not-found",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Date formatting renders 'Dec 28, 2026' from a date-only value without timezone shift"
+            ],
+            "integration_tests": [
+              "Playwright: signed-in host creates a game, sees it on /games, opens it and sees 6 categories per round"
+            ],
+            "manual_tests": [
+              "Cross-host access check with two approved accounts",
+              "Phone-size layout check"
+            ],
+            "edge_cases": [
+              "Host with zero games",
+              "Game with 1 round and Final Round off",
+              "Invalid or non-UUID game id"
+            ],
+            "coverage_target": "List, empty and detail states covered"
+          },
+          "security_considerations": [
+            "Game detail includes answers; it must sit behind auth middleware and RLS so only the owning host can read it",
+            "Return not-found (not forbidden) for other hosts' ids to avoid confirming they exist",
+            "Validate the id route param before querying"
+          ]
+        },
+        {
+          "title": "Add duplicate and delete game actions to My Games",
+          "type": "work",
+          "complexity": "small",
+          "priority": "medium",
+          "needs_review": false,
+          "description": "On the My Games dashboard, add Duplicate and Delete actions per game. Duplicate atomically copies the game's settings and full board (categories, clues, Double Down flags, final-round clue) into a new game owned by the same host named '<name> (copy)'. Delete asks for confirmation and then removes the game, with the schema cascade removing its board.",
+          "why": "docs/requirements.md (Milestone 2) lists duplicate and delete on My Games; duplicating lets a host reuse a tested board for the party.",
+          "what": "Duplicate and delete server actions with ownership checks, a confirmation step for delete, and dashboard buttons.",
+          "where_context": "src/app/(host)/games/, src/lib/games/",
+          "acceptance_criteria": "Duplicate creates a new game owned by the current host with identical board content and a '(copy)' suffix\nDuplicate is atomic; a failure leaves no partial copy\nDelete requires explicit confirmation and removes the game and all its board rows\nA host cannot duplicate or delete another host's game (RLS-enforced)\nThe dashboard refreshes to reflect the change",
+          "patterns_to_follow": "Reuse the atomic-insert approach from the create-game task\nKeep actions in src/lib/games alongside create and query functions",
+          "pitfalls": [
+            "Do not copy ids across games; generate new ids for every copied row",
+            "Delete must rely on the schema cascade, not manual child deletes that could miss tables",
+            "Do not allow deleting a game by id without an ownership-scoped query"
+          ],
+          "dependencies": [
+            8
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/games/duplicate-game.ts",
+              "note": "proposed — new atomic duplicate action",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/games/delete-game.ts",
+              "note": "proposed — new delete action",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/(host)/games/page.tsx",
+              "note": "proposed — add Duplicate and Delete buttons (created in the dashboard task)",
+              "position": 2
+            },
+            {
+              "file_path": "tests/e2e/my-games.spec.ts",
+              "note": "proposed — extend with duplicate and delete flows",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run test:e2e",
+              "expected_result": "Duplicate and delete e2e flows pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Duplicate a game, open the copy and compare its board to the original",
+              "expected_result": "Same categories, clues and Double Down cells; separate game id",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Delete the copy and check Supabase",
+              "expected_result": "The game and all its category, clue and final-round rows are gone",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Copy-name helper appends '(copy)' and respects the name length limit"
+            ],
+            "integration_tests": [
+              "Playwright: duplicate then delete a game from the dashboard",
+              "Cross-host: duplicate/delete with another host's id fails"
+            ],
+            "manual_tests": [
+              "Compare duplicated board visually with the original"
+            ],
+            "edge_cases": [
+              "Duplicating a 1-round game with Final Round off",
+              "Cancelling the delete confirmation leaves the game intact",
+              "Duplicating a copy"
+            ],
+            "coverage_target": "Both actions covered for success and unauthorized paths"
+          },
+          "security_considerations": [
+            "Both actions must be ownership-scoped via RLS; the server must not use the service role client for them",
+            "The source game id comes from the client; validate it and rely on RLS so another host's board can never be copied into your account"
+          ]
+        }
+      ]
+    }
+  ]
+}
