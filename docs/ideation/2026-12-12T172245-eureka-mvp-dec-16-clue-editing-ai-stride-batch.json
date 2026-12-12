@@ -1,0 +1,624 @@
+{
+  "source_spec": "docs/ideation/2026-12-12T172245-eureka-mvp-requirements.md",
+  "source_spec_sha256": "86954b7d0959727b52980e0c3970615215cdb9b5a1302d99c578abd114d0e847",
+  "decomposition_notes": "Single-goal shape, as requested. Only seam 4 (Dec 16 · Clue editing & AI) is decomposed. The work spans data (one small migration), server logic (src/lib/board, src/lib/ai) and UI (the board editor), but all of it touches one coupled surface: the board editor and the game_categories/game_clues/game_final_rounds tables from supabase/migrations/0001_games_schema.sql. Seven tasks is under the soft cap, so there is no split. CROSS-GOAL PREREQUISITE (from decomposition_notes only, not encoded): the Dec 14 'Foundations & host accounts' goal must land first, specifically magic-link sign-in (getSignedInHost in src/lib/auth/session.ts) and create-game with the auto-filled starter board, because task 0 reads boards that goal creates. ORDERING FOR THE DOC'S FALLBACK: the doc's narrowest Dec 16 fallback is 'AI-suggested replacements only'. The AI path (tasks 4 -> 5 -> 6) depends only on tasks 0 and 1 (board loader + server-side persistence), NOT on task 2 (free-text edit UI). If time runs short on Dec 15, claim 0, 1, 4, 5, 6 first and leave 2 and 3 for after Dec 16. Task 1 is still needed in the fallback because accepting an AI suggestion saves through the same validated update functions. Out of scope here (named in docs/requirements.md but not in this seam): swapping a category for a random starter category, the theme box, image/video clues, and launch gating. Paths under src/app/games/[gameId]/ and the new src/lib/board/ and src/lib/ai/ modules are proposed because they do not exist yet. The Dec 14 goal may already create a game detail route, so a claimant should reuse it if so. The test commands use the existing package.json scripts (vitest via 'npm test', 'npm run typecheck', 'npm run lint') and the existing PGlite test harness in tests/db/pglite.",
+  "goals": [
+    {
+      "created_by_agent": "Claude Opus 5.5",
+      "title": "Add clue editing, Double Eureka! selection and AI-suggested replacements to the board editor",
+      "type": "goal",
+      "complexity": "large",
+      "priority": "high",
+      "needs_review": false,
+      "why": "Building a custom board by hand takes hours, and the Dec 16, 2026 work-team test must run a game whose clues were modified before launch. Hosts, including Mathuri's sister on Dec 26, need to customise an auto-filled starter board quickly. They should mostly accept AI suggestions with light edits rather than rewriting from scratch.",
+      "what": "Build a board editor for a host's scheduled game. It lets the host edit category, clue, answer and Final Round text with auto-save. It also lets the host ask the Claude API (server-side only) for replacement clues for one cell or a replacement category with five clues, then accept or reject each suggestion, and choose which cells are Double Eureka! (1 in Round 1, 2 in Round 2). The doc's fallback path (AI replacements only) must be shippable without the free-text edit UI.",
+      "where_context": "src/app/games/[gameId]/edit/ (proposed board editor route), src/lib/board/ (proposed: load, validation, persistence, Double Eureka rules), src/lib/ai/ (proposed: server-only Claude client and suggestion prompts), supabase/migrations/ (new Double Eureka limit migration), tests/unit/",
+      "description": "Prerequisite: the Dec 14 goal's sign-in and create-game-with-starter-board must be in main. Schema already exists in supabase/migrations/0001_games_schema.sql: game_categories (title <= 100 chars, round 1-2, position 0-5), game_clues (clue_text <= 500, answer <= 200, value, is_double_eureka), game_final_rounds (category, clue_text, answer). RLS limits every row to the owning host. Row types live in src/lib/types/db.ts. All writes go through the cookie-based server Supabase client (src/lib/supabase/server.ts) so RLS enforces ownership. The admin client must never be used for host edits. The Claude API key stays on the server.",
+      "acceptance_criteria": "A signed-in host can open the board editor for their own game and see every category, clue, answer, value and the Final Round\nCategory titles, clue text, answers and Final Round text can be edited and save automatically, with the same length limits as the database\nA host can request AI alternatives for a single clue and accept one, which replaces the clue text and answer\nA host can request an AI replacement category (title + 5 clues) and accept it, which replaces the column's title and clue text/answers while keeping values\nA host can mark cells as Double Eureka!: at most 1 in Round 1 and 2 in Round 2, enforced by both the server and the database\nAnother host's game cannot be viewed or edited, and no clue answers reach signed-out visitors\nThe Anthropic API key is never sent to the browser\nnpm test, npm run typecheck and npm run lint pass",
+      "pitfalls": [
+        "Do not use the service-role admin client (src/lib/supabase/admin.ts) for host edits; RLS via the server client is the ownership check",
+        "Do not call the Claude API from client components; the key must stay server-only",
+        "AI suggestions must never auto-save; the host always reviews and accepts each one",
+        "Keep the AI path independent of the free-text edit UI so the Dec 16 fallback (AI replacements only) can ship alone",
+        "Out of scope: random category swap, theme box, image/video clues, launch flow",
+        "Original IP only: prompts must not ask for or mimic TV-show trademarks or content"
+      ],
+      "tasks": [
+        {
+          "title": "Add board loader and board editor page shell for a host's game",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Create a server-side loader that reads one game with its categories (ordered by round, position), clues (ordered by row) and Final Round using the RLS-scoped server client. Return a typed board structure grouped by round. Add a read-only board editor page at a game-scoped route. It renders the 6x5 grid per round with category titles, values, clue text, answers and the Final Round, and returns 404 when the game is missing or not owned by the signed-in host.",
+          "why": "Every editing and AI feature in this goal needs a typed view of the board and a page to work in.",
+          "what": "A loadBoard(gameId) function in a new src/lib/board module, plus a server-rendered page under src/app/games/[gameId]/edit that uses it, linked from the My Games list.",
+          "where_context": "src/lib/board/, src/app/games/[gameId]/edit/, src/app/games/page.tsx",
+          "acceptance_criteria": "loadBoard returns rounds grouped as categories (position 0-5) each with clues (row 0-4), plus the Final Round when final_round_enabled\nThe page renders the full board for 1-round and 2-round games and shows the Final Round section only when it is enabled\nVisiting the route for another host's game or an unknown id renders notFound, not an error page or data\nSigned-out visitors are redirected to sign-in by the existing proxy/route protection\nMy Games links each game to its editor",
+          "patterns_to_follow": "Use createClient from src/lib/supabase/server.ts and getSignedInHost from src/lib/auth/session.ts, as src/app/games/page.tsx does\nUse the row types in src/lib/types/db.ts; do not redeclare table shapes\nKeep pure transformation (grouping/sorting rows into a board) in a separately testable function, as src/lib/auth keeps logic out of route files",
+          "pitfalls": [
+            "Check whether the Dec 14 goal already created a game detail route; extend it rather than duplicating",
+            "Do not sort in JavaScript only by insertion order; order explicitly by round, position and row",
+            "Next.js 16 route params are async; await params in the page"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "src/lib/board/load.ts",
+              "note": "proposed — new board loader and pure grouping function",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/page.tsx",
+              "note": "proposed — board editor page shell",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/games/page.tsx",
+              "note": "Existing My Games page; add editor links",
+              "position": 2
+            },
+            {
+              "file_path": "src/lib/types/db.ts",
+              "note": "Existing GameRow/GameCategoryRow/GameClueRow/GameFinalRoundRow types",
+              "position": 3
+            },
+            {
+              "file_path": "tests/unit/board-load.test.ts",
+              "note": "proposed — unit tests for the grouping function",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/board-load.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Sign in, open a game from My Games, and view its editor page",
+              "expected_result": "Full board with categories, values, clues, answers and Final Round is shown",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Grouping function orders categories by position and clues by row within each round",
+              "1-round game yields only Round 1",
+              "Final Round omitted when final_round_enabled is false"
+            ],
+            "integration_tests": [
+              "Existing tests/unit/db-schema.test.ts RLS coverage confirms another host cannot select the rows the loader reads"
+            ],
+            "manual_tests": [
+              "Open own game editor; paste another host's game id into the URL and confirm 404"
+            ],
+            "edge_cases": [
+              "Game with missing clue rows renders empty cells rather than crashing",
+              "Invalid (non-uuid) gameId renders notFound"
+            ],
+            "coverage_target": "Grouping/sorting function fully covered"
+          },
+          "security_considerations": [
+            "Page shows clue answers; it must only render for the signed-in owning host, which is enforced by RLS through the server client and by notFound when no row is returned",
+            "Validate gameId as a uuid before querying to avoid noisy database errors"
+          ]
+        },
+        {
+          "title": "Add validated server-side update functions and actions for category, clue and Final Round text",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add pure validators that trim input and enforce the database limits (category title <= 100, clue_text <= 500, answer <= 200, Final Round category/clue/answer same limits). Add persistence functions and Next.js server actions: updateCategoryTitle, updateClue (clue_text, answer), updateFinalRound, and replaceCategory (title + five clue text/answer pairs, keeping values and is_double_eureka). Each action checks the signed-in host, validates, writes through the RLS server client, and returns a typed result state. Both the free-text UI and the AI accept flow use these actions.",
+          "why": "Both manual edits and accepted AI suggestions must save through one validated, ownership-safe path.",
+          "what": "src/lib/board/edits.ts (validation + persistence) and src/app/games/[gameId]/edit/actions.ts (server actions).",
+          "where_context": "src/lib/board/, src/app/games/[gameId]/edit/",
+          "acceptance_criteria": "Validators reject over-length or non-string input with a host-readable message, and trim surrounding whitespace\nupdateClue only changes clue_text and answer; value and is_double_eureka are untouched\nreplaceCategory updates the title and all five clues' text and answer in the target column only\nActions return a typed error when not signed in or when the update affects zero rows (not owned / not found)\nUnit tests cover validators; PGlite tests confirm a host cannot update another host's category or clue",
+          "patterns_to_follow": "Mirror the dependency-injected, testable style of requestMagicLink in src/lib/auth/magic-link.ts and its thin wrapper in src/app/(auth)/sign-in/actions.ts\nMirror the PGlite RLS tests in tests/unit/db-schema.test.ts using helpers from tests/db/pglite",
+          "pitfalls": [
+            "Never accept host_id, game_id ownership or value from the client as trusted; identify rows by id and let RLS decide",
+            "Do not use the admin client",
+            "Database check constraints are the backstop, but validate first so hosts see a friendly message instead of a Postgres error"
+          ],
+          "dependencies": [
+            0
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/board/edits.ts",
+              "note": "proposed — validators and update functions",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/actions.ts",
+              "note": "proposed — server actions",
+              "position": 1
+            },
+            {
+              "file_path": "supabase/migrations/0001_games_schema.sql",
+              "note": "Existing length constraints and update RLS policies to match",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/board-edits.test.ts",
+              "note": "proposed — validator and PGlite ownership tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/board-edits.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Validators accept boundary lengths (100/500/200) and reject one char over",
+              "Whitespace is trimmed",
+              "Non-string FormData values rejected"
+            ],
+            "integration_tests": [
+              "PGlite: host A updates own clue successfully",
+              "PGlite: host A update on host B's clue affects zero rows",
+              "PGlite: replaceCategory leaves values and is_double_eureka unchanged"
+            ],
+            "manual_tests": [
+              "Edit a clue via the action from the editor once task 2 or 6 wires UI, reload and confirm it persisted"
+            ],
+            "edge_cases": [
+              "Empty answer string (allowed by schema default) vs required-by-host decision: allow empty, as the schema does",
+              "Unicode and emoji length counting matches char_length"
+            ],
+            "coverage_target": "All validator branches and both ownership outcomes covered"
+          },
+          "security_considerations": [
+            "Server actions are publicly callable endpoints; each must check the signed-in host and validate all FormData itself",
+            "Authorization relies on RLS via the cookie-scoped server client; zero-row updates must be reported as not found, not success",
+            "Use parameterised Supabase query builder calls only; never build SQL from host text"
+          ]
+        },
+        {
+          "title": "Build category and clue edit panels with auto-save in the board editor",
+          "type": "work",
+          "complexity": "small",
+          "priority": "medium",
+          "needs_review": false,
+          "description": "Make the board interactive. Clicking a category opens an inline rename field. Clicking a clue opens an edit panel with clue text and answer fields. The Final Round has its own edit fields. Changes save automatically (debounced on input and on blur) through the task 1 actions, with a visible Saving/Saved/error state and character counters at the limits.",
+          "why": "Free-text edits are the full (non-fallback) version of the Dec 16 requirement and the primary customisation path for Dec 26.",
+          "what": "Client components under the editor route for category rename, clue edit panel and Final Round editing.",
+          "where_context": "src/app/games/[gameId]/edit/",
+          "acceptance_criteria": "Clicking a category lets the host rename it; clicking a clue opens a panel with clue text and answer\nEdits auto-save without a Save button and show Saving/Saved/error status\nInputs enforce max lengths 100/500/200 with visible counters\nA failed save keeps the host's text and shows the error\nReloading the page shows the saved values",
+          "patterns_to_follow": "Follow the client form + server action pattern of src/app/(auth)/sign-in/sign-in-form.tsx\nStyle with Tailwind as in existing pages; keep the editor usable on a laptop and a phone",
+          "pitfalls": [
+            "Debounce saves so typing does not fire a request per keystroke",
+            "Avoid out-of-order saves overwriting newer text; ignore stale responses",
+            "Do not add image/video controls; they are out of scope for this goal"
+          ],
+          "dependencies": [
+            0,
+            1
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/games/[gameId]/edit/board-editor.tsx",
+              "note": "proposed — client board grid with selection state",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/clue-panel.tsx",
+              "note": "proposed — clue edit panel",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/(auth)/sign-in/sign-in-form.tsx",
+              "note": "Existing client form pattern to mirror",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run lint",
+              "expected_result": "No lint errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Rename a category, edit a clue and answer, and edit the Final Round; reload the page",
+              "expected_result": "All edits persist and the status showed Saved",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Debounce/stale-response helper (if extracted) ignores out-of-order results"
+            ],
+            "integration_tests": [
+              "Server-action behaviour already covered by task 1 tests"
+            ],
+            "manual_tests": [
+              "Edit each field type and reload",
+              "Type past the limit and confirm the counter blocks it",
+              "Disconnect network mid-edit and confirm the error state keeps the text"
+            ],
+            "edge_cases": [
+              "Rapid edits across two different clues",
+              "Editing in a 1-round game with Final Round off"
+            ],
+            "coverage_target": "Any extracted helper fully covered; UI verified manually"
+          },
+          "security_considerations": [
+            "Render all host text as escaped React text; never use dangerouslySetInnerHTML",
+            "Client-side limits are convenience only; server validation in task 1 remains authoritative"
+          ]
+        },
+        {
+          "title": "Add Double Eureka! cell selection with per-round limits",
+          "type": "work",
+          "complexity": "small",
+          "priority": "medium",
+          "needs_review": false,
+          "description": "Let the host toggle whether a clue is a Double Eureka! from the clue panel, and show which cells are marked in the editor. Limits: at most 1 per Round 1 and 2 per Round 2. Enforce in a pure rule function and server action (setDoubleEureka). Back it with a database trigger migration so concurrent tabs cannot exceed the limit. Show 'n of N chosen' per round.",
+          "why": "The Outcome requires hosts to choose which cells are Double Eureka!, and the game rules fix the count per round.",
+          "what": "A rule function in src/lib/board, a setDoubleEureka server action, a new migration with a limit trigger, and a toggle plus board indicator in the editor.",
+          "where_context": "src/lib/board/, src/app/games/[gameId]/edit/, supabase/migrations/",
+          "acceptance_criteria": "Toggling on a cell when the round is already at its limit is rejected with a clear message telling the host to unmark one first\nToggling off always succeeds\nThe database rejects an update that would make more than 1 Round 1 or 2 Round 2 Double Eureka! cells in a game\nThe editor shows which cells are Double Eureka! and the per-round count\nPGlite tests cover the trigger and the existing RLS still applies",
+          "patterns_to_follow": "Follow migration conventions in supabase/migrations/0001_games_schema.sql (set search_path = '' on functions, comments on objects)\nThis project does not auto-grant to the API: add explicit GRANTs if any new table or function needs them (a trigger alone does not)\nTest the migration through tests/db/pglite as tests/unit/db-schema.test.ts does",
+          "pitfalls": [
+            "The trigger must count by game and round through game_categories, not per category",
+            "Do not silently move the flag from another cell; the host chooses explicitly",
+            "Fewer than the default count is allowed while editing; launch-time enforcement belongs to the launch surface, not here"
+          ],
+          "dependencies": [
+            0,
+            1
+          ],
+          "key_files": [
+            {
+              "file_path": "supabase/migrations/0003_double_eureka_limit.sql",
+              "note": "proposed — trigger enforcing per-round Double Eureka! limits",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/board/double-eureka.ts",
+              "note": "proposed — pure limit rule",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/actions.ts",
+              "note": "proposed in task 1 — add setDoubleEureka",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/db-schema.test.ts",
+              "note": "Existing PGlite RLS tests to mirror or extend",
+              "position": 3
+            },
+            {
+              "file_path": "tests/unit/double-eureka.test.ts",
+              "note": "proposed — rule and trigger tests",
+              "position": 4
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/double-eureka.test.ts tests/unit/db-schema.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "manual",
+              "step_text": "In the editor mark one Round 1 cell, then try to mark a second",
+              "expected_result": "Second toggle is refused with an explanatory message; count shows 1 of 1",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Rule allows up to 1 in Round 1 and 2 in Round 2",
+              "Rule always allows toggling off"
+            ],
+            "integration_tests": [
+              "PGlite: trigger rejects a third Round 2 flag in the same game",
+              "PGlite: flags in different games do not count against each other",
+              "PGlite: host B cannot toggle host A's clue"
+            ],
+            "manual_tests": [
+              "Mark and unmark cells in both rounds and reload"
+            ],
+            "edge_cases": [
+              "1-round game has no Round 2 limit to display",
+              "Two tabs toggling different Round 1 cells at once — one fails"
+            ],
+            "coverage_target": "Rule and trigger both branches covered"
+          },
+          "security_considerations": [
+            "Double Eureka! placement is hidden from players; the flag must only be readable by the owning host (existing RLS, anon has no grants) — do not add anon grants",
+            "Trigger function uses an empty search_path to avoid search-path hijacking"
+          ]
+        },
+        {
+          "title": "Add server-only Claude API client with request limits",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add a server-only module that calls the Anthropic Messages API using an API key from a server environment variable. It sets a capped max_tokens and a timeout and returns parsed text or a typed error. Make the transport injectable so suggestion logic can be tested without network calls. Document the environment variable in the project's env example/README without real values.",
+          "why": "AI-suggested replacements are the Dec 16 fallback path, and the key must never reach the browser.",
+          "what": "src/lib/ai/claude.ts guarded by the server-only package, with injectable fetch/transport and typed error results.",
+          "where_context": "src/lib/ai/",
+          "acceptance_criteria": "Module imports 'server-only' so importing it from a client component fails the build\nMissing API key yields a typed 'AI unavailable' error, not a crash\nRequests use a bounded max_tokens and time out\nUnit tests cover success, HTTP error, timeout and missing-key paths using an injected transport\nNo key value appears in source, tests or logs",
+          "patterns_to_follow": "Follow src/lib/supabase/env.ts for reading and validating environment variables\nFollow src/lib/supabase/admin.ts for server-only modules\nFollow the dependency-injection style of src/lib/auth/magic-link.ts for testability",
+          "pitfalls": [
+            "Do not prefix the key variable with NEXT_PUBLIC_",
+            "Do not log request bodies or headers containing the key",
+            "Adding an SDK dependency is optional; a plain fetch keeps dependencies minimal"
+          ],
+          "dependencies": [],
+          "key_files": [
+            {
+              "file_path": "src/lib/ai/claude.ts",
+              "note": "proposed — server-only Claude client",
+              "position": 0
+            },
+            {
+              "file_path": "src/lib/supabase/env.ts",
+              "note": "Existing env-reading pattern",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/supabase/admin.ts",
+              "note": "Existing server-only module pattern",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/claude-client.test.ts",
+              "note": "proposed — client tests with injected transport",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/claude-client.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Confirm the API key is set in Vercel project environment variables (server-side) and a spending limit is set in the Anthropic console",
+              "expected_result": "Key present and not exposed as a public variable",
+              "position": 2
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Success response parsed to text",
+              "Non-2xx response mapped to typed error",
+              "Timeout mapped to typed error",
+              "Missing key returns AI-unavailable"
+            ],
+            "integration_tests": [
+              "None automated — real API calls are not made in tests"
+            ],
+            "manual_tests": [
+              "One real call from a local server action after task 5, with the key set locally"
+            ],
+            "edge_cases": [
+              "Empty content array in response",
+              "Rate-limit (429) response"
+            ],
+            "coverage_target": "All result branches covered"
+          },
+          "security_considerations": [
+            "API key read only on the server and guarded by server-only; never exposed via NEXT_PUBLIC_ or serialized to client props",
+            "Errors returned to the UI must not include raw upstream responses or headers",
+            "Bounded max_tokens and timeout protect the small free-tier budget"
+          ]
+        },
+        {
+          "title": "Add AI suggestion functions for a single clue and a replacement category",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Build suggestion logic on the task 4 client. suggestClueAlternatives takes a category title, value and current clue/answer and returns up to 3 alternative clue+answer pairs at a similar difficulty. suggestReplacementCategory takes the round, the other category titles on the board and an optional hint, and returns a new title plus 5 clue+answer pairs from easiest to hardest. Ask for structured JSON. Parse and validate it against the board length limits, and drop invalid items. Prompts instruct original content only and party-friendly, easier difficulty. Expose both as server actions that check the signed-in host and that the target clue/category belongs to them, and save nothing.",
+          "why": "AI-suggested replacements are the narrowest Dec 16 deliverable, and the success assumption depends on suggestions being accepted with light edits.",
+          "what": "src/lib/ai/suggestions.ts (prompts + parsing) and suggestion server actions in the editor route.",
+          "where_context": "src/lib/ai/, src/app/games/[gameId]/edit/",
+          "acceptance_criteria": "suggestClueAlternatives returns 1-3 validated pairs within 500/200 char limits\nsuggestReplacementCategory returns a title within 100 chars and exactly 5 validated pairs, or a typed error\nMalformed or partial model output never throws to the UI; it becomes a typed error or a filtered list\nActions verify the host owns the target clue/category before calling the API\nActions do not write to the database\nUnit tests use canned model outputs (valid, malformed, over-length)",
+          "patterns_to_follow": "Reuse validators from src/lib/board/edits.ts (task 1) so AI output obeys the same limits as manual edits\nInject the Claude client as in task 4 for tests\nKeep prompts as named constants in one module so wording is easy to tune",
+          "pitfalls": [
+            "Host-entered text goes into the prompt: treat it as data within the prompt and do not let it override output format",
+            "Do not request or reference TV-show names or trademarks (original IP only)",
+            "Avoid suggesting a category title already on the board"
+          ],
+          "dependencies": [
+            1,
+            4
+          ],
+          "key_files": [
+            {
+              "file_path": "src/lib/ai/suggestions.ts",
+              "note": "proposed — prompts, JSON parsing and validation",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/ai-actions.ts",
+              "note": "proposed — suggestion server actions",
+              "position": 1
+            },
+            {
+              "file_path": "src/lib/board/edits.ts",
+              "note": "proposed in task 1 — shared validators",
+              "position": 2
+            },
+            {
+              "file_path": "tests/unit/ai-suggestions.test.ts",
+              "note": "proposed — parsing/validation tests",
+              "position": 3
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm test -- tests/unit/ai-suggestions.test.ts",
+              "expected_result": "All tests pass",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 1
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Valid JSON yields typed suggestions",
+              "Malformed JSON yields typed error",
+              "Over-length items are filtered out",
+              "Category result with fewer than 5 valid clues is rejected"
+            ],
+            "integration_tests": [
+              "Action rejects a clue id the host does not own (PGlite or mocked client returning no row) without calling the AI client"
+            ],
+            "manual_tests": [
+              "Run each action once locally with a real key and judge suggestion quality and difficulty"
+            ],
+            "edge_cases": [
+              "Model wraps JSON in prose or code fences",
+              "Empty current clue text",
+              "AI unavailable (no key) surfaces a friendly message"
+            ],
+            "coverage_target": "All parse/validate branches covered"
+          },
+          "security_considerations": [
+            "Prompt injection: host-supplied titles/clues are placed in clearly delimited data sections; output is only ever parsed as data and validated",
+            "AI output is untrusted text: validate lengths and types and never render it as HTML",
+            "Ownership is checked before spending API budget so other hosts' ids cannot trigger calls"
+          ]
+        },
+        {
+          "title": "Build AI suggestion review UI for clue alternatives and category replacement",
+          "type": "work",
+          "complexity": "small",
+          "priority": "high",
+          "needs_review": false,
+          "description": "Add a 'Suggest alternatives with AI' button in the clue panel and a 'Suggest replacement category with AI' action on each category. Show a loading state, then the suggestions. The host can Accept one, which saves through updateClue or replaceCategory from task 1, or Dismiss them all. This must work without the free-text edit fields from task 2, so the Dec 16 fallback can ship alone.",
+          "why": "This is the host-facing half of the fallback deliverable: suggestions must be reviewed and accepted, never applied automatically.",
+          "what": "Client components for suggestion lists and accept/dismiss controls in the board editor.",
+          "where_context": "src/app/games/[gameId]/edit/",
+          "acceptance_criteria": "Requesting clue alternatives shows up to 3 options; accepting one replaces that cell's clue text and answer and persists\nRequesting a replacement category previews the title and 5 clues; accepting replaces the column while keeping values and Double Eureka! flags\nDismiss leaves the board unchanged\nErrors (AI unavailable, malformed output) show a friendly message and a retry\nButtons are disabled while a request is in flight to avoid duplicate spend\nThe feature works whether or not task 2's edit fields are present",
+          "patterns_to_follow": "Call the task 5 actions for suggestions and the task 1 actions for saving; no new persistence paths\nFollow the client form pattern of src/app/(auth)/sign-in/sign-in-form.tsx for pending/error states",
+          "pitfalls": [
+            "Never auto-accept the first suggestion",
+            "Do not save AI text by any route other than the task 1 validated actions",
+            "Keep this UI independent of task 2 components so it can ship as the fallback"
+          ],
+          "dependencies": [
+            0,
+            1,
+            5
+          ],
+          "key_files": [
+            {
+              "file_path": "src/app/games/[gameId]/edit/ai-suggestions.tsx",
+              "note": "proposed — suggestion list with accept/dismiss",
+              "position": 0
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/page.tsx",
+              "note": "proposed in task 0 — mount AI controls",
+              "position": 1
+            },
+            {
+              "file_path": "src/app/games/[gameId]/edit/ai-actions.ts",
+              "note": "proposed in task 5 — suggestion actions",
+              "position": 2
+            }
+          ],
+          "verification_steps": [
+            {
+              "step_type": "command",
+              "step_text": "npm run typecheck",
+              "expected_result": "No type errors",
+              "position": 0
+            },
+            {
+              "step_type": "command",
+              "step_text": "npm run lint",
+              "expected_result": "No lint errors",
+              "position": 1
+            },
+            {
+              "step_type": "manual",
+              "step_text": "On a test game, request alternatives for one clue and accept one; request a replacement category and accept it; reload",
+              "expected_result": "Accepted text persists; values and Double Eureka! flags unchanged",
+              "position": 2
+            },
+            {
+              "step_type": "manual",
+              "step_text": "Dec 16 rehearsal: modify at least one clue via AI on the game planned for the work-team test",
+              "expected_result": "Game shows the modified clues in the editor before launch",
+              "position": 3
+            }
+          ],
+          "testing_strategy": {
+            "unit_tests": [
+              "Any extracted state reducer for request/accept/dismiss transitions"
+            ],
+            "integration_tests": [
+              "Persistence covered by task 1 tests; parsing covered by task 5 tests"
+            ],
+            "manual_tests": [
+              "Accept and dismiss paths for both clue and category",
+              "Remove the API key locally and confirm the friendly error"
+            ],
+            "edge_cases": [
+              "Double-clicking the suggest button",
+              "Accepting a category replacement on a column containing a Double Eureka! cell",
+              "Navigating away mid-request"
+            ],
+            "coverage_target": "Reducer fully covered; UI verified manually"
+          },
+          "security_considerations": [
+            "Render AI-generated text as escaped React text only; never dangerouslySetInnerHTML",
+            "Disabling repeat requests limits accidental spend of the shared API budget",
+            "Accept goes through server-validated, RLS-scoped actions; client-held suggestion text is re-validated on save"
+          ]
+        }
+      ]
+    }
+  ]
+}
