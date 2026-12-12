@@ -1,0 +1,22 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+export type SignedInHost = { id: string; email: string | null };
+
+/**
+ * The signed-in host for this request, verified (not just read from the
+ * cookie), or null. Every page, Route Handler and Server Function under
+ * /games (and anything else that serves host data) must call this and refuse
+ * when it returns null: the proxy's redirect is only a first line of defence.
+ */
+export async function getSignedInHost(): Promise<SignedInHost | null> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (error || !claims?.sub) return null;
+    return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+  } catch {
+    return null;
+  }
+}

@@ -90,6 +90,29 @@ The database structure and its security rules live in `supabase/migrations/`, on
 
 `npm test` runs each migration in a throwaway in-memory database (`tests/db/`) and checks the security rules. For example, it checks that one host can't read or change another host's games.
 
+## Host sign-in (magic links)
+
+Hosts sign in at `/sign-in` with their email: no passwords. Only approved emails (see below) get a link; everyone else sees the same "check your email" message, so the page never reveals who the hosts are. Signed-out visitors to `/games` are sent to sign-in.
+
+These Supabase settings must be in place or the links won't work (do them once):
+
+1. **Authentication > URL Configuration**
+   - **Site URL:** `https://eureka.mathurimaya.com`
+   - **Redirect URLs:** add `https://eureka.mathurimaya.com/auth/callback` and `http://localhost:3000/auth/callback`
+2. **Email templates (needs custom SMTP first).** Supabase only lets you edit templates once a custom email sender is set up. Until then, its standard link works, but only when opened in the **same browser** that requested it: on a phone, request the link in Safari or Chrome and open the email in the built-in Mail app (the Gmail app opens links in its own browser, where they fail). Once custom SMTP is on, in both **Magic link** and **Confirm signup**, replace the link with:
+
+   ```html
+   <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email">Sign in to Eureka!</a>
+   ```
+
+   Then links work in any browser, including a mail app's own.
+
+Things to know:
+
+- Supabase's built-in email sender only sends **2 emails per hour** for the whole project, and only to members of the Supabase team (you). Avoid repeated test sends before a game. **Other hosts can't sign in until a custom email sender (SMTP) is set up.**
+- A link works once and expires after an hour. An old link shows a friendly "expired" message with the form to get a new one.
+- **Sign out** is on My Games.
+
 ## Approving a new host
 
 Host accounts are invite-only. Only emails on the **approved_host_emails** list can create an account. Anyone else is refused, even if they try to go around the app. Add **your own email first**, or you won't be able to sign in either.
