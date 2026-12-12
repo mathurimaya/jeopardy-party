@@ -37,6 +37,48 @@ Then open <http://localhost:3000>. The page reloads automatically as code change
 | `npm run typecheck` | Checks TypeScript types |
 | `npm run build` | Makes the production build that Vercel deploys |
 
+## Deploying (Vercel)
+
+The app is hosted on Vercel's free Hobby plan as the project **eureka**.
+
+- **Live address:** <https://eureka.mathurimaya.com>. Until DNS is set up, use the Vercel address <https://eureka-mauve-mu.vercel.app>.
+- **How deploys happen:** every push to the `main` branch on GitHub automatically builds and publishes a new version. Vercel's **Deployments** tab shows each build and the commit it came from.
+- **Manual deploy** (rarely needed): `vercel deploy --prod`.
+- **Test the live site:** `PLAYWRIGHT_BASE_URL=https://eureka.mathurimaya.com npm run test:e2e` runs the click-through tests against it instead of a local build.
+
+### Settings (environment variables)
+
+Real values live only in Vercel: **Project eureka → Settings → Environment Variables**. They are never put in git, this README, or Stride. `.env.example` lists each setting and says which ones are server-only.
+
+| Setting | Set in Vercel? |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Yes: `https://eureka.mathurimaya.com` (Production) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Add once the Supabase project exists |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Add once the Supabase project exists |
+| `SUPABASE_SERVICE_ROLE_KEY` | Add once the Supabase project exists. **Server-only**: never prefix it with `NEXT_PUBLIC_` |
+
+After changing a setting, redeploy: Deployments → latest → ⋯ → **Redeploy**.
+
+### Custom domain: the one DNS record at Squarespace
+
+The domain stays at Squarespace (no transfer). Add exactly **one** record:
+
+| Type | Host | Data / Points to |
+|---|---|---|
+| `CNAME` | `eureka` | `9b6ad3a9be0c7339.vercel-dns-017.com` |
+
+Steps:
+1. Sign in to Squarespace and go to **Domains**, then **mathurimaya.com**, then **DNS** (or **DNS Settings**).
+2. Under **Custom records**, choose **Add record**.
+3. Set **Type** to `CNAME`, **Host** to `eureka`, and **Data** to `9b6ad3a9be0c7339.vercel-dns-017.com`. Save.
+4. Wait. It usually takes a few minutes but can take up to 48 hours. Vercel then issues the HTTPS certificate automatically. Check progress in Vercel under **Project eureka → Settings → Domains**, or run `vercel domains verify eureka.mathurimaya.com`.
+
+Leave every other record at Squarespace as it is. Plain `http://` visits are redirected to `https://` automatically.
+
+### Before charging anyone
+
+Vercel's Hobby plan is for non-commercial use only. Before Eureka! takes payments, upgrade to Vercel Pro (about $20/month) or move to a host that allows commercial use (see `docs/requirements.md` §7).
+
 ## Project layout
 
 ```
