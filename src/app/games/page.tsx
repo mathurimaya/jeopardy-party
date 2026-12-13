@@ -5,6 +5,9 @@ import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { getSignedInHost } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/brand";
+import { describeFormat, formatShortDate } from "@/lib/games/format";
+import { listGames, type GameListItem } from "@/lib/games/queries";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: pageTitle("My Games") };
 
@@ -26,6 +29,50 @@ async function HostHeader() {
   );
 }
 
+async function GameList() {
+  const host = await getSignedInHost();
+  if (!host) redirect("/sign-in");
+
+  let games: GameListItem[];
+  try {
+    games = await listGames(await createClient());
+  } catch (error) {
+    console.error("[my-games]", error instanceof Error ? error.message : error);
+    return (
+      <p role="alert" className="text-accent">
+        Your games couldn&apos;t be loaded. Please refresh the page.
+      </p>
+    );
+  }
+
+  if (games.length === 0) {
+    return (
+      <div className="space-y-2 rounded-2xl border border-dashed border-muted/40 px-6 py-8 text-center">
+        <p className="text-lg font-semibold">No games yet</p>
+        <p className="text-muted">Create your first game with New game. Its board is filled in for you.</p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="space-y-3" aria-label="Your games">
+      {games.map((game) => (
+        <li key={game.id}>
+          <Link
+            href={`/games/${game.id}`}
+            className="block rounded-2xl border border-muted/30 bg-white/5 px-5 py-4 hover:border-accent"
+          >
+            <span className="block text-lg font-semibold break-words">
+              {game.name} · {formatShortDate(game.scheduled_date)}
+            </span>
+            <span className="text-sm text-muted">{describeFormat(game.round_count, game.final_round_enabled)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function MyGamesPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
@@ -37,7 +84,7 @@ export default function MyGamesPage() {
         >
           New game
         </Link>
-        <p className="text-muted">Your games will appear here.</p>
+        <GameList />
       </Suspense>
     </main>
   );
