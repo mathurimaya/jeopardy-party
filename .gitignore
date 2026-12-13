@@ -27,6 +27,8 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+# Saved host sign-ins for the e2e player flow (live credentials)
+/playwright/.auth/
 
 # misc
 .DS_Store

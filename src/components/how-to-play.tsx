@@ -8,11 +8,22 @@ const RULES = [
   "Highest score at the end wins.",
 ];
 
-export function HowToPlay() {
+const SIZES = {
+  // Sized from the screen, for reading across a room.
+  tv: {
+    section: "max-w-[60vw] min-w-72 gap-[3vh]",
+    title: "text-[clamp(2rem,5vw,6rem)]",
+    list: "space-y-[1.5vh] text-[clamp(1.125rem,2.2vw,3rem)]",
+  },
+  phone: { section: "gap-4", title: "text-2xl", list: "space-y-2 text-base" },
+};
+
+export function HowToPlay({ size = "tv" }: { size?: keyof typeof SIZES }) {
+  const styles = SIZES[size];
   return (
-    <section className="flex w-full max-w-[60vw] min-w-72 flex-col items-center gap-[3vh]">
-      <h2 className="text-[clamp(2rem,5vw,6rem)] font-bold uppercase">How to play</h2>
-      <ol className="list-decimal space-y-[1.5vh] pl-[2em] text-left text-[clamp(1.125rem,2.2vw,3rem)]">
+    <section className={`flex w-full flex-col items-center ${styles.section}`}>
+      <h2 className={`${styles.title} font-bold uppercase`}>How to play</h2>
+      <ol className={`list-decimal pl-[2em] text-left ${styles.list}`}>
         {RULES.map((rule) => (
           <li key={rule}>{rule}</li>
         ))}

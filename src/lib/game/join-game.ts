@@ -1,9 +1,10 @@
 /**
- * Finding a session by its join code and adding a player to it.
+ * Finding a session by its join code and adding a player to it, or asking the
+ * host to hand an existing player to this device.
  *
  * Uses the admin client, which bypasses row-level security. From the engine
- * state only the phase and, for server-side use, the active players' names leave
- * this module.
+ * state only the phase and, for server-side use, the active players' ids and
+ * names leave this module.
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -14,8 +15,9 @@ import { normalizeJoinCode } from "./join-code";
 import { joinThrottle, type JoinThrottle } from "./join-throttle";
 import { namesMatch, normalizeDisplayName } from "./names";
 import { hashDeviceToken } from "./player-events";
-import { generateDeviceToken, resolveSessionPlayer, type ResolveDeps } from "./player-session";
+import { generateDeviceToken, readDeviceToken, resolveSessionPlayer, type ResolveDeps } from "./player-session";
 import { publishSession } from "./public-view";
+import { denyDeviceRequests, requestRejoin } from "./rejoin";
 import { addPlayer, type SessionRepo } from "./store";
 
 export type JoinDeps = {
@@ -32,11 +34,14 @@ export type JoinableSession = {
   code: string;
   gameTitle: string;
   phase: Phase;
-  /** Names in use. Server only: for telling a player their name is taken. */
-  takenNames: string[];
+  /** Players in the game. Server only: a matching name asks to take that player over. */
+  players: { id: string; name: string }[];
 };
 
-export type LookupResult = { ok: true; session: JoinableSession } | { ok: false; reason: LookupFailure };
+export type LookupResult =
+  | { ok: true; session: JoinableSession }
+  /** `finishedSessionId` is set for a game that is over but not yet ended by the host. */
+  | { ok: false; reason: LookupFailure; finishedSessionId?: string };
 
 /** The session a typed code opens. Wrong codes count against `client`. */
 export async function lookupJoinableSession(
@@ -60,7 +65,9 @@ export async function lookupJoinableSession(
   throttle.refund(client);
 
   const state = data.state as unknown as GameState;
-  if (state.phase === "game_over") return { ok: false, reason: "finished" };
+  if (state.phase === "game_over") {
+    return { ok: false, reason: "finished", finishedSessionId: data.id };
+  }
 
   const { data: game, error: gameError } = await supabase
     .from("games")
@@ -76,7 +83,7 @@ export async function lookupJoinableSession(
       code,
       gameTitle: game?.name ?? "",
       phase: state.phase,
-      takenNames: state.players.filter((player) => !player.removed).map((player) => player.name),
+      players: state.players.filter((player) => !player.removed).map(({ id, name }) => ({ id, name })),
     },
   };
 }
@@ -88,7 +95,10 @@ export type JoinResult =
       ok: true;
       sessionId: string;
       code: string;
-      /** The new device token to put in the cookie. Null if this device had already joined. */
+      /**
+       * The device token to put in the cookie, for a new player or a request
+       * waiting for the host. Null if this device had already joined.
+       */
       token: string | null;
     }
   | { ok: false; reason: JoinFailure };
@@ -100,8 +110,8 @@ export async function joinSession(
 ): Promise<JoinResult> {
   const admin = deps.admin ?? createAdminClient();
   const found = await lookupJoinableSession(input.code, input.client, { ...deps, admin });
-  if (!found.ok) return found;
-  const { sessionId, code, takenNames } = found.session;
+  if (!found.ok) return { ok: false, reason: found.reason };
+  const { sessionId, code, players } = found.session;
 
   // A second submit, or a second tab, must not add a second player.
   const existing = await resolveSessionPlayer(sessionId, { admin, readCookie: deps.readCookie });
@@ -111,10 +121,16 @@ export async function joinSession(
   if (!checked.ok) {
     return { ok: false, reason: checked.reason === "too_long" ? "name_too_long" : "invalid_name" };
   }
-  // Checked here to avoid writing a row; the engine checks again for two joins at once.
-  if (takenNames.some((taken) => namesMatch(taken, checked.name))) {
-    return { ok: false, reason: "taken" };
+  const previous = await readDeviceToken(sessionId, deps.readCookie);
+  // A name in use may be its owner on a new phone. The host decides: no player is added.
+  const claimed = players.find((player) => namesMatch(player.name, checked.name));
+  if (claimed) {
+    const token = previous ?? generateDeviceToken();
+    const asked = await requestRejoin(admin, { sessionId, playerId: claimed.id, token });
+    return asked ? { ok: true, sessionId, code, token } : { ok: false, reason: "busy" };
   }
+  // Joining under another name drops any request: approving it later would cut that player off.
+  if (previous) await denyDeviceRequests(admin, sessionId, previous);
 
   const token = generateDeviceToken();
   const added = await addPlayer(admin, sessionId, checked.name, hashDeviceToken(token), deps.repo);

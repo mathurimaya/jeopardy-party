@@ -1,4 +1,8 @@
+import type { EngineErrorCode } from "@/lib/game/engine";
 import type { JoinFailure } from "@/lib/game/join-game";
+import type { PlayerFailureReason } from "@/lib/game/player-events";
+import { MAX_ANSWER_LENGTH } from "@/lib/game/rules";
+import { formatValue } from "@/lib/games/format";
 
 /** What a player is told when they cannot join. */
 export const JOIN_ERRORS: Record<JoinFailure, string> = {
@@ -10,3 +14,58 @@ export const JOIN_ERRORS: Record<JoinFailure, string> = {
   taken: "Someone already has that name. Pick another one.",
   busy: "Lots of people are joining at once. Try again.",
 };
+
+/** Shown with name entry after a request to take over a player was turned down. */
+export const REJOIN_DENIED = "The host didn't confirm this phone. Enter a name to try again.";
+
+const NOT_ELIGIBLE = "Only players above $0 play the Final Round.";
+
+/** What a player is told when their Final Round answer is refused. */
+export function answerError(reason: PlayerFailureReason): string {
+  switch (reason) {
+    case "deadline_passed":
+    case "wrong_phase":
+      return "Time's up. Your answer didn't arrive in time.";
+    case "invalid_answer":
+      return `That answer is too long. Use ${MAX_ANSWER_LENGTH} characters or fewer.`;
+    case "rejected":
+      return "Your answer is already in, or no wager was recorded for you.";
+    case "not_eligible":
+      return NOT_ELIGIBLE;
+    case "unknown_player":
+      return "This phone isn't in the game any more. Reload the page.";
+    case "ended":
+    case "not_found":
+      return "This game has finished.";
+  }
+  return "That didn't get through. Try again.";
+}
+
+/** What a player is told when their wager is refused. */
+export function wagerError(
+  reason: PlayerFailureReason,
+  code: EngineErrorCode | undefined,
+  min: number,
+  max: number,
+): string {
+  switch (reason) {
+    case "invalid_wager":
+      return `Wager a whole number from ${formatValue(min)} to ${formatValue(max)}.`;
+    case "wrong_phase":
+      return "Wagering is closed: your wager is already in, or the host moved on.";
+    case "already_submitted":
+      return "Your wager is already in.";
+    case "not_eligible":
+      return NOT_ELIGIBLE;
+    case "unknown_player":
+      return "This phone isn't in the game any more. Reload the page.";
+    case "ended":
+    case "not_found":
+      return "This game has finished.";
+    case "rejected":
+      if (code === "not_picker" || code === "no_picker") {
+        return "Only the player who picked this clue can wager.";
+      }
+  }
+  return "That didn't get through. Try again.";
+}

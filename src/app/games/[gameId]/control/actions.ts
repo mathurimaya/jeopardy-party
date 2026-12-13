@@ -3,6 +3,7 @@
 import { getSignedInHost } from "@/lib/auth/session";
 import { endSession, runHostEvent, type HostActionResult } from "@/lib/game/host-events";
 import { loadHostView, type HostView } from "@/lib/game/host-view";
+import { confirmRejoin, denyRejoin, type RejoinDecision } from "@/lib/game/rejoin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -48,5 +49,25 @@ export async function hostViewAction(sessionId: unknown): Promise<HostView | nul
   } catch (error) {
     console.error("[host]", error instanceof Error ? error.message : error);
     return null;
+  }
+}
+
+/** Lets a new phone take over its player. The signed-in host must own the game. */
+export async function confirmRejoinAction(requestId: unknown): Promise<RejoinDecision> {
+  try {
+    return await confirmRejoin(requestId);
+  } catch (error) {
+    console.error("[host]", error instanceof Error ? error.message : error);
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** Turns a new phone's request down. The signed-in host must own the game. */
+export async function denyRejoinAction(requestId: unknown): Promise<RejoinDecision> {
+  try {
+    return await denyRejoin(requestId);
+  } catch (error) {
+    console.error("[host]", error instanceof Error ? error.message : error);
+    return { ok: false, reason: "failed" };
   }
 }

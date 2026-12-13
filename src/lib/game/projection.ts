@@ -6,8 +6,8 @@
  * field stays private until it is added here on purpose.
  */
 import type { SessionFinalEntryRow } from "@/lib/types/db";
-import { isFinalPhase, type GameState, type Phase } from "./engine";
-import type { RoundNumber } from "./rules";
+import { isFinalPhase, roundTopValue, type GameState, type Phase } from "./engine";
+import { doubleEurekaWagerCap, type RoundNumber } from "./rules";
 
 /** The Realtime channel of a session, and the broadcast event sent on it. */
 export const sessionChannel = (sessionId: string) => `session:${sessionId}`;
@@ -25,6 +25,8 @@ export type PublicCategory = { id: string; title: string; cells: PublicCell[] };
 export type PublicFinalPlayer = {
   playerId: string;
   name: string;
+  /** In the Final Round: decided by the engine when it starts. */
+  eligible: boolean;
   hasWagered: boolean;
   hasAnswered: boolean;
   /** Null until the host has judged the answer. */
@@ -55,6 +57,11 @@ export type PublicView = {
   currentClue: { clueId: string; category: string; value: number; text: string } | null;
   buzz: { playerId: string; name: string } | null;
   lockedOutPlayerIds: string[];
+  /**
+   * Who picked an open Double Eureka! clue, once the host has named them, and the
+   * most they may wager while the wager is awaited. Never the wager itself.
+   */
+  doubleEureka?: { playerId: string; maxWager: number | null };
   players: { id: string; name: string; score: number }[];
   final: {
     category: string;
@@ -127,6 +134,7 @@ export function projectState(state: GameState, context: ProjectionContext): Publ
   const inFinal =
     state.finalRoundEnabled && (isFinalPhase(state.phase) || state.phase === "game_over");
   const reveal = revealOf(state, context);
+  const picker = players.find((player) => player.id === state.doubleEureka?.playerId);
 
   return {
     sessionId: context.sessionId,
@@ -157,6 +165,17 @@ export function projectState(state: GameState, context: ProjectionContext): Publ
       : null,
     buzz: winner ? { playerId: winner.id, name: winner.name } : null,
     lockedOutPlayerIds: [...state.lockedOutPlayerIds],
+    ...(picker
+      ? {
+          doubleEureka: {
+            playerId: picker.id,
+            maxWager:
+              state.phase === "double_eureka_wager"
+                ? doubleEurekaWagerCap(picker.score, roundTopValue(state))
+                : null,
+          },
+        }
+      : {}),
     players: players.map((player) => ({ id: player.id, name: player.name, score: player.score })),
     final: inFinal
       ? {
@@ -174,6 +193,7 @@ export function projectState(state: GameState, context: ProjectionContext): Publ
             return {
               playerId: player.id,
               name: player.name,
+              eligible: state.final?.entries.some((e) => e.playerId === player.id) ?? false,
               hasWagered: entry !== undefined && entry.wager !== null,
               hasAnswered: entry !== undefined && entry.submitted_at !== null,
               // The judged result lives in the engine state, not in the entry row.

@@ -7,6 +7,7 @@ import { Board } from "@/components/board";
 import { ControlCluePanel } from "@/components/control-clue-panel";
 import { ControlFinalPanel } from "@/components/control-final-panel";
 import { ControlScoresPanel } from "@/components/control-scores-panel";
+import { PendingRejoins } from "@/components/host/pending-rejoins";
 import { Scoreboard } from "@/components/scoreboard";
 import { winnerLine } from "@/components/winner-screen";
 import {
@@ -112,6 +113,8 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           {error ?? "The screen may be out of date. Refresh the page."}
         </p>
       )}
+
+      {!view.ended && <PendingRejoins sessionId={sessionId} />}
 
       {state.phase === "lobby" && (
         <section className="space-y-3">

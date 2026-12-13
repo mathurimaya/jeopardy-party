@@ -184,8 +184,8 @@ describe("public projection", () => {
     expect(project(states.final).final).toEqual({
       category: "Rivers",
       players: [
-        { playerId: "p1", name: "Ada", hasWagered: true, hasAnswered: true, result: null },
-        { playerId: "p2", name: "Bo", hasWagered: false, hasAnswered: false, result: null },
+        { playerId: "p1", name: "Ada", eligible: true, hasWagered: true, hasAnswered: true, result: null },
+        { playerId: "p2", name: "Bo", eligible: false, hasWagered: false, hasAnswered: false, result: null },
       ],
     });
     expect(project(states.board).final).toBeNull();

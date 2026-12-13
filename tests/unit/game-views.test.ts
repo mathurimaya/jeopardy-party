@@ -26,6 +26,7 @@ const state = {
   activeClueId: null,
   lockedOutPlayerIds: [],
   buzz: null,
+  final: { entries: [{ playerId: "p1", correct: null }], revealOrder: [], deadline: null },
 };
 
 /** Every row carries answers, as a careless query would get them. */
@@ -57,7 +58,7 @@ describe("public view route", () => {
     expect(body).not.toContain("SECRET");
     expect(JSON.parse(body).final).toEqual({
       category: "Rivers",
-      players: [{ playerId: "p1", name: "Ada", hasWagered: true, hasAnswered: true, result: null }],
+      players: [{ playerId: "p1", name: "Ada", eligible: true, hasWagered: true, hasAnswered: true, result: null }],
     });
   });
 

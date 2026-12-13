@@ -9,7 +9,7 @@ import { readRememberedName } from "./remembered-name";
 const initialState: JoinState = { error: null };
 const noSubscription = () => () => {};
 
-export function JoinForm({ code, gameTitle }: { code: string; gameTitle: string }) {
+export function JoinForm({ code, gameTitle, notice }: { code: string; gameTitle: string; notice?: string }) {
   const [state, formAction, pending] = useActionState(joinGame, initialState);
   const remembered = useSyncExternalStore(noSubscription, readRememberedName, () => "");
   const [typed, setTyped] = useState<string | null>(null);
@@ -18,6 +18,11 @@ export function JoinForm({ code, gameTitle }: { code: string; gameTitle: string 
     <form action={formAction} className="space-y-4 text-left" noValidate>
       {gameTitle && <h1 className="break-words text-center text-2xl font-bold">{gameTitle}</h1>}
       <input type="hidden" name="code" value={code} />
+      {notice && !state.error && (
+        <p role="alert" className="rounded-xl border border-accent/50 px-4 py-3 text-accent">
+          {notice}
+        </p>
+      )}
       <label htmlFor="name" className="block text-sm font-medium">
         Your name
       </label>

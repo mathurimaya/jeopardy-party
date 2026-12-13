@@ -161,11 +161,13 @@ describe("joinSession", () => {
     expect(inserts(queries)).toHaveLength(0);
   });
 
-  it("returns taken for a name in use, ignoring case, without writing", async () => {
+  it("asks the host about a name in use, ignoring case, without adding a player", async () => {
     const state = play(lobby(), { type: "player_joined", playerId: "p1", name: "Sam" });
-    const { deps, queries } = setup(state);
-    expect(await joinSession(input(" sAM "), deps)).toEqual({ ok: false, reason: "taken" });
-    expect(inserts(queries)).toHaveLength(0);
+    const { deps, queries, publish } = setup(state);
+    const result = await joinSession(input(" sAM "), deps);
+    expect(result).toMatchObject({ ok: true, token: expect.any(String) });
+    expect(inserts(queries).map((q) => q.table)).toEqual(["session_rejoin_requests"]);
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it("returns taken when the same name wins the race, and removes its own row", async () => {
@@ -374,4 +376,16 @@ describe("against the real schema", () => {
     expect(stored.rows[0]).toMatchObject({ score: 0, device_token_hash: hashDeviceToken(result.token) });
     expect(JSON.stringify(stored.rows[0])).not.toContain(result.token);
   }, 60_000);
+});
+
+describe("a finished game", () => {
+  it("names its session, so a phone that played can still load its results", async () => {
+    const over: GameState = { ...lobby(), phase: "game_over" };
+    const admin = database(over).client;
+    expect(await lookupJoinableSession(CODE, "c-over", { admin })).toEqual({
+      ok: false,
+      reason: "finished",
+      finishedSessionId: SESSION,
+    });
+  });
 });

@@ -46,16 +46,26 @@ export type ResolveDeps = {
   readCookie?: (name: string) => string | undefined | Promise<string | undefined>;
 };
 
+/** The session's device token in this phone's cookie, or null if there is no usable one. */
+export async function readDeviceToken(
+  sessionId: string,
+  readCookie?: ResolveDeps["readCookie"],
+): Promise<string | null> {
+  const read = readCookie ?? (async (name: string) => (await cookies()).get(name)?.value);
+  const token = await read(playerCookieName(sessionId));
+  // The same limits player-events.ts accepts.
+  if (!token || token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) return null;
+  return token;
+}
+
 /** The player this device is in the session, or null if it has none or they were removed. */
 export async function resolveSessionPlayer(
   sessionId: string,
   { admin, readCookie }: ResolveDeps = {},
 ): Promise<SessionPlayer | null> {
   if (!isGameId(sessionId)) return null;
-  const read = readCookie ?? (async (name: string) => (await cookies()).get(name)?.value);
-  const token = await read(playerCookieName(sessionId));
-  // The same limits player-events.ts accepts.
-  if (!token || token.length < MIN_TOKEN_LENGTH || token.length > MAX_TOKEN_LENGTH) return null;
+  const token = await readDeviceToken(sessionId, readCookie);
+  if (!token) return null;
 
   const { data, error } = await (admin ?? createAdminClient())
     .from("session_players")
