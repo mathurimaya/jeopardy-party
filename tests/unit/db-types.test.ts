@@ -20,6 +20,7 @@ const game = {
   scheduled_date: "2026-12-28",
   round_count: 2,
   final_round_enabled: true,
+  create_request_id: null,
   ...timestamps,
 } satisfies GameRow;
 

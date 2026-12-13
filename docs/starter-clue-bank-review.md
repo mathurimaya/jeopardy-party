@@ -1,0 +1,612 @@
+# Starter clue bank: review
+
+New games are filled at random from this starter bank, and the Dec 14 test has no clue editing, so this is what testers will play. **Mathuri needs to approve it before Dec 14.**
+
+- The bank lives in [`src/lib/starter-bank/categories.ts`](../src/lib/starter-bank/categories.ts), and the Christmas pack in [`src/lib/starter-bank/christmas.ts`](../src/lib/starter-bank/christmas.ts). This page lists the same content in a readable form.
+- Bank version: **2**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
+- Clue values are not stored in the bank. The game works them out from the row: Round 1 is $200 to $1,000 and Round 2 is $400 to $2,000.
+
+## Review checklist
+
+Tick each line, or write the change you want next to it.
+
+- [ ] **Correct:** every answer is right, and there is only one sensible answer to each clue.
+- [ ] **Fun:** the categories feel varied and lively for a party.
+- [ ] **Difficulty:** a little easier than the TV show, and each category gets harder from row 1 to row 5.
+- [ ] **Original:** no TV-show catchphrases or copied clue text. The game says "Final Round" and "Double Eureka!", never the show's names.
+- [ ] **Still true on Dec 28:** no clue depends on a recent event, a current record or today's date.
+- [ ] **Names of films and books:** the "At the Movies" and "Bookshelf" answers are titles of real works. Keep them, or ask for a swap.
+- [ ] **Enough content:** there are 30 categories (a game uses 6 per round) and 6 Final Round clues.
+
+**Decision:** approved / changes needed (list them below) — date: ____
+
+Changes requested:
+
+-
+
+## The 30 categories
+
+Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**.
+
+### 1. Animal Kingdom
+
+1. This black-and-white bear from China eats mostly bamboo  
+   **Giant panda**
+2. This spotted big cat is the fastest animal on land  
+   **Cheetah**
+3. A baby kangaroo is called this  
+   **Joey**
+4. This is the only mammal that can truly fly  
+   **Bat**
+5. A group of these black birds is called a murder  
+   **Crows**
+
+### 2. Out of This World
+
+1. The planet we all live on  
+   **Earth**
+2. This planet is known as the Red Planet  
+   **Mars**
+3. This is the largest planet in our solar system  
+   **Jupiter**
+4. Our solar system is part of this spiral galaxy  
+   **The Milky Way**
+5. Thanks to its thick, heat-trapping clouds, this planet is the hottest in our solar system  
+   **Venus**
+
+### 3. Kitchen Table
+
+1. This green fruit is the main ingredient in guacamole  
+   **Avocado**
+2. This Italian dish is flat dough baked with tomato sauce and cheese  
+   **Pizza**
+3. This Japanese dish pairs vinegared rice with fish or vegetables  
+   **Sushi**
+4. Hummus is made mainly from these legumes  
+   **Chickpeas**
+5. This bright yellow spice gives many curries their color  
+   **Turmeric**
+
+### 4. World Capitals
+
+1. The Eiffel Tower stands in this capital city  
+   **Paris**
+2. This city is the capital of Japan  
+   **Tokyo**
+3. Not Toronto: this city is the capital of Canada  
+   **Ottawa**
+4. Not Sydney: this city is the capital of Australia  
+   **Canberra**
+5. Not Istanbul: this city is the capital of Turkey  
+   **Ankara**
+
+### 5. The Human Body
+
+1. This organ pumps blood around your body  
+   **Heart**
+2. This is the largest organ of the human body  
+   **Skin**
+3. An adult human skeleton has this many bones  
+   **206**
+4. This is the medical name for the kneecap  
+   **Patella**
+5. The smallest bone in the body, it sits in the middle ear and is named for a riding stirrup  
+   **Stapes**
+
+### 6. Color Wheel
+
+1. Mix blue and yellow paint to get this color  
+   **Green**
+2. Mix red and white paint to get this color  
+   **Pink**
+3. The three traditional primary colors of paint  
+   **Red, yellow and blue**
+4. This color sits opposite orange on the color wheel  
+   **Blue**
+5. This color, named for a gemstone, is a blend of blue and green  
+   **Turquoise**
+
+### 7. Name That Instrument
+
+1. This instrument usually has 88 black and white keys  
+   **Piano**
+2. You strum the six strings of this instrument  
+   **Guitar**
+3. This string instrument is tucked under the chin and played with a bow  
+   **Violin**
+4. This brass instrument changes notes with a long sliding tube  
+   **Trombone**
+5. This double-reed woodwind usually gives the note the orchestra tunes to  
+   **Oboe**
+
+### 8. Game On
+
+1. Teams score touchdowns in this sport  
+   **American football**
+2. Love, deuce and advantage are scores in this racket sport  
+   **Tennis**
+3. A soccer team has this many players on the field at once  
+   **11**
+4. In golf, finishing a hole one stroke under par earns you this bird  
+   **Birdie**
+5. Three goals by one player in a single game is called this  
+   **Hat trick**
+
+### 9. Once Upon a Time
+
+1. This girl tried the porridge, chairs and beds of three bears  
+   **Goldilocks**
+2. She left a glass slipper behind at the royal ball  
+   **Cinderella**
+3. This brother and sister found a house made of gingerbread  
+   **Hansel and Gretel**
+4. Locked in a tower, she let down her very long hair  
+   **Rapunzel**
+5. This little man spun straw into gold, then dared the queen to guess his name  
+   **Rumpelstiltskin**
+
+### 10. Around the World
+
+1. This is the largest ocean on Earth  
+   **Pacific Ocean**
+2. This European country is shaped like a boot  
+   **Italy**
+3. This is the tallest mountain above sea level  
+   **Mount Everest**
+4. This long river flows north through Egypt to the Mediterranean Sea  
+   **Nile**
+5. This is the largest hot desert in the world  
+   **Sahara**
+
+### 11. Bright Ideas
+
+1. Thomas Edison made a long-lasting version of this glowing invention  
+   **Light bulb**
+2. Alexander Graham Bell is credited with inventing this device  
+   **Telephone**
+3. In 1903 the Wright brothers made the first powered flight in one of these  
+   **Airplane**
+4. Johannes Gutenberg's invention that made books much cheaper to produce  
+   **Printing press**
+5. James Watt improved this engine, which powered the Industrial Revolution  
+   **Steam engine**
+
+### 12. At the Movies
+
+1. A cowboy doll named Woody stars in this animated film  
+   **Toy Story**
+2. A clownfish dad crosses the ocean to find his son in this film  
+   **Finding Nemo**
+3. A boy wizard with a lightning-bolt scar goes to Hogwarts  
+   **Harry Potter**
+4. This 1997 film is about a giant ship that hit an iceberg  
+   **Titanic**
+5. A great white shark terrorizes a beach town in this 1975 thriller  
+   **Jaws**
+
+### 13. Bookshelf
+
+1. Dr. Seuss wrote about this cat in a tall striped hat  
+   **The Cat in the Hat**
+2. This playwright wrote Romeo and Juliet  
+   **William Shakespeare**
+3. This doctor is Sherlock Holmes's friend and partner  
+   **Dr. Watson**
+4. She wrote Pride and Prejudice  
+   **Jane Austen**
+5. In Moby-Dick, this captain hunts the white whale  
+   **Captain Ahab**
+
+### 14. By the Numbers
+
+1. A triangle has this many sides  
+   **3**
+2. A hexagon has this many sides  
+   **6**
+3. A baker's dozen is this many  
+   **13**
+4. A right angle measures this many degrees  
+   **90**
+5. Rounded to two decimal places, pi is this number  
+   **3.14**
+
+### 15. Under the Weather
+
+1. This colorful arc can appear when the sun shines after rain  
+   **Rainbow**
+2. Balls of ice that fall from storm clouds  
+   **Hail**
+3. A spinning column of air that reaches down from a storm to the ground  
+   **Tornado**
+4. This instrument measures air pressure to help forecast the weather  
+   **Barometer**
+5. These puffy, cotton-ball clouds often appear on fair days  
+   **Cumulus**
+
+### 16. Holiday Cheer
+
+1. On this holiday people carve jack-o'-lanterns and go trick-or-treating  
+   **Halloween**
+2. This reindeer's shiny red nose lit the way for Santa's sleigh  
+   **Rudolph**
+3. This Jewish festival of lights lasts eight nights  
+   **Hanukkah**
+4. Groundhog Day falls in this month  
+   **February**
+5. Celebrated on November 1 and 2, this Mexican holiday honors loved ones who have died  
+   **Day of the Dead**
+
+### 17. Say What?
+
+1. "Hola" means hello in this language  
+   **Spanish**
+2. "Merci" means thank you in this language  
+   **French**
+3. "Arigato" means thank you in this language  
+   **Japanese**
+4. "Danke" means thank you in this language  
+   **German**
+5. More people speak this as their first language than any other  
+   **Mandarin Chinese**
+
+### 18. Prehistoric Pals
+
+1. This huge meat-eating dinosaur, whose name means tyrant lizard king, had tiny arms  
+   **Tyrannosaurus rex**
+2. This plant-eating dinosaur had three horns on its face  
+   **Triceratops**
+3. This shaggy relative of the elephant lived during the Ice Age  
+   **Woolly mammoth**
+4. This dinosaur had bony plates along its back and a spiked tail  
+   **Stegosaurus**
+5. These flying reptiles lived alongside the dinosaurs but were not dinosaurs  
+   **Pterosaurs**
+
+### 19. Under the Sea
+
+1. This sea creature is shaped like a star and usually has five arms  
+   **Starfish**
+2. This eight-armed sea creature can squirt ink  
+   **Octopus**
+3. This is the largest animal ever known to have lived  
+   **Blue whale**
+4. Reefs are built by tiny animals called this  
+   **Coral**
+5. This is the world's largest coral reef system, off the coast of Australia  
+   **Great Barrier Reef**
+
+### 20. Art Class
+
+1. Leonardo da Vinci painted this portrait of a woman with a famous smile  
+   **Mona Lisa**
+2. This Dutch painter created The Starry Night  
+   **Vincent van Gogh**
+3. Michelangelo painted the ceiling of this chapel in Vatican City  
+   **Sistine Chapel**
+4. This Spanish artist is famous for painting melting clocks  
+   **Salvador Dalí**
+5. Pablo Picasso helped start this art style built from geometric shapes  
+   **Cubism**
+
+### 21. State Lines
+
+1. This US state is made up of islands in the Pacific Ocean  
+   **Hawaii**
+2. This is the largest US state by area  
+   **Alaska**
+3. The Golden Gate Bridge is in this California city  
+   **San Francisco**
+4. The Grand Canyon is in this state  
+   **Arizona**
+5. This is the only US state whose name has just one syllable  
+   **Maine**
+
+### 22. Word Play
+
+1. This word is the opposite of hot  
+   **Cold**
+2. A word like "racecar" that reads the same backward and forward  
+   **Palindrome**
+3. A word made by rearranging the letters of another, like "listen" and "silent"  
+   **Anagram**
+4. Words like "pair" and "pear" that sound the same but mean different things  
+   **Homophones**
+5. Words like "buzz" and "sizzle" that sound like what they describe  
+   **Onomatopoeia**
+
+### 23. Lab Coat
+
+1. H2O is the chemical formula for this  
+   **Water**
+2. This force keeps our feet on the ground  
+   **Gravity**
+3. Plants take in this gas from the air to make food  
+   **Carbon dioxide**
+4. Au is the chemical symbol for this precious metal  
+   **Gold**
+5. This is the name for the center of an atom  
+   **Nucleus**
+
+### 24. Game Night
+
+1. In this board game you win by saying "checkmate"  
+   **Chess**
+2. A standard deck of cards, without jokers, has this many cards  
+   **52**
+3. This chess piece moves in an L shape  
+   **Knight**
+4. A chessboard has this many squares  
+   **64**
+5. Add up every number on a standard six-sided die and you get this  
+   **21**
+
+### 25. Produce Aisle
+
+1. One of these a day is said to keep the doctor away  
+   **Apple**
+2. Rabbits are famous for munching this orange vegetable  
+   **Carrot**
+3. A dried grape is called this  
+   **Raisin**
+4. This red fruit wears its seeds on the outside  
+   **Strawberry**
+5. Botanically a fruit but cooked as a vegetable, it is the base of ketchup  
+   **Tomato**
+
+### 26. Ancient Times
+
+1. The pyramids of Egypt were built as tombs for these rulers  
+   **Pharaohs**
+2. This very long wall was built across northern China  
+   **Great Wall of China**
+3. The ancient Romans spoke this language  
+   **Latin**
+4. The Parthenon sits on a hill above this Greek city  
+   **Athens**
+5. He was the first emperor of Rome  
+   **Augustus**
+
+### 27. On the Move
+
+1. This vehicle runs along rails and pulls carriages  
+   **Train**
+2. This two-wheeled vehicle is powered by pedals  
+   **Bicycle**
+3. This flying vehicle uses spinning rotor blades on top to lift off  
+   **Helicopter**
+4. This long, flat-bottomed boat carries people along the canals of Venice  
+   **Gondola**
+5. A boat with two side-by-side hulls is called this  
+   **Catamaran**
+
+### 28. Birds of a Feather
+
+1. This big bird is the star of many Thanksgiving dinners  
+   **Turkey**
+2. These black-and-white birds of Antarctica cannot fly but swim very well  
+   **Penguins**
+3. This is the tallest and heaviest bird alive  
+   **Ostrich**
+4. This bird is the national symbol of the United States  
+   **Bald eagle**
+5. This tiny bird can hover in place and even fly backward  
+   **Hummingbird**
+
+### 29. Myths and Legends
+
+1. He was king of the ancient Greek gods  
+   **Zeus**
+2. This Norse god of thunder carries a mighty hammer  
+   **Thor**
+3. In Greek myth, this horse had wings  
+   **Pegasus**
+4. This Greek hero could only be hurt in his heel  
+   **Achilles**
+5. This Roman god of the sea shares his name with the farthest planet from the Sun  
+   **Neptune**
+
+### 30. Playground
+
+1. In this game one player counts while everyone else finds a place to hide  
+   **Hide-and-seek**
+2. In this game you hop through numbered squares drawn in chalk  
+   **Hopscotch**
+3. This toy on a string rolls down and climbs back up to your hand  
+   **Yo-yo**
+4. In this game you freeze when the caller says "red light"  
+   **Red light, green light**
+5. This is another name for a seesaw  
+   **Teeter-totter**
+
+## Final Round clues (6)
+
+1. *Wonders of the World:* It is the only one of the original Seven Wonders of the Ancient World still standing  
+   **The Great Pyramid of Giza**
+2. *Planets:* It is the only planet in our solar system not named after a Greek or Roman god  
+   **Earth**
+3. *The Air We Breathe:* This gas makes up about 78 percent of Earth's atmosphere  
+   **Nitrogen**
+4. *Authors:* This writer created both Tom Sawyer and Huckleberry Finn  
+   **Mark Twain**
+5. *Continents:* It is the only continent with no permanent human residents  
+   **Antarctica**
+6. *Animals:* The only mammals that lay eggs are echidnas and this duck-billed animal  
+   **Platypus**
+
+## Christmas pack: 12 categories
+
+A separate pack for holiday games. When creating a game, the host can pick Regular, Christmas, or Mixed (both packs together). Christmas alone fills a full two-round board.
+
+Christmas checklist:
+
+- [ ] **Correct, fun and original:** the same checks as the regular bank above.
+- [ ] **Movie and song names:** "Holiday Movies" and "Carol Corner" use titles of real films and songs. Keep them, or ask for a swap.
+
+### C1. Deck the Halls
+
+1. This evergreen is brought indoors and covered in lights and ornaments  
+   **Christmas tree**
+2. This ring of evergreen branches is often hung on a front door  
+   **Wreath**
+3. These thin, sparkly strips are draped on branches to look like icicles  
+   **Tinsel**
+4. Tradition says you should kiss anyone standing under this hanging plant  
+   **Mistletoe**
+5. This plant from Mexico, with bright red leaves, is a favorite Christmas flower  
+   **Poinsettia**
+
+### C2. Santa's Workshop
+
+1. Santa and Mrs. Claus live at this snowy spot at the top of the world  
+   **North Pole**
+2. Santa's list sorts children into naughty and this  
+   **Nice**
+3. These little helpers build the toys in Santa's workshop  
+   **Elves**
+4. In stories, Santa slides down this to deliver presents  
+   **Chimney**
+5. In Britain, Santa is often called by this two-word name  
+   **Father Christmas**
+
+### C3. Reindeer Games
+
+1. Santa's reindeer pull this snow vehicle through the sky  
+   **Sleigh**
+2. The poem "A Visit from St. Nicholas" names this many reindeer  
+   **Eight**
+3. This reindeer shares its name with the winged god of love  
+   **Cupid**
+4. In North America, wild reindeer are known by this name  
+   **Caribou**
+5. This reindeer's name comes from the German word for thunder  
+   **Donner**
+
+### C4. Christmas Treats
+
+1. Children leave milk and a plate of these out for Santa  
+   **Cookies**
+2. This red-and-white striped candy is shaped like a hook  
+   **Candy cane**
+3. Bakers build little holiday houses out of this spiced cookie  
+   **Gingerbread**
+4. This creamy holiday drink is made with milk, sugar and eggs  
+   **Eggnog**
+5. This dense cake packed with candied fruit and nuts is a famously joked-about gift  
+   **Fruitcake**
+
+### C5. Carol Corner
+
+1. "Dashing through the snow" is the opening line of this song  
+   **Jingle Bells**
+2. "Deck the halls with boughs of" this prickly plant  
+   **Holly**
+3. On the first day of Christmas, my true love gave me this bird in a pear tree  
+   **Partridge**
+4. This peaceful carol was first sung in Austria in 1818  
+   **Silent Night**
+5. In "The Twelve Days of Christmas," this many lords are a-leaping  
+   **Ten**
+
+### C6. Snow Day
+
+1. You stack three big balls of snow to build this frosty figure  
+   **Snowman**
+2. This dome-shaped shelter is built from blocks of snow  
+   **Igloo**
+3. This is a huge mass of snow sliding down a mountainside  
+   **Avalanche**
+4. This is a heavy snowstorm with strong winds that make it hard to see  
+   **Blizzard**
+5. Most snowflakes have this many sides or points  
+   **Six**
+
+### C7. Holiday Movies
+
+1. This green grump who hates Christmas was created by Dr. Seuss  
+   **The Grinch**
+2. In this 1990 movie, 8-year-old Kevin is left behind when his family flies to Paris  
+   **Home Alone**
+3. Will Ferrell plays a human raised at the North Pole in this 2003 comedy  
+   **Elf**
+4. In "Miracle on 34th Street," Kris Kringle works as Santa at this New York department store  
+   **Macy's**
+5. In "It's a Wonderful Life," this guardian angel helps George Bailey to earn his wings  
+   **Clarence**
+
+### C8. A Christmas Carol
+
+1. This grumpy miser is famous for saying "Bah! Humbug!"  
+   **Ebenezer Scrooge**
+2. This English author wrote "A Christmas Carol" in 1843  
+   **Charles Dickens**
+3. After his old partner's visit, this many spirits come to see Scrooge  
+   **Three**
+4. This is the name of Bob Cratchit's sick young son  
+   **Tiny Tim**
+5. This was the name of Scrooge's dead business partner, who appears in chains  
+   **Jacob Marley**
+
+### C9. Christmas Around the World
+
+1. In Australia, Christmas comes during this season  
+   **Summer**
+2. At Mexican holiday parties, children break open this candy-filled figure  
+   **Piñata**
+3. The custom of decorating a Christmas tree is usually traced to this European country  
+   **Germany**
+4. In Japan, many families have fried chicken from this fast-food chain at Christmas  
+   **KFC**
+5. In Italy, this kindly witch brings gifts on the night of January 5  
+   **La Befana**
+
+### C10. Under the Wrapping
+
+1. This looped ribbon decoration often sits on top of a wrapped gift  
+   **Bow**
+2. Christmas stockings are traditionally hung by this  
+   **Fireplace**
+3. In this office gift swap, you don't know who drew your name  
+   **Secret Santa**
+4. In Canada and the UK, December 26 is this holiday  
+   **Boxing Day**
+5. In this gift-exchange game, named after a pale animal, players can steal each other's presents  
+   **White elephant**
+
+### C11. Christmas by the Numbers
+
+1. Christmas Day falls on this date in December  
+   **25**
+2. A typical Advent calendar has this many little doors  
+   **24**
+3. New Year's Eve is this many days after Christmas Day  
+   **Six**
+4. Kwanzaa, which begins on December 26, lasts this many days  
+   **Seven**
+5. In "The Twelve Days of Christmas," this many maids are a-milking  
+   **Eight**
+
+### C12. Winter Wonderland
+
+1. This warm drink is often topped with marshmallows  
+   **Hot chocolate**
+2. This long knitted strip is wrapped around your neck to keep warm  
+   **Scarf**
+3. Unlike gloves, these keep all four fingers together  
+   **Mittens**
+4. This long, flat-bottomed sled has a front that curls up  
+   **Toboggan**
+5. This shortest day of the year in the Northern Hemisphere falls around December 21  
+   **Winter solstice**
+
+## Christmas Final Round clues (5)
+
+1. *The Real Saint Nick:* Saint Nicholas, who inspired Santa Claus, was a bishop in what is now this country  
+   **Turkey**
+2. *Royal Traditions:* This queen and her husband, Prince Albert, helped make Christmas trees popular in Britain  
+   **Queen Victoria**
+3. *Holiday Plants:* The poinsettia is named after Joel Poinsett, the first U.S. ambassador to this country  
+   **Mexico**
+4. *History:* In 1914, soldiers in this war stopped fighting on Christmas to sing carols and play soccer  
+   **World War I**
+5. *Reindeer:* Unlike almost all other deer, female reindeer grow these too  
+   **Antlers**

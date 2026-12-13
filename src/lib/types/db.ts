@@ -12,6 +12,8 @@ export type GameRow = {
   scheduled_date: string;
   round_count: 1 | 2;
   final_round_enabled: boolean;
+  /** One-time id from the New game form (double-submit guard); null for older rows. */
+  create_request_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -57,7 +59,7 @@ type Insert<Row, Required extends keyof Row, Optional extends keyof Row> = Pick<
 export type GameInsert = Insert<
   GameRow,
   "name" | "scheduled_date",
-  "id" | "host_id" | "round_count" | "final_round_enabled" | "created_at" | "updated_at"
+  "id" | "host_id" | "round_count" | "final_round_enabled" | "create_request_id" | "created_at" | "updated_at"
 >;
 export type GameCategoryInsert = Insert<
   GameCategoryRow,
@@ -80,6 +82,9 @@ export type ApprovedHostEmailRow = {
   email: string;
   created_at: string;
 };
+
+/** A JSON value, as Postgres json/jsonb columns and function arguments take it. */
+export type Json = string | number | boolean | null | { readonly [key: string]: Json | undefined } | readonly Json[];
 
 export type Database = {
   public: {
@@ -140,7 +145,20 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      /** supabase/migrations/0003_create_game_fn.sql: the game and its whole board, atomically. */
+      create_game: {
+        Args: {
+          p_name: string;
+          p_scheduled_date: string;
+          p_round_count: number;
+          p_final_round_enabled: boolean;
+          p_request_id: string;
+          p_board: Json;
+        };
+        Returns: string;
+      };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

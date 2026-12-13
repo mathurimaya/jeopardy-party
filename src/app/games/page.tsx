@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
@@ -30,6 +31,12 @@ export default function MyGamesPage() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
       <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <HostHeader />
+        <Link
+          href="/games/new"
+          className="self-start rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-background"
+        >
+          New game
+        </Link>
         <p className="text-muted">Your games will appear here.</p>
       </Suspense>
     </main>

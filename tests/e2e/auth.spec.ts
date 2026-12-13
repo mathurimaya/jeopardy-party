@@ -11,7 +11,7 @@ test("sign-in page asks only for an email: no password anywhere", async ({ page 
 });
 
 test("signed-out visitors to My Games are sent to sign-in", async ({ page }) => {
-  for (const path of ["/games", "/games/some-game"]) {
+  for (const path of ["/games", "/games/some-game", "/games/new"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/sign-in$/);
   }
