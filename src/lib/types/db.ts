@@ -52,6 +52,64 @@ export type GameFinalRoundRow = {
   updated_at: string;
 };
 
+export type LiveSessionRow = {
+  id: string;
+  game_id: string;
+  /** 4-8 upper-case letters or digits; unique among sessions that have not ended. */
+  join_code: string;
+  status: "lobby" | "in_progress" | "ended";
+  /** Host-private engine state (includes answers). */
+  state: Json;
+  /** Optimistic concurrency counter; never goes down. */
+  version: number;
+  started_at: string | null;
+  /** Set exactly when status is "ended". */
+  ended_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SessionPlayerRow = {
+  id: string;
+  session_id: string;
+  display_name: string;
+  /** May be negative. */
+  score: number;
+  /** Hash of the player's device id, for rejoining. */
+  device_token_hash: string | null;
+  joined_at: string;
+  removed_at: string | null;
+  updated_at: string;
+};
+
+export type SessionFinalEntryRow = {
+  id: string;
+  session_id: string;
+  player_id: string;
+  wager: number | null;
+  answer: string;
+  submitted_at: string | null;
+  /** Null until the host judges it. */
+  result: "correct" | "incorrect" | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A new phone's request to take over a player, resolved by the host. */
+export type SessionRejoinRequestRow = {
+  id: string;
+  session_id: string;
+  /** The player to take over; belongs to the same session. */
+  player_id: string;
+  /** SHA-256 hex of the requesting device's id, never the raw value. */
+  device_token_hash: string;
+  requested_at: string;
+  resolution: "pending" | "approved" | "denied";
+  /** Set exactly when resolution is not "pending". */
+  resolved_at: string | null;
+  updated_at: string;
+};
+
 /** Columns the database fills in (id, timestamps) or that have defaults. */
 type Insert<Row, Required extends keyof Row, Optional extends keyof Row> = Pick<Row, Required> &
   Partial<Pick<Row, Optional>>;
@@ -75,6 +133,28 @@ export type GameFinalRoundInsert = Insert<
   GameFinalRoundRow,
   "game_id",
   "id" | "category" | "clue_text" | "answer" | "created_at" | "updated_at"
+>;
+
+export type LiveSessionInsert = Insert<
+  LiveSessionRow,
+  "game_id" | "join_code",
+  "id" | "status" | "state" | "version" | "started_at" | "ended_at" | "created_at" | "updated_at"
+>;
+export type SessionPlayerInsert = Insert<
+  SessionPlayerRow,
+  "session_id" | "display_name",
+  "id" | "score" | "device_token_hash" | "joined_at" | "removed_at" | "updated_at"
+>;
+export type SessionFinalEntryInsert = Insert<
+  SessionFinalEntryRow,
+  "session_id" | "player_id",
+  "id" | "wager" | "answer" | "submitted_at" | "result" | "created_at" | "updated_at"
+>;
+
+export type SessionRejoinRequestInsert = Insert<
+  SessionRejoinRequestRow,
+  "session_id" | "player_id" | "device_token_hash",
+  "id" | "requested_at" | "resolution" | "resolved_at" | "updated_at"
 >;
 
 export type ApprovedHostEmailRow = {
@@ -134,6 +214,76 @@ export type Database = {
             isOneToOne: true;
             referencedRelation: "games";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      live_sessions: {
+        Row: LiveSessionRow;
+        Insert: LiveSessionInsert;
+        Update: Partial<LiveSessionRow>;
+        Relationships: [
+          {
+            foreignKeyName: "live_sessions_game_id_fkey";
+            columns: ["game_id"];
+            isOneToOne: false;
+            referencedRelation: "games";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_players: {
+        Row: SessionPlayerRow;
+        Insert: SessionPlayerInsert;
+        Update: Partial<SessionPlayerRow>;
+        Relationships: [
+          {
+            foreignKeyName: "session_players_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "live_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_final_entries: {
+        Row: SessionFinalEntryRow;
+        Insert: SessionFinalEntryInsert;
+        Update: Partial<SessionFinalEntryRow>;
+        Relationships: [
+          {
+            foreignKeyName: "session_final_entries_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "live_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_final_entries_player_id_session_id_fkey";
+            columns: ["player_id", "session_id"];
+            isOneToOne: true;
+            referencedRelation: "session_players";
+            referencedColumns: ["id", "session_id"];
+          },
+        ];
+      };
+      session_rejoin_requests: {
+        Row: SessionRejoinRequestRow;
+        Insert: SessionRejoinRequestInsert;
+        Update: Partial<SessionRejoinRequestRow>;
+        Relationships: [
+          {
+            foreignKeyName: "session_rejoin_requests_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "live_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_rejoin_requests_player_id_session_id_fkey";
+            columns: ["player_id", "session_id"];
+            isOneToOne: false;
+            referencedRelation: "session_players";
+            referencedColumns: ["id", "session_id"];
           },
         ];
       };

@@ -8,6 +8,8 @@ import type {
   GameFinalRoundRow,
   GameInsert,
   GameRow,
+  SessionRejoinRequestInsert,
+  SessionRejoinRequestRow,
 } from "@/lib/types/db";
 
 // These checks run in `npm run typecheck` (tsc): a mismatch fails the build.
@@ -42,6 +44,21 @@ const finalRound = { id: "f1", game_id: "g1", category: "Winter", clue_text: "Cl
 const newGame = { name: "New game", scheduled_date: "2026-12-31" } satisfies GameInsert;
 const newClue = { category_id: "c1", row: 0, value: 200 } satisfies GameClueInsert;
 
+const rejoin = {
+  id: "r1",
+  session_id: "s1",
+  player_id: "p1",
+  device_token_hash: "a".repeat(64),
+  requested_at: "2026-12-12T00:00:00Z",
+  resolution: "pending",
+  resolved_at: null,
+  updated_at: "2026-12-12T00:00:00Z",
+} satisfies SessionRejoinRequestRow;
+const newRejoin = { session_id: "s1", player_id: "p1", device_token_hash: "a".repeat(64) } satisfies SessionRejoinRequestInsert;
+
+// @ts-expect-error resolution is pending, approved or denied
+const badRejoin: SessionRejoinRequestRow = { ...rejoin, resolution: "expired" };
+
 // @ts-expect-error round_count is limited to 1 or 2
 const badGame: GameRow = { ...game, round_count: 3 };
 // @ts-expect-error clue rows are 0-4
@@ -57,7 +74,9 @@ describe("database types", () => {
     expectTypeOf(finalRound).toExtend<GameFinalRoundRow>();
     expectTypeOf(newGame).toExtend<GameInsert>();
     expectTypeOf(newClue).toExtend<GameClueInsert>();
-    void [badGame, badClue, missingDate];
+    expectTypeOf(rejoin).toExtend<SessionRejoinRequestRow>();
+    expectTypeOf(newRejoin).toExtend<SessionRejoinRequestInsert>();
+    void [badGame, badClue, missingDate, badRejoin];
   });
 
   it("type Supabase queries by table", () => {

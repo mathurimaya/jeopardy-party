@@ -36,7 +36,8 @@ export function describeFormat(roundCount: number, finalRoundEnabled: boolean): 
   return finalRoundEnabled ? `${rounds} + Final Round` : rounds;
 }
 
-/** "$1,000" */
+/** "$1,000"; a negative score is "-$400". */
 export function formatValue(value: number): string {
-  return `$${value.toLocaleString("en-US")}`;
+  const sign = value < 0 ? "-" : "";
+  return `${sign}$${Math.abs(value).toLocaleString("en-US")}`;
 }

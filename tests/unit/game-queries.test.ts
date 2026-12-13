@@ -57,6 +57,9 @@ describe("describeFormat / formatValue", () => {
   it("formats clue values as dollars", () => {
     expect(formatValue(200)).toBe("$200");
     expect(formatValue(2000)).toBe("$2,000");
+    expect(formatValue(0)).toBe("$0");
+    expect(formatValue(-400)).toBe("-$400");
+    expect(formatValue(-12000)).toBe("-$12,000");
   });
 });
 

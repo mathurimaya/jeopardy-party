@@ -39,3 +39,76 @@ export const DOUBLE_EUREKA_COUNTS: Readonly<Record<RoundNumber, number>> = {
   1: 1,
   2: 2,
 };
+
+/** How long players have to type a Final Round answer. */
+export const FINAL_ANSWER_SECONDS = 60;
+
+/** The longest Final Round answer, the same limit the database uses. */
+export const MAX_ANSWER_LENGTH = 200;
+
+/**
+ * The smallest Double Eureka! wager. docs/requirements.md section 4 sets no
+ * minimum, so 0 and up is accepted.
+ */
+export const MIN_DOUBLE_EUREKA_WAGER = 0;
+
+/** The furthest from zero the host can set a score, or move it in one step. */
+export const MAX_SCORE = 1_000_000;
+
+type ScoredPlayer = {
+  readonly id: string;
+  readonly name: string;
+  readonly score: number;
+  readonly removed: boolean;
+};
+
+/** A player's score, or the round's top value if the score is lower. */
+export function doubleEurekaWagerCap(score: number, roundTopValue: number): number {
+  return Math.max(score, roundTopValue);
+}
+
+/** True for a whole number from `min` to `max`. Anything else is refused. */
+export function isValidWager(wager: unknown, max: number, min = 0): wager is number {
+  return typeof wager === "number" && Number.isSafeInteger(wager) && wager >= min && wager <= max;
+}
+
+/** Only players with more than 0 take part in the Final Round. */
+export function isFinalEligible(player: Pick<ScoredPlayer, "score" | "removed">): boolean {
+  return !player.removed && player.score > 0;
+}
+
+/** Player ids from the lowest score to the highest. Ties keep their given order. */
+export function defaultRevealOrder(players: readonly Pick<ScoredPlayer, "id" | "score">[]): string[] {
+  return [...players].sort((a, b) => a.score - b.score).map((player) => player.id);
+}
+
+/** True when `order` lists every id in `ids` exactly once and nothing else. */
+export function isPermutationOf(order: unknown, ids: readonly string[]): order is string[] {
+  if (!Array.isArray(order) || order.length !== ids.length) return false;
+  const seen = new Set<unknown>(order);
+  return seen.size === ids.length && ids.every((id) => seen.has(id));
+}
+
+export type Standing = {
+  readonly playerId: string;
+  readonly name: string;
+  readonly score: number;
+  /** 1 for the top score. Tied players share a place. */
+  readonly place: number;
+  /** True for every player tied on the top score. */
+  readonly winner: boolean;
+};
+
+/** Players still in the game, highest score first. */
+export function standings(
+  players: readonly (Omit<ScoredPlayer, "removed"> & { readonly removed?: boolean })[],
+): Standing[] {
+  const sorted = players.filter((player) => !player.removed).sort((a, b) => b.score - a.score);
+  return sorted.map((player) => ({
+    playerId: player.id,
+    name: player.name,
+    score: player.score,
+    place: sorted.findIndex((other) => other.score === player.score) + 1,
+    winner: player.score === sorted[0].score,
+  }));
+}

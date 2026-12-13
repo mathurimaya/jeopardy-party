@@ -16,6 +16,45 @@
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+/* The TV clue reveal: the card flips out of its board cell (--from-* point at it). */
+@theme {
+  --animate-clue-zoom: clue-zoom 650ms ease-out both;
+  --animate-clue-content: clue-content 650ms ease-out both;
+  --animate-clue-fade: clue-fade 300ms ease-out both;
+  /* The Final Round wager, a beat after the answer. */
+  --animate-late-fade: clue-fade 500ms 1500ms ease-out both;
+
+  @keyframes clue-zoom {
+    from {
+      transform: perspective(2000px) translate(var(--from-x, 0px), var(--from-y, 0px))
+        rotateY(180deg) scale(var(--from-scale-x, 0.15), var(--from-scale-y, 0.11));
+    }
+    to {
+      transform: perspective(2000px) translate(0px, 0px) rotateY(0deg) scale(1, 1);
+    }
+  }
+
+  /* Hidden for the first half, while the card still shows its back. */
+  @keyframes clue-content {
+    0%,
+    50% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes clue-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

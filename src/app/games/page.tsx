@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
+import { LaunchButton } from "@/app/games/[gameId]/launch-button";
 import { getSignedInHost } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/brand";
 import { describeFormat, formatShortDate } from "@/lib/games/format";
@@ -57,7 +58,7 @@ async function GameList() {
   return (
     <ul className="space-y-3" aria-label="Your games">
       {games.map((game) => (
-        <li key={game.id}>
+        <li key={game.id} className="space-y-2">
           <Link
             href={`/games/${game.id}`}
             className="block rounded-2xl border border-muted/30 bg-white/5 px-5 py-4 hover:border-accent"
@@ -67,6 +68,7 @@ async function GameList() {
             </span>
             <span className="text-sm text-muted">{describeFormat(game.round_count, game.final_round_enabled)}</span>
           </Link>
+          <LaunchButton gameId={game.id} gameName={game.name} />
         </li>
       ))}
     </ul>

@@ -8,6 +8,7 @@ import { describeFormat, formatLongDate, formatValue } from "@/lib/games/format"
 import { isPastDate } from "@/lib/games/get-game";
 import { getGameWithBoard, type BoardRoundView, type FinalRoundView } from "@/lib/games/queries";
 import { createClient } from "@/lib/supabase/server";
+import { LaunchButton } from "./launch-button";
 
 export const metadata: Metadata = { title: pageTitle("Game") };
 
@@ -100,10 +101,11 @@ async function GameDetails({ params }: { params: Promise<{ gameId: string }> }) 
         <p className="text-muted">{describeFormat(game.round_count, game.final_round_enabled)}</p>
       </header>
 
-      {/* Editing the board and starting the game will go here. */}
+      <LaunchButton gameId={game.id} gameName={game.name} />
+
+      {/* Editing the board will go here. */}
       <p className="rounded-xl border border-dashed border-muted/40 px-4 py-3 text-sm text-muted">
-        This is a preview of your board. Answers are shown here for you only. Editing clues and starting the game are
-        coming soon.
+        This is a preview of your board. Answers are shown here for you only. Editing clues is coming soon.
       </p>
 
       {rounds.map((round) => (
