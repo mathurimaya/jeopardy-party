@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignedInHost = { id: string; email: string | null };
@@ -10,6 +11,10 @@ export type SignedInHost = { id: string; email: string | null };
  * when it returns null: the proxy's redirect is only a first line of defence.
  */
 export async function getSignedInHost(): Promise<SignedInHost | null> {
+  // Supabase reads the clock while loading the session, so keep this out of
+  // prerendering. Outside the try: during a prerender io() rejects to abort the
+  // render, and catching that would read as "signed out".
+  await io();
   try {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.getClaims();

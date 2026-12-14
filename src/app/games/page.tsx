@@ -9,6 +9,7 @@ import { pageTitle } from "@/lib/brand";
 import { describeFormat, formatShortDate } from "@/lib/games/format";
 import { listGames, type GameListItem } from "@/lib/games/queries";
 import { createClient } from "@/lib/supabase/server";
+import { GameActions } from "./game-actions";
 
 export const metadata: Metadata = { title: pageTitle("My Games") };
 
@@ -68,7 +69,10 @@ async function GameList() {
             </span>
             <span className="text-sm text-muted">{describeFormat(game.round_count, game.final_round_enabled)}</span>
           </Link>
-          <LaunchButton gameId={game.id} gameName={game.name} />
+          <div className="flex flex-wrap items-start gap-2">
+            <LaunchButton gameId={game.id} gameName={game.name} />
+            <GameActions gameId={game.id} gameName={game.name} />
+          </div>
         </li>
       ))}
     </ul>
