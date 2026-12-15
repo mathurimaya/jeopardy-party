@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Finalist, RevealRow } from "@/lib/game/control";
+import { allAnswered, type Finalist, type RevealRow } from "@/lib/game/control";
 import { secondsLeft, useServerNow } from "@/lib/game/countdown";
 import type { Phase } from "@/lib/game/engine";
 import type { HostRequest } from "@/lib/game/host-events";
@@ -39,7 +39,8 @@ export function ControlFinalPanel({
   const now = useServerNow(serverNow);
   const left = phase === "final_clue" && deadline !== null ? secondsLeft(deadline, now) : null;
 
-  // Lock the answers when time runs out, once. The button below is the fallback.
+  // Lock the answers when time runs out, once. The button below is the fallback,
+  // and also ends the countdown early once every answer is in.
   const lockedFor = useRef<number | null>(null);
   useEffect(() => {
     if (left !== 0 || pending || lockedFor.current === deadline) return;
@@ -219,7 +220,7 @@ export function ControlFinalPanel({
           <button
             type="button"
             className={primary}
-            disabled={pending || left !== 0}
+            disabled={pending || (left !== 0 && !allAnswered(finalists))}
             onClick={() => onSend({ type: "lock_final_answers" })}
           >
             Lock answers

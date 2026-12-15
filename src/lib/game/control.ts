@@ -41,6 +41,19 @@ export function enabledControls(state: GameState): Controls {
   };
 }
 
+/** How long after a new clue shows on Control before its buzzers open, so the TV's zoom (650ms) can finish. */
+export const AUTO_OPEN_DELAY_MS = 1200;
+
+/**
+ * What to do about the clue this tab selected and hasn't opened buzzers for yet.
+ * "open" after the delay, "wait" while the clue has not shown up, or "drop" for good.
+ */
+export function autoOpenStep(state: GameState, selectedClueId: string | null): "open" | "wait" | "drop" {
+  if (selectedClueId === null || state.activeClueId === null) return "wait";
+  if (state.activeClueId !== selectedClueId) return "drop";
+  return enabledControls(state).openBuzzers ? "open" : "drop";
+}
+
 /** Where an open Double Eureka! clue stands, for the Control panel. */
 export type DoubleEurekaStep = {
   pickerId: string | null;
@@ -166,6 +179,11 @@ export function finalRoster(
     });
   }
   return { finalists, sittingOut };
+}
+
+/** True once every finalist still in the game has sent an answer: the host may then lock early. */
+export function allAnswered(finalists: readonly Finalist[]): boolean {
+  return finalists.length > 0 && finalists.every((player) => player.hasAnswered);
 }
 
 /** `applied` is true once the server has accepted the event, even if the reload then fails. */

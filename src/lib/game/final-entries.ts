@@ -33,6 +33,19 @@ export async function loadFinalWagers(
   return Object.fromEntries((data ?? []).map((row) => [row.player_id, row.wager ?? 0]));
 }
 
+/** The ids of the players who have sent an answer, blank or not. */
+export async function loadAnsweredPlayers(
+  supabase: SupabaseClient<Database>,
+  sessionId: string,
+): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("session_final_entries")
+    .select("player_id, submitted_at")
+    .eq("session_id", sessionId);
+  if (error) throw new Error(`Could not load the answers: ${error.message}`);
+  return new Set((data ?? []).filter((row) => typeof row.submitted_at === "string").map((row) => row.player_id));
+}
+
 /** The saved Final Round clue, or "" if there is none. */
 export async function loadFinalClueText(
   supabase: SupabaseClient<Database>,

@@ -1,0 +1,77 @@
+/**
+ * The host's board for one game, laid out as the fixed grid: 6 categories
+ * (position 0-5) of 5 clues (row 0-4) per round. A slot with no row in the
+ * database is null, so the page can show an empty cell.
+ *
+ * The board includes answers. It is for the signed-in owner's pages only, and
+ * must never feed a TV display or any public route.
+ */
+import { readBoardRows, isGameId, type BoardRows, type FinalRoundView, type GameListItem } from "@/lib/games/queries";
+import type { RoundNumber } from "@/lib/game/rules";
+import { createClient } from "@/lib/supabase/server";
+import type { GameCategoryRow, GameClueRow } from "@/lib/types/db";
+
+export const CATEGORY_POSITIONS = [0, 1, 2, 3, 4, 5] as const;
+export const CLUE_ROWS = [0, 1, 2, 3, 4] as const;
+
+export type BoardClue = Pick<GameClueRow, "id" | "row" | "value" | "clue_text" | "answer" | "is_double_eureka">;
+export type BoardCategory = Pick<GameCategoryRow, "id" | "position" | "title"> & {
+  /** Indexed by row. */
+  clues: (BoardClue | null)[];
+};
+export type BoardRound = {
+  round: RoundNumber;
+  /** Indexed by position. */
+  categories: (BoardCategory | null)[];
+};
+export type Board = {
+  game: GameListItem;
+  rounds: BoardRound[];
+  /** Null when the Final Round is off, or on but not written yet. */
+  finalRound: FinalRoundView | null;
+};
+
+/**
+ * Places each category by round and position, and each clue by row. The order
+ * the rows arrive in doesn't matter. Only rounds up to `roundCount` are kept.
+ */
+export function groupBoard(
+  roundCount: number,
+  categories: BoardRows["categories"],
+  clues: BoardRows["clues"],
+): BoardRound[] {
+  return ([1, 2] as const)
+    .filter((round) => round <= roundCount)
+    .map((round) => ({
+      round,
+      categories: CATEGORY_POSITIONS.map((position) => {
+        const category = categories.find((c) => c.round === round && c.position === position);
+        if (!category) return null;
+        const own = clues.filter((clue) => clue.category_id === category.id);
+        return {
+          id: category.id,
+          position,
+          title: category.title,
+          clues: CLUE_ROWS.map((row) => {
+            const clue = own.find((c) => c.row === row);
+            if (!clue) return null;
+            const { id, value, clue_text, answer, is_double_eureka } = clue;
+            return { id, row, value, clue_text, answer, is_double_eureka };
+          }),
+        };
+      }),
+    }));
+}
+
+/**
+ * The signed-in host's board, read through row-level security. Null for an
+ * unknown id, another host's game, an id that is not a UUID, or a failed read
+ * of the game row itself. Throws if the rest of the board can't be read.
+ */
+export async function loadBoard(gameId: string): Promise<Board | null> {
+  if (!isGameId(gameId)) return null;
+  const rows = await readBoardRows(await createClient(), gameId);
+  if (!rows) return null;
+  const { game, categories, clues, finalRound } = rows;
+  return { game, rounds: groupBoard(game.round_count, categories, clues), finalRound };
+}

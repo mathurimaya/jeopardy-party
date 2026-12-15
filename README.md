@@ -56,6 +56,7 @@ Real values live only in Vercel: **Project eureka → Settings → Environment V
 | `NEXT_PUBLIC_SUPABASE_URL` | Add once the Supabase project exists |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Add once the Supabase project exists |
 | `SUPABASE_SERVICE_ROLE_KEY` | Add once the Supabase project exists. **Server-only**: never prefix it with `NEXT_PUBLIC_` |
+| `ANTHROPIC_API_KEY` | Optional: needed for AI-suggested clues. Set a spending limit in the Anthropic console too. **Server-only**: never prefix it with `NEXT_PUBLIC_` |
 
 After changing a setting, redeploy: Deployments → latest → ⋯ → **Redeploy**.
 

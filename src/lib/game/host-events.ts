@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isGameId } from "@/lib/games/queries";
 import type { Database } from "@/lib/types/db";
 import type { EngineErrorCode, GameEvent } from "./engine";
-import { loadFinalClueText, loadFinalWagers, lockMissingWagers } from "./final-entries";
+import { loadAnsweredPlayers, loadFinalClueText, loadFinalWagers, lockMissingWagers } from "./final-entries";
 import { publishSession } from "./public-view";
 import { FINAL_ANSWER_SECONDS } from "./rules";
 import { applyEvent, markPlayerRemoved, supabaseSessionRepo, type SessionRepo } from "./store";
@@ -67,7 +67,7 @@ const rejected = (code: EngineErrorCode, message: string): Rejection => ({
 
 /**
  * The Final Round steps the server has a say in: it stamps the deadline, collects
- * the wagers, and keeps answers open until time is up. Returns the event to
+ * the wagers, and keeps answers open until time is up or every answer is in. Returns the event to
  * apply, or why not. Anything the client put on the event is ignored.
  */
 async function prepareFinalEvent(
@@ -86,7 +86,11 @@ async function prepareFinalEvent(
 
   if (type === "lock_final_answers") {
     if (phase === "final_clue" && typeof final?.deadline === "number" && now() < final.deadline) {
-      return rejected("wrong_phase", "The countdown is still running.");
+      // Early only when the stored entries say every finalist still in the game has answered.
+      const answered = await loadAnsweredPlayers(supabase, sessionId);
+      if (final.entries.length === 0 || !final.entries.every((entry) => answered.has(entry.playerId))) {
+        return rejected("wrong_phase", "The countdown is still running.");
+      }
     }
     return { event: { type } };
   }

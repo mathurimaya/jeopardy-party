@@ -103,9 +103,11 @@ async function GameDetails({ params }: { params: Promise<{ gameId: string }> }) 
 
       <LaunchButton gameId={game.id} gameName={game.name} />
 
-      {/* Editing the board will go here. */}
       <p className="rounded-xl border border-dashed border-muted/40 px-4 py-3 text-sm text-muted">
-        This is a preview of your board. Answers are shown here for you only. Editing clues is coming soon.
+        This is a preview of your board. Answers are shown here for you only.{" "}
+        <Link href={`/games/${game.id}/edit`} className="underline hover:text-accent">
+          Open the board editor
+        </Link>
       </p>
 
       {rounds.map((round) => (

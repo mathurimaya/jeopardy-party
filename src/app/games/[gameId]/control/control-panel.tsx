@@ -13,6 +13,8 @@ import { winnerLine } from "@/components/winner-screen";
 import {
   advanceControl,
   advanceEvent,
+  AUTO_OPEN_DELAY_MS,
+  autoOpenStep,
   doubleEurekaStep,
   enabledControls,
   finalRoster,
@@ -38,6 +40,9 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
   const [outOfDate, setOutOfDate] = useState(false);
   // State updates too late to stop a fast double click.
   const busy = useRef(false);
+  // The clue this tab selected whose buzzers should still open by themselves. Only
+  // a selection sets it, so closing the buzzers or reloading never reopens them.
+  const autoOpen = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
     const next = await hostViewAction(sessionId);
@@ -80,6 +85,31 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
   }
 
   const send = (event: HostRequest) => run(() => hostEventAction(sessionId, event, view.version));
+
+  function selectClue(clueId: string) {
+    // A second click must not disturb the selection already on its way.
+    if (busy.current) return;
+    autoOpen.current = clueId;
+    void send({ type: "select_clue", clueId }).then((applied) => {
+      if (!applied && autoOpen.current === clueId) autoOpen.current = null;
+    });
+  }
+
+  useEffect(() => {
+    const clueId = autoOpen.current;
+    const step = autoOpenStep(view.state, clueId);
+    if (step === "drop") autoOpen.current = null;
+    if (step !== "open" || pending) return;
+    const timer = setTimeout(() => {
+      // The host may have opened or skipped in the meantime.
+      if (autoOpen.current !== clueId) return;
+      autoOpen.current = null;
+      void send({ type: "open_buzzers" });
+    }, AUTO_OPEN_DELAY_MS);
+    return () => clearTimeout(timer);
+    // `send` is new on every render; a new view restarts the timer with a current one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, pending]);
 
   function endSession() {
     if (window.confirm("End the session? The join code will stop working.")) {
@@ -147,11 +177,17 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           buzzersOpen={state.phase === "buzzers_open"}
           controls={controls}
           pending={pending}
-          onOpen={() => send({ type: "open_buzzers" })}
+          onOpen={() => {
+            autoOpen.current = null;
+            void send({ type: "open_buzzers" });
+          }}
           onClose={() => send({ type: "close_buzzers" })}
           onPick={(playerId) => send({ type: "choose_picker", playerId })}
           onJudge={(correct) => send({ type: "judge", correct })}
-          onSkip={() => send({ type: "skip_clue" })}
+          onSkip={() => {
+            autoOpen.current = null;
+            void send({ type: "skip_clue" });
+          }}
         />
       )}
 
@@ -161,7 +197,7 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           <Board
             categories={projectState(state, { sessionId, version: view.version }).board}
             disabled={pending || !controls.selectClue}
-            onSelect={(clueId) => send({ type: "select_clue", clueId })}
+            onSelect={selectClue}
           />
         </section>
       )}

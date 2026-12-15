@@ -1,7 +1,7 @@
 /** The rules in brief. No hooks, so the players' phones can show the same screen. */
 const RULES = [
   "Take turns calling out a category and a value. The host opens the clue.",
-  "Read the clue. When the host opens the buzzers, tap BUZZ on your phone.",
+  "Read the clue. When the buzzers open, tap BUZZ on your phone.",
   "First buzz wins: say your answer out loud.",
   "Right answers add the clue's value. Wrong answers take it away, and others may buzz.",
   "Watch for a hidden Double Eureka! clue: you wager before you see it.",

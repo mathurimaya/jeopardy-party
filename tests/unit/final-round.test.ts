@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ControlFinalPanel } from "@/components/control-final-panel";
 import { FinalRoundDisplay } from "@/components/final-round-display";
 import { countdownNotes, playCountdownMusic } from "@/lib/final-music";
-import { finalRoster, needsReload } from "@/lib/game/control";
+import { autoOpenStep, finalRoster, needsReload } from "@/lib/game/control";
 import { secondsLeft } from "@/lib/game/countdown";
 import { reduceGame, type GameState, type Phase } from "@/lib/game/engine";
 import { runHostEvent } from "@/lib/game/host-events";
@@ -59,10 +59,21 @@ function memory(initial: GameState) {
   return { repo, stored };
 }
 
-function host(initial: GameState, event: object, { clue = "Longest river", version = 3 } = {}) {
+const AT = "2026-01-01T00:00:00Z";
+const answeredBy = (...ids: string[]) => ids.map((id) => ({ player_id: id, wager: 0, submitted_at: AT }));
+
+function host(
+  initial: GameState,
+  event: object,
+  {
+    clue = "Longest river",
+    version = 3,
+    entries = [{ player_id: "Ada", wager: 200 }] as object[],
+  } = {},
+) {
   const { repo, stored } = memory(initial);
   const db = fakeClient(({ table }: Query) =>
-    table === "game_final_rounds" ? { data: { clue_text: clue } } : { data: [{ player_id: "Ada", wager: 200 }] },
+    table === "game_final_rounds" ? { data: { clue_text: clue } } : { data: entries },
   );
   const result = runHostEvent(db.client, SESSION, event, version, {
     repo,
@@ -124,6 +135,30 @@ describe("host Final Round steps", () => {
     const due = host(state("final_clue", NOW), { type: "lock_final_answers" });
     expect((await due.result).ok).toBe(true);
     expect(due.stored.state.phase).toBe("final_answers_locked");
+  });
+
+  it("locks answers early once every finalist has answered", async () => {
+    const all = host(state("final_clue", NOW + 30_000), { type: "lock_final_answers" }, { entries: answeredBy("Ada", "Bo") });
+    expect((await all.result).ok).toBe(true);
+    expect(all.stored.state.phase).toBe("final_answers_locked");
+  });
+
+  it("refuses an early lock while a finalist has not answered, whatever the client says", async () => {
+    const waiting = [...answeredBy("Ada"), { player_id: "Bo", wager: 0, submitted_at: null }];
+    for (const entries of [answeredBy("Ada"), waiting]) {
+      const early = host(state("final_clue", NOW + 30_000), { type: "lock_final_answers", allAnswered: true }, { entries });
+      expect(await early.result).toMatchObject({ ok: false, reason: "rejected" });
+      expect(early.stored.state.phase).toBe("final_clue");
+      expect(early.stored.version).toBe(3);
+    }
+  });
+
+  it("does not wait for a removed finalist", async () => {
+    const start = state("final_clue", NOW + 30_000);
+    const removed = reduceGame(start, { type: "player_removed", playerId: "Bo" });
+    if (!removed.ok) throw new Error(removed.error.message);
+    const early = host(removed.state, { type: "lock_final_answers" }, { entries: answeredBy("Ada") });
+    expect((await early.result).ok).toBe(true);
   });
 
   it("skips to game over when the only player is at $0", () => {
@@ -252,11 +287,58 @@ describe("Control in the Final Round", () => {
     expect(html).not.toContain("Nile");
   });
 
+  it("enables Lock answers early only when every finalist has answered", () => {
+    const lockButton = (entries: Parameters<typeof finalRoster>[1], game = state("final_clue", NOW + 30_000)) => {
+      const html = renderToStaticMarkup(
+        createElement(ControlFinalPanel, {
+          phase: "final_clue",
+          ...finalRoster(game, entries),
+          category: "Rivers",
+          clueText: "Longest river",
+          answer: "Nile",
+          deadline: NOW + 30_000,
+          serverNow: NOW,
+          pending: false,
+          onSend: () => {},
+        }),
+      );
+      return html.match(/<button[^>]*>Lock answers</)?.[0];
+    };
+    expect(lockButton(answeredBy("Ada"))).toContain('disabled=""');
+    expect(lockButton(answeredBy("Ada", "Bo"))).not.toContain('disabled=""');
+    const removed = reduceGame(state("final_clue", NOW + 30_000), { type: "player_removed", playerId: "Bo" });
+    if (!removed.ok) throw new Error(removed.error.message);
+    expect(lockButton(answeredBy("Ada"), removed.state)).not.toContain('disabled=""');
+  });
+
   it("reloads on a same-version signal only during the Final Round", () => {
     const view = (phase: Phase) => ({ version: 3, state: { phase } });
     expect(needsReload({ version: 3 }, view("final_wagers"))).toBe(true);
     expect(needsReload({ version: 3 }, view("board"))).toBe(false);
     expect(needsReload({ version: 2 }, view("final_wagers"))).toBe(false);
     expect(needsReload({ version: 4 }, view("board"))).toBe(true);
+  });
+});
+
+describe("buzzers opening by themselves", () => {
+  const open: GameState = { ...state("clue"), activeClueId: "c1" };
+
+  it("opens only the clue this tab selected, once it is showing", () => {
+    expect(autoOpenStep(state("board"), "c1")).toBe("wait");
+    expect(autoOpenStep(open, "c1")).toBe("open");
+    // No selection from this tab, as after a reload or after the host closed the buzzers.
+    expect(autoOpenStep(open, null)).toBe("wait");
+  });
+
+  it("gives up on a Double Eureka! clue, another clue, or buzzers already open", () => {
+    expect(autoOpenStep({ ...open, phase: "double_eureka_wager" }, "c1")).toBe("drop");
+    expect(autoOpenStep({ ...open, phase: "double_eureka_clue" }, "c1")).toBe("drop");
+    expect(autoOpenStep({ ...open, activeClueId: "c2" }, "c1")).toBe("drop");
+    expect(autoOpenStep({ ...open, phase: "buzzers_open" }, "c1")).toBe("drop");
+  });
+
+  it("gives up when no player can buzz", () => {
+    expect(autoOpenStep({ ...open, lockedOutPlayerIds: ["Ada", "Bo", "Cy"] }, "c1")).toBe("drop");
+    expect(autoOpenStep({ ...open, players: [] }, "c1")).toBe("drop");
   });
 });

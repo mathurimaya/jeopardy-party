@@ -268,9 +268,7 @@ test("a phone plays a whole game without ever being shown an answer", async ({
 
     // Buzzing: locked, open, first, and someone else.
     await click(plainCell);
-    await expect(phone.getByRole("button", { name: "Locked" })).toBeDisabled();
-    await noAnswers();
-    await click("Open buzzers");
+    // The buzzers open by themselves shortly after the clue shows.
     await expect(other.getByRole("button", { name: "BUZZ" })).toBeEnabled();
     await noAnswers();
     await phone.getByRole("button", { name: "BUZZ" }).click();

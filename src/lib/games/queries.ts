@@ -55,6 +55,13 @@ export type GameWithBoard = {
 type CategoryInput = Pick<GameCategoryRow, "id" | "round" | "position" | "title">;
 type ClueInput = Pick<GameClueRow, "category_id" | "row" | "value" | "clue_text" | "answer" | "is_double_eureka">;
 
+export type BoardRows = {
+  game: GameListItem;
+  categories: CategoryInput[];
+  clues: (ClueInput & Pick<GameClueRow, "id">)[];
+  finalRound: FinalRoundView | null;
+};
+
 /**
  * Groups category and clue rows into rounds, in board order: rounds 1 then 2,
  * categories left to right, clues easiest to hardest. Only rounds up to
@@ -95,13 +102,10 @@ export function assembleBoard(
 }
 
 /**
- * The game and its full board if it belongs to the signed-in host, otherwise
+ * One game's rows, unordered, if it belongs to the signed-in host, otherwise
  * null. An id that is not a UUID is null without querying.
  */
-export async function getGameWithBoard(
-  supabase: SupabaseClient<Database>,
-  gameId: string,
-): Promise<GameWithBoard | null> {
+export async function readBoardRows(supabase: SupabaseClient<Database>, gameId: string): Promise<BoardRows | null> {
   if (!isGameId(gameId)) return null;
 
   const { data: game, error } = await supabase
@@ -118,11 +122,11 @@ export async function getGameWithBoard(
   if (categoriesError) throw new Error(`Could not load the board: ${categoriesError.message}`);
 
   const categoryIds = (categories ?? []).map((category) => category.id);
-  let clues: ClueInput[] = [];
+  let clues: BoardRows["clues"] = [];
   if (categoryIds.length > 0) {
     const { data, error: cluesError } = await supabase
       .from("game_clues")
-      .select("category_id, row, value, clue_text, answer, is_double_eureka")
+      .select("id, category_id, row, value, clue_text, answer, is_double_eureka")
       .in("category_id", categoryIds);
     if (cluesError) throw new Error(`Could not load the board: ${cluesError.message}`);
     clues = data ?? [];
@@ -139,9 +143,16 @@ export async function getGameWithBoard(
     finalRound = data ?? null;
   }
 
-  return {
-    game,
-    rounds: assembleBoard(game.round_count, categories ?? [], clues),
-    finalRound,
-  };
+  return { game, categories: categories ?? [], clues, finalRound };
+}
+
+/** The game and its board for the preview page; null as for readBoardRows. */
+export async function getGameWithBoard(
+  supabase: SupabaseClient<Database>,
+  gameId: string,
+): Promise<GameWithBoard | null> {
+  const rows = await readBoardRows(supabase, gameId);
+  if (!rows) return null;
+  const { game, categories, clues, finalRound } = rows;
+  return { game, rounds: assembleBoard(game.round_count, categories, clues), finalRound };
 }
