@@ -4,14 +4,11 @@
   "decomposition_notes": "PRIORITY ORDER (Mathuri, Dec 16): the design goals come first and carry priority 'critical'. They wait in Backlog only because they are blocked on Mathuri's inputs (docs/design/design-inputs.md). When she moves them to Ready they jump ahead of any unstarted lower-priority work. Unblocked work meanwhile: My Games tidy-up, category panel, undo/redo (high); clue bank, music, sound effects (medium); tier 3 and backlog (low). Slots to add later: 'Dec 16 test fixes' and 'Fixes from Dec 26'. Goals follow the doc's strict priority order 1 to 14. Sketch items were split or merged so that each goal has one objective. Item 1 (Eureka! look) became five goals in claim order: brand assets (logo, needs Mathuri's approval), design tokens and shared buttons, TV screens, host screens, phone screens. Item 3 is the My Games tidy-up. Item 4 is the category panel: its all-or-nothing save needs a new transactional database function, so the migration task comes first. Item 5 is undo/redo. Item 6 (Clue bank 2.0) became two goals: difficulty levels (structure), then new wordplay and general content (Mathuri reviews every batch). Items 8 and 9 are Final Round music and sound effects. Item 10 is phones staying awake. Item 11 became two goals: the theme list (Future 1.0) and the whole-board generator (Future 2.0). Items 12, 13 and 14 are image clues, video clues and the 30-day clean-up. A final low-priority backlog goal covers a separate test Supabase project and a run of tests/e2e/player-flow.spec.ts. Priority mapping: tier-1 = critical, tier-2 = high, tier-3 = medium, backlog = low. Within a tier, the goal order in this array is the claim order. SLOTS TO FILL LATER (no goals created): 'Dec 16 test fixes' (Sketch item 2) belongs between the Eureka! look goals and the My Games tidy-up goal. 'Fixes from Dec 26' (Sketch item 7) belongs between the two Clue bank 2.0 goals and the Final Round music goal. Mathuri adds them once those tests happen. CROSS-GOAL CLAIM ORDER: (1) 'Create Eureka! brand assets' comes before 'Define Eureka! design tokens'; the palette follows the approved logo. (2) Design tokens and shared buttons come before the TV, host and phone styling goals, which all use those tokens and the Button component. (3) The My Games tidy-up's first task builds on the host-screen styling. (4) Category panel comes before Undo/redo: undo records category panel saves through the panel's save path. (5) 'Add difficulty levels' comes before 'Write Clue bank 2.0 content': new content must carry difficulty and format tags. (6) 'Build the theme list' comes before 'Build the whole-board generator', which plugs into the theme picker. (7) 'Add image clues' comes before 'Add video clues': video reuses the upload, storage and projection patterns. DATABASE RULE for every migration task: write the file under supabase/migrations with explicit GRANT/REVOKE (Data API auto-grant is off, RLS is auto-enabled) and cover it with a PGlite test (tests/db/pglite.ts). Never apply it to the live Supabase project; hand the apply step to Mathuri. Code that depends on a migration must not ship before she has applied it. Mathuri's sign-off steps (logo, music licence, new clue bank categories and theme packs) are explicit manual verification steps.",
   "goals": [
     {
-      "title": "Add Mathuri's Eureka! logo, favicon and app icons",
+      "title": "Tier 1 · Add Mathuri's Eureka! logo, favicon and app icons",
       "type": "goal",
       "complexity": "medium",
       "priority": "critical",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "Eureka! has no logo or brand mark. The TV, host and phone screens show only plain text, so the app doesn't look like a show. Tier 1 must make the Dec 26 TV look unmistakably like Eureka!.",
       "what": "Draft original logo concepts, get Mathuri's pick, then wire the approved logo into a shared Logo component, the key screens, the favicon and the app icons.",
       "where_context": "public/ (currently empty), src/lib/brand.ts, src/app/layout.tsx, src/app/page.tsx, src/app/games/page.tsx, src/components/display-lobby.tsx",
@@ -28,9 +25,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Mathuri supplies the finished logo (made outside this project). Save it under public/brand/ and add a Logo component (size variants for host header, home hero and TV). Replace the plain-text APP_NAME heading on the home page and add the logo to My Games and the TV lobby.",
           "why": "Hosts and guests need to see the brand on every main surface, starting with the TV.",
           "what": "Logo component, approved asset in place, three screens updated.",
@@ -115,9 +109,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add icon files that follow Next.js App Router conventions (src/app/icon.svg, plus a PNG apple-icon) derived from the approved logo mark, so browser tabs and phone home-screen shortcuts show Eureka!.",
           "why": "There is currently no favicon at all (no icon files in src/app or public).",
           "what": "Icon files and any metadata tweaks in the root layout.",
@@ -185,14 +176,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Apply the Eureka! design system: tokens, fonts and shared buttons",
+      "title": "Tier 1 · Apply the Eureka! design system: tokens, fonts and shared buttons",
       "type": "goal",
       "complexity": "medium",
       "priority": "critical",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "Colours and buttons are ad-hoc class strings repeated per component (e.g. Launch uses rounded-xl, Edit board uses rounded-full), so screens look inconsistent and bland.",
       "what": "Expand the palette and type tokens to match the approved logo, add a display font, create one shared Button component with variants, and migrate existing buttons to it.",
       "where_context": "src/app/globals.css, src/app/layout.tsx, src/components/ui/ (new), button call sites across src/app and src/components",
@@ -209,9 +197,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add semantic tokens (e.g. surface, surface-raised, board-cell, highlight, success, danger) alongside the existing background, foreground, accent and muted, all derived from the approved logo colours, and expose them through the @theme inline block.",
           "why": "Per-screen styling needs a shared palette so TV, host and phone stay consistent.",
           "what": "New CSS custom properties and Tailwind theme mappings; existing tokens kept, or retuned if the logo needs it.",
@@ -268,9 +253,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add a bold display font for headings, board values and the clue reveal via next/font/google in the root layout, register it as a font-display token next to the existing Geist font-sans, and apply it to h1 headings.",
           "why": "A show-style display face is a big part of the 'looks like Eureka!' goal.",
           "what": "Font loading in layout.tsx and a --font-display theme token.",
@@ -335,9 +317,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add src/components/ui/button.tsx exporting a Button component and a buttonClass helper (for Link elements) with variants primary, secondary and danger and sizes sm, md, phone (big tap target) and tv. Include disabled and focus-visible styles.",
           "why": "Sketch item 1 asks for consistent buttons across TV, host and phone screens.",
           "what": "One component and class helper, with unit tests.",
@@ -403,9 +382,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Replace the ad-hoc button class strings in My Games (LaunchButton, GameActions, Edit board link, New game link, Sign out), the New game form, the board editor, the control panel components and the phone buzzer/wager screens with Button or buttonClass. This is a visual migration only.",
           "why": "Consistency comes from every screen using the same component.",
           "what": "Mechanical migration across call sites with no behaviour changes.",
@@ -501,14 +477,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Restyle the TV screens in the Eureka! look",
+      "title": "Tier 1 · Restyle the TV screens in the Eureka! look",
       "type": "goal",
       "complexity": "medium",
       "priority": "critical",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "The TV is what 25 guests watch all night; it must look like a show.",
       "what": "Apply the tokens, display font and logo to the board, clue reveal, lobby, scoreboard, Final Round, How to play and winner screens.",
       "where_context": "src/components/board.tsx, clue-reveal.tsx, display-lobby.tsx, scoreboard.tsx, winner-screen.tsx, final-round-display.tsx, how-to-play.tsx, src/app/globals.css",
@@ -525,9 +498,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Give the tv size of Board show-style cells (board-cell token, display font for values, highlight on category titles) while keeping the subgrid layout and played-cell blanking.",
           "why": "The board is on screen most of the game.",
           "what": "Styling changes to the tv size map in board.tsx plus any token usage.",
@@ -589,9 +559,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Restyle the ClueReveal card, its buzzer-state banner and DoubleEurekaSplash with the new tokens and display font. Polish the clue-zoom keyframes if needed.",
           "why": "The reveal is the show's signature moment (Sketch item 1: clue-reveal styling).",
           "what": "Styling in clue-reveal.tsx and animation tokens in globals.css.",
@@ -660,9 +627,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to DisplayLobby (logo, join code, QR, player names), Scoreboard (tv size) and WinnerScreen. Seed about 25 players with the dev simulate route and record whether the lobby and scoreboard stay legible.",
           "why": "The sister's party has about 25 players. The doc leaves the legibility question open for Mathuri to decide.",
           "what": "Styling, plus a written finding on 25-name fit in the completion notes.",
@@ -738,9 +702,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to FinalRoundDisplay (category banner, countdown, reveal) and HowToPlay.",
           "why": "The Final Round has never run live and should feel like the climax.",
           "what": "Styling only; music hook and countdown logic unchanged.",
@@ -807,14 +768,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Restyle the host and phone screens in the Eureka! look",
+      "title": "Tier 1 · Restyle the host and phone screens in the Eureka! look",
       "type": "goal",
       "complexity": "medium",
       "priority": "critical",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "The sister builds and hosts on her own; the host screens need to look finished and be easy to use.",
       "what": "Apply the look to home, sign-in, My Games, New game, game preview, board editor and control panel.",
       "where_context": "src/app/page.tsx, src/app/(auth)/sign-in/, src/app/games/, src/app/games/[gameId]/edit/, src/app/games/[gameId]/control/, src/components/control-*.tsx",
@@ -831,9 +789,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Give the home hero and the sign-in form the Eureka! look, and remove the 'Coming soon' pill if Mathuri agrees (note this in the completion notes).",
           "why": "The sister's first touch is the sign-in page.",
           "what": "Styling of two pages.",
@@ -900,9 +855,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to the My Games list cards and header, the New game form and the game preview page.",
           "why": "These pages are the sister's home base when she builds her board.",
           "what": "Styling of three pages.",
@@ -971,9 +923,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to the editor's RoundGrid, ClueCell, CluePanel, Dialog and FinalRoundCard, keeping the existing structure.",
           "why": "The editor is where the sister spends most of her time.",
           "what": "Styling only.",
@@ -1047,9 +996,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to ControlPanel, ControlCluePanel, ControlScoresPanel, ControlFinalPanel and PendingRejoins so the host can run the game at a glance.",
           "why": "Hosting about 25 players needs a clear, fast control screen.",
           "what": "Styling only.",
@@ -1123,9 +1069,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to /join, /join/[code] join form and the pending (rejoin) screen.",
           "why": "This is the first thing 25 guests see on their phones.",
           "what": "Styling only.",
@@ -1192,9 +1135,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to PlayerView, Buzzer (big, high-contrast states) and DoubleEureka/WagerForm.",
           "why": "The buzzer is the core phone interaction.",
           "what": "Styling only.",
@@ -1257,9 +1197,6 @@
           "complexity": "small",
           "priority": "critical",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Apply the look to the phone FinalRound component (wager, answer entry, waiting states).",
           "why": "The Final Round has never run live; clear phone screens reduce confusion.",
           "what": "Styling only.",
@@ -1321,14 +1258,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Tidy up My Games: Edit board button, straight-to-editor, Live badge",
+      "title": "Tier 1 · Tidy up My Games: Edit board button, straight-to-editor, Live badge",
       "type": "goal",
       "complexity": "medium",
       "priority": "high",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "The sister must build and host without help. Today a new game opens a preview page, the Edit board link doesn't match the other buttons, and nothing says a game is live or that it must be ended before editing.",
       "what": "Match the Edit board button, redirect new games to the editor, show a Live badge, block editing while live with 'End the game to edit it', and let the host end a game mid-play.",
       "where_context": "src/app/games/page.tsx, src/app/games/new/actions.ts, src/lib/games/queries.ts, src/app/games/[gameId]/edit/page.tsx, src/lib/game/host-events.ts, src/app/games/[gameId]/control/",
@@ -1345,9 +1279,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Ensure the Edit board link in each My Games row uses the same Button style, size and alignment as Launch, Duplicate and Delete. Today it is rounded-full with py-1.5, and the others are rounded-xl with py-2.\nChange createGameAction to redirect to /games/[id]/edit instead of /games/[id] after a successful create.",
           "why": "Sketch item 3: the button looks out of place.\nSketch item 3: the sister's next step after creating is always editing.",
           "what": "Class change on one link, plus layout alignment in the row.\nOne redirect target and its test.",
@@ -1432,9 +1363,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Extend listGames (or add a companion query) to report whether each game has a live_sessions row with ended_at null, and render a Live badge on that game's row.",
           "why": "The host needs to see which game is running.",
           "what": "Query change, GameListItem type change, badge UI.",
@@ -1504,9 +1432,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Today endSession only works from game_over ('Finish the game before ending the session'). Allow ending from any phase after a confirm that warns scores will be lost. It sets status 'ended' and ended_at, publishes, and frees the join code. Expose an 'End game' control on the control panel in every phase.\nIn the edit page server component, check findActiveSession for the game. If it is live, render a message 'This game is live. End the game to edit it.' with a link to the control panel instead of BoardEditor. Also show the message next to Edit board on My Games for live games.",
           "why": "'End the game to edit it' needs a way to end a game that isn't finished.\nNon-goal: editing a live game. The UI must say so clearly.",
           "what": "Relax the phase check in endSession, plus a control-panel button and confirm dialog.\nServer-side gate on the edit page, and a My Games hint.",
@@ -1618,14 +1543,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Build the category panel (rename, AI fill, write your own, all-or-nothing save)",
+      "title": "Tier 1 · Build the category panel (rename, AI fill, write your own, all-or-nothing save)",
       "type": "goal",
       "complexity": "large",
       "priority": "high",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "Editing a category is clunky. There is no column panel, an AI replacement silently overwrites work, there is no custom-category flow, and replaceCategory writes six separate requests that can leave a column half-saved.",
       "what": "A transactional database function for saving a column, then a panel opened by clicking a column. In the panel the host renames, types an idea for AI to fill 5 clues (with a reset warning), or writes a custom category by hand. It saves all-or-nothing and replaces the inline rename and 'Suggest replacement category'.",
       "where_context": "supabase/migrations/, src/lib/board/edits.ts, src/app/games/[gameId]/edit/",
@@ -1643,9 +1565,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add a SQL function public.replace_category_content(p_category_id uuid, p_title text, p_clues jsonb). It is security invoker, so RLS applies. It updates the category title and the five clues' clue_text and answer by row in one transaction, and raises if any row is missing. Revoke from public, anon and authenticated, then grant execute to authenticated only. Cover it with a PGlite test. Do not apply it to the live project.",
           "why": "The panel must save all-or-nothing. Today's replaceCategory can leave a column partly replaced.",
           "what": "Migration file plus a DB test.",
@@ -1730,9 +1649,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Keep all validation in replaceCategory and replace the six separate writes with one supabase.rpc('replace_category_content', ...) call. Map errors to EditResult (not_found and failed), and update the comment that says a failure can leave the column partly replaced.",
           "why": "All-or-nothing save for the panel.",
           "what": "Server-side save path change plus tests.",
@@ -1800,9 +1716,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Clicking a column header opens a CategoryPanel dialog holding a local draft: title plus five clue/answer pairs with their values shown. Save sends everything through replaceCategoryAction at once. Cancel discards the draft. On success, discard the related autosave keys and AI suggestions, as acceptCategory does today.",
           "why": "Sketch item 4: a column-level panel that saves all-or-nothing.",
           "what": "New panel component wired into BoardEditor.",
@@ -1881,9 +1794,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "In the panel, add a 'Start from blank' action that clears the title and all five pairs, after confirming, so the host can write a custom category by hand. Show per-field validation (required before Save, length limits) and an easiest-to-hardest hint per row.",
           "why": "There is no flow for writing a custom category today.",
           "what": "Blank-draft mode plus client-side checks in the panel.",
@@ -1950,9 +1860,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "In the panel, add an idea textbox (up to CATEGORY_HINT_MAX_LENGTH) and a 'Fill with AI' button. Before calling, warn: 'This resets the clues in this category and loses your changes'. Call the existing suggestReplacementCategoryAction with the idea as hint. On success, fill the draft (title + 5 pairs) for review. Nothing is saved until the host clicks Save.",
           "why": "Today the AI replacement silently overwrites work; the doc wants an explicit warning and an idea-driven fill.",
           "what": "AI-fill UI in the panel reusing the existing AI store/action.",
@@ -2032,9 +1939,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Delete CategoryHeading's inline editing mode, the 'Suggest replacement category with AI' button, the replace Selection kind and replacePanel from BoardEditor. Headers now only open the category panel. Update affected tests.",
           "why": "Sketch item 4: the panel replaces these.",
           "what": "Code removal and test updates.",
@@ -2109,14 +2013,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Add undo and redo to the board editor with keyboard shortcuts",
+      "title": "Tier 1 · Add undo and redo to the board editor with keyboard shortcuts",
       "type": "goal",
       "complexity": "medium",
       "priority": "high",
       "needs_review": false,
-      "labels": [
-        "tier-1"
-      ],
       "why": "There is no undo or redo. The sister must be able to undo a mistake (Outcome) without help.",
       "what": "An edit history covering clue edits, Final Round edits, category panel saves and Double Eureka! toggles. Undo and redo buttons at the top right, plus Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z.",
       "where_context": "src/lib/board/ (new history module), src/app/games/[gameId]/edit/board-editor.tsx",
@@ -2133,9 +2034,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add src/lib/board/history.ts: a store of steps {key, before, after, apply} with push, undo, redo, canUndo and canRedo. A new push clears the redo stack. Typing in one field between pauses coalesces into one step. Cap the history at about 100 steps.",
           "why": "A testable core before UI wiring.",
           "what": "Pure module plus unit tests.",
@@ -2200,9 +2098,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Wire the history into BoardEditor. Clue edits, Final Round edits, category panel saves (one step for the whole column) and Double Eureka! toggles each push a step. Applying a step writes the target values through the same actions (updateClueAction, updateFinalRoundAction, replaceCategoryAction, setDoubleEurekaAction) and updates the autosave store.",
           "why": "Undo must persist, not just change the screen.",
           "what": "Integration in board-editor.tsx and double-eureka-toggle.tsx.",
@@ -2273,9 +2168,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add Undo and Redo buttons in the sticky top bar next to the save status, aligned right, disabled when canUndo/canRedo are false, with accessible labels that name the step (e.g. 'Undo clue edit').",
           "why": "Sketch item 5: buttons at the top right.",
           "what": "UI controls in BoardEditor.",
@@ -2329,9 +2221,6 @@
           "complexity": "small",
           "priority": "high",
           "needs_review": false,
-          "labels": [
-            "tier-1"
-          ],
           "description": "Add a keydown listener on the editor page: Ctrl/Cmd+Z undoes, and Ctrl+Y or Ctrl/Cmd+Shift+Z redoes. Ignore the shortcut when focus is in an input, textarea or contenteditable, so native text undo works, and when a dialog is open.",
           "why": "Sketch item 5: keyboard shortcuts.",
           "what": "Keyboard handler plus tests.",
@@ -2391,14 +2280,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Add difficulty levels and format tags to the clue bank",
+      "title": "Tier 2 · Add difficulty levels and format tags to the clue bank",
       "type": "goal",
       "complexity": "medium",
       "priority": "medium",
       "needs_review": false,
-      "labels": [
-        "tier-2"
-      ],
       "why": "Boards feel bland and have no difficulty levels (Sketch item 6). New wordplay content needs structure to hang on.",
       "what": "Add difficulty and format metadata to the starter bank types and validator, tag existing categories, and let the host choose a difficulty when creating a game.",
       "where_context": "src/lib/starter-bank/, src/lib/game/generate-board.ts, src/lib/games/create-game.ts, src/app/games/new/new-game-form.tsx",
@@ -2414,9 +2300,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Extend StarterCategory with difficulty ('easy' | 'medium' | 'hard') and an optional format ('ends-with-y', 'before-and-after', 'rhyme-time', 'hidden-words', 'starts-with-letter'). Make validateStarterBank check that each value is known.",
           "why": "Content and generation both need these fields.",
           "what": "Type and validator changes plus tests.",
@@ -2485,9 +2368,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Assign a difficulty (and a format where it fits) to every category in categories.ts and christmas.ts.",
           "why": "Existing content must work with difficulty filtering.",
           "what": "Data edits only.",
@@ -2546,9 +2426,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add an optional difficulty to GameFormat. generateBoard prefers matching categories and falls back to neighbouring levels when there aren't enough. Add a 'Difficulty' radio (Mixed default, Easy, Medium, Hard) to the New game form and validateNewGame. Confirm the per-game model with Mathuri first: the doc's open question.",
           "why": "Sketch item 6: difficulty levels.",
           "what": "Generator change, validation, form field.",
@@ -2627,14 +2504,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Write Clue bank 2.0 content: wordplay formats and more categories",
+      "title": "Tier 2 · Write Clue bank 2.0 content: wordplay formats and more categories",
       "type": "goal",
       "complexity": "medium",
       "priority": "medium",
       "needs_review": false,
-      "labels": [
-        "tier-2"
-      ],
       "why": "The starter bank is small and plain. Boards need to feel clever for the Dec 28 party.",
       "what": "Write new categories in the wordplay formats (Ends with Y, Before & After, Rhyme Time, hidden words, starts-with-a-letter) plus more general categories across difficulties. Mathuri reviews every batch.",
       "where_context": "src/lib/starter-bank/ (new wordplay module), categories.ts",
@@ -2651,9 +2525,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add a wordplay module with at least 4 'Ends with Y' and 4 starts-with-a-letter categories (5 clues each, easiest first, tagged with difficulty and format), and include it in the regular pack.",
           "why": "Sketch item 6: wordplay formats.",
           "what": "New content file plus pack wiring.",
@@ -2721,9 +2592,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add at least 4 Before & After and 4 Rhyme Time categories to the wordplay module, tagged by difficulty and format.",
           "why": "Sketch item 6: wordplay formats.",
           "what": "Content only.",
@@ -2783,9 +2651,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add at least 4 hidden-words categories (answer hidden inside a phrase), tagged by difficulty and format.",
           "why": "Sketch item 6: wordplay formats.",
           "what": "Content only.",
@@ -2844,9 +2709,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add at least 6 new general-knowledge categories, split between easy and hard, and 5 new Final Round clues, so every difficulty can fill a 2-round board.",
           "why": "Sketch item 6: more categories; difficulty filtering needs depth.",
           "what": "Content in categories.ts.",
@@ -2909,14 +2771,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Play Mathuri's track as the Final Round music",
+      "title": "Tier 2 · Play Mathuri's track as the Final Round music",
       "type": "goal",
       "complexity": "medium",
       "priority": "medium",
       "needs_review": false,
-      "labels": [
-        "tier-2"
-      ],
       "why": "Mathuri wants her chosen track to play when the Final Round clue shows at the Dec 28 party. Today the TV synthesises an original tune.",
       "what": "Embed a MP3 player on the TV that starts when the Final Round clue appears and stops when answers lock. The track is configured as a setting, and the synthesised tune is the fallback.",
       "where_context": "src/components/final-round-display.tsx, src/lib/final-music.ts, src/lib/sound.ts",
@@ -2933,9 +2792,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Move 'final round music.mp3' to public/audio/final-round.mp3 and add a small client module that loads and plays it through the existing sound context (src/lib/sound.ts) after the Enable sound click, with play-from-offset and stop. Pick the start offset in the file so the music lines up with the clue reveal, much like the buzzer timing.",
           "why": "Sketch item 8 needs MP3 playback.",
           "what": "New module plus unit tests with a faked YT API.",
@@ -2996,9 +2852,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Change useCountdownMusic in FinalRoundDisplay. When a track is configured and sound is unlocked, play the MP3 track from the elapsed offset (so a reloaded TV picks up where it was) and stop it when the phase leaves final_clue. On error or with no track, play the existing synthesised countdown.",
           "why": "Sketch item 8: start when the Final Round clue shows.",
           "what": "Integration in final-round-display.tsx.",
@@ -3070,9 +2923,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "A human step. Run a Final Round in a dev or preview game on a TV and confirm the track starts with the clue, resumes after a TV reload and stops when answers lock. Mathuri confirms she's happy with the timing.",
           "why": "The licence is Mathuri's call, and the link is an open question in the doc.",
           "what": "Approval, configuration by Mathuri, rehearsal notes.",
@@ -3129,14 +2979,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Add sound effects for buzz, correct, incorrect and winner on the TV",
+      "title": "Tier 2 · Add sound effects for buzz, correct, incorrect and winner on the TV",
       "type": "goal",
       "complexity": "medium",
       "priority": "medium",
       "needs_review": false,
-      "labels": [
-        "tier-2"
-      ],
       "why": "The app has no sound effects, so the party doesn't feel like a show (Sketch item 9).",
       "what": "Original synthesised effects, played on the TV for a buzz, a correct answer, an incorrect answer and the winner screen.",
       "where_context": "src/lib/ (new sound-effects module), src/components/display-view.tsx, src/lib/sound.ts",
@@ -3152,9 +2999,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add src/lib/sound-effects.ts with playEffect(context, 'buzz' | 'correct' | 'incorrect' | 'winner') built from oscillator notes, plus a pure note-list function for tests.",
           "why": "Original sounds, no licensing.",
           "what": "New module plus tests.",
@@ -3216,9 +3060,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "Add a pure soundCues(previous, next) function. A buzz is buzz going from null to a player. Incorrect is that player added to lockedOutPlayerIds. Correct is the buzzed player's score rising. Winner is the phase becoming game_over. It returns nothing when either view is null or the views come from a resync.",
           "why": "PublicView has no explicit judgement event; deriving from transitions needs no answer data.",
           "what": "Pure function plus tests.",
@@ -3286,9 +3127,6 @@
           "complexity": "small",
           "priority": "medium",
           "needs_review": false,
-          "labels": [
-            "tier-2"
-          ],
           "description": "In DisplayView (or a small hook next to it), compute soundCues between the previous and current view and play the effects via getSoundContext when sound is unlocked.",
           "why": "Sketch item 9: the party feels like a show.",
           "what": "Hook into the TV display.",
@@ -3352,14 +3190,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Keep player phones awake and polish How to play",
+      "title": "Tier 3 · Keep player phones awake and polish How to play",
       "type": "goal",
       "complexity": "small",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Phones that sleep mid-game are an accepted risk for both parties, scheduled after them (Sketch item 10).",
       "what": "Use the Screen Wake Lock API on the player screen, re-acquired when the page becomes visible, and polish the How to play content.",
       "where_context": "src/app/join/[code]/player-shell.tsx, src/lib/ (new hook), src/components/how-to-play.tsx",
@@ -3375,9 +3210,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add a client hook that requests navigator.wakeLock 'screen', re-requests on visibilitychange to visible, releases on unmount, and no-ops when unsupported.",
           "why": "Core of 'phones stay awake'.",
           "what": "Hook plus tests with a fake wakeLock.",
@@ -3435,9 +3267,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Call useWakeLock in PlayerShell while the session isn't ended, and optionally on the TV display page too.",
           "why": "Phones sleeping mid-game were a known gap.",
           "what": "Wire the hook.",
@@ -3496,9 +3325,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Tighten the TV How to play copy and layout (buzz rules, Double Eureka!, Final Round), and add a short 'keep this tab open' tip on the phone join and waiting screens.",
           "why": "Sketch item 10: how-to-play polish.",
           "what": "Copy and layout changes.",
@@ -3552,14 +3378,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Build the theme list for new games (Future 1.0)",
+      "title": "Tier 3 · Build the theme list for new games (Future 1.0)",
       "type": "goal",
       "complexity": "medium",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Hosts want themed boards (e.g. baby shower). The Christmas/mixed choice should move out of New game into a theme list (Sketch item 11).",
       "what": "A theme registry that replaces the Regular/Christmas/Mixed radio, a theme picker on New game, and new theme packs approved by Mathuri.",
       "where_context": "src/lib/starter-bank/packs.ts, src/app/games/new/new-game-form.tsx, src/lib/games/create-game.ts",
@@ -3575,9 +3398,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Turn packs.ts into a theme registry (id, label, description, bank), with Regular, Christmas and Mixed as the first themes. Keep isCluePack/getStarterBank behaviour, or rename them consistently.",
           "why": "Foundation for a list of popular themes.",
           "what": "Refactor plus tests.",
@@ -3639,9 +3459,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Replace the 'Clues' radio group with a theme list (cards with label and short description) driven by the registry.",
           "why": "The Christmas/mixed choice moves out of New game into this list.",
           "what": "UI change in new-game-form.tsx.",
@@ -3700,9 +3517,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Write a baby shower pack, plus any other themes Mathuri lists. Each needs at least 12 categories of 5 original clues and 5 Final Round clues, tagged by difficulty, and is added to the registry.",
           "why": "Future 1.0 is a list of popular themes (baby shower etc.).",
           "what": "Content files plus registry entries.",
@@ -3764,14 +3578,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Build the whole-board theme generator (Future 2.0)",
+      "title": "Tier 3 · Build the whole-board theme generator (Future 2.0)",
       "type": "goal",
       "complexity": "large",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Hosts want to type any theme and get a whole board (Sketch item 11, Future 2.0).",
       "what": "AI generation of 12 categories plus a Final Round clue from a typed theme, saved as a new game through the existing create_game transaction, with cost guards.",
       "where_context": "src/lib/ai/, src/app/games/new/, src/lib/games/create-game.ts",
@@ -3788,9 +3599,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add generateThemedBoard(theme, rounds, finalRound) in src/lib/ai. It requests categories in a few bounded calls (e.g. one call per round), then parses and validates each category (5 pairs, limits, unique titles) and the Final Round clue. It returns a StarterBank-shaped result or a typed failure.",
           "why": "Core of Future 2.0.",
           "what": "Server-only AI module plus tests with fake fetch.",
@@ -3861,9 +3669,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add an action that checks the host (fail closed), validates name, date, rounds and theme text, calls generateThemedBoard, builds the board with generateBoard over the generated bank, and saves it through the create_game RPC with the form's requestId.",
           "why": "Saving reuses the existing one-transaction create path.",
           "what": "Server action plus tests.",
@@ -3930,9 +3735,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add a 'Type any theme' option to the theme picker that shows a text field. Submitting calls the generator action and shows progress ('Writing your board…'). On failure, show a friendly message and suggest a listed theme.",
           "why": "User-facing entry point for Future 2.0.",
           "what": "UI in new-game-form.tsx.",
@@ -3992,9 +3794,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add a simple in-memory per-host throttle on whole-board generation (for example 3 per 10 minutes) and a friendly 'try again later' message.",
           "why": "About $10 of credit with no auto-reload.",
           "what": "Throttle module plus wiring.",
@@ -4052,14 +3851,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Add image clues shown in the TV reveal",
+      "title": "Tier 3 · Add image clues shown in the TV reveal",
       "type": "goal",
       "complexity": "large",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Boards have no image clues (Sketch item 12).",
       "what": "Hosts upload a photo to a clue, and it shows in the TV reveal. Images live in a private Supabase Storage bucket, and the TV gets a signed URL only once the clue is revealed.",
       "where_context": "supabase/migrations/, src/lib/board/, src/app/games/[gameId]/edit/clue-panel.tsx, src/lib/game/projection.ts, src/components/clue-reveal.tsx",
@@ -4076,9 +3872,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add game_clues.image_path (nullable text with a length check). Create a private 'clue-media' bucket with a size limit and allowed image MIME types. Add storage.objects policies so only the owning host can insert, select or delete under a path prefixed by their game id. Add explicit grants for any new privileges. Write a PGlite test for the column, and hand the apply step to Mathuri.",
           "why": "Storage and schema foundation for image clues.",
           "what": "Migration plus DB test.",
@@ -4153,9 +3946,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add server-side upload and remove for one clue image. Check the host, check the file type and size (JPEG, PNG or WebP, at most about 2 MB), upload to the owner's game path with the request-scoped client, then set image_path. Remove deletes the object and clears the column.",
           "why": "Hosts need to attach photos.",
           "what": "Edit module functions, actions, tests.",
@@ -4223,9 +4013,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "In CluePanel, add 'Add photo', preview, 'Replace' and 'Remove' controls that call the media actions and show progress and errors. Show a small image badge on the grid cell.",
           "why": "Host-facing entry point.",
           "what": "UI in clue-panel.tsx and board-editor.tsx.",
@@ -4284,9 +4071,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Include image_path in the board snapshot at launch. When a clue is on screen, loadPublicView adds a short-lived signed URL to currentClue (never before). ClueReveal renders the image above or beside the text.",
           "why": "Sketch item 12: it shows in the TV reveal.",
           "what": "Launch snapshot, projection/public-view, clue-reveal changes.",
@@ -4369,9 +4153,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Show a thumbnail of the current clue's image in ControlCluePanel so the host can see what the TV shows.",
           "why": "The host needs to see what's on the TV.",
           "what": "Host view addition.",
@@ -4427,14 +4208,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Add video clues with host-controlled TV playback",
+      "title": "Tier 3 · Add video clues with host-controlled TV playback",
       "type": "goal",
       "complexity": "large",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Boards have no video clues (Sketch item 13).",
       "what": "Upload a video with limits, play it on the TV, and let the host play, pause and replay it.",
       "where_context": "supabase/migrations/, src/lib/board/media.ts, src/lib/game/engine.ts, host-events.ts, projection.ts, src/components/clue-reveal.tsx, control-clue-panel.tsx",
@@ -4451,9 +4229,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add game_clues.video_path (nullable, length check), and extend the clue-media bucket's allowed MIME types (mp4, webm) and size limit, or add a separate video bucket with its own owner-only policies. Explicit grants. Hand the apply step to Mathuri.",
           "why": "Schema and storage for video clues.",
           "what": "Migration plus DB test.",
@@ -4520,9 +4295,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Extend the media module and actions to accept mp4/webm up to the size limit and about 30 seconds, read client-side from metadata and re-checked by size server-side. Add Add/Replace/Remove video controls in the clue panel.",
           "why": "Sketch item 13: upload with limits.",
           "what": "Server logic plus panel UI.",
@@ -4583,9 +4355,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add engine events media_play, media_pause and media_replay that are valid only while a video clue is on screen. They update a media state ({ status, startedAt, offset }) that the projection exposes with the clue's signed video URL.",
           "why": "Sketch item 13: play/pause/replay from the host.",
           "what": "Engine, host-events and projection changes.",
@@ -4656,9 +4425,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "In ClueReveal, render a video element for video clues that follows the media state (play from offset, pause, replay), unmuted after the sound unlock.",
           "why": "TV playback.",
           "what": "TV component.",
@@ -4716,9 +4482,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Show Play, Pause and Replay in ControlCluePanel when the current clue has a video, sending the new host events.",
           "why": "Sketch item 13: from the host.",
           "what": "Control UI.",
@@ -4786,14 +4549,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Delete player names and scores after 30 days",
+      "title": "Tier 3 · Delete player names and scores after 30 days",
       "type": "goal",
       "complexity": "medium",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "tier-3"
-      ],
       "why": "Player names and scores should not be kept forever (Sketch item 14).",
       "what": "A database function that removes player data from sessions ended more than 30 days ago, a scheduled route that calls it daily, and documentation.",
       "where_context": "supabase/migrations/, src/app/api/cron/ (new), vercel.json (new)",
@@ -4810,9 +4570,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add public.purge_expired_sessions(p_days int default 30). For live_sessions ended more than p_days ago, it deletes their session_players, session_final_entries and rejoin requests, and clears the player data in the state column. It returns the count. Revoke execute from public, anon and authenticated, and grant it to service_role only. Write a PGlite test, and hand the apply step to Mathuri.",
           "why": "Core of the clean-up.",
           "what": "Migration plus DB test.",
@@ -4887,9 +4644,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add GET /api/cron/purge-sessions. It requires an Authorization: Bearer header matching the CRON_SECRET env var, compared in constant time, then calls the function with the admin client and returns the count.",
           "why": "Something has to run the purge daily.",
           "what": "Route plus tests.",
@@ -4956,9 +4710,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "tier-3"
-          ],
           "description": "Add vercel.json with a daily cron for /api/cron/purge-sessions (Hobby allows daily). Add a short note to the join page or privacy copy that player names are deleted after 30 days. Hand CRON_SECRET setup to Mathuri.",
           "why": "Makes the clean-up run and tells players.",
           "what": "Config plus copy.",
@@ -5020,14 +4771,11 @@
       "created_by_agent": "Claude Opus 5.5"
     },
     {
-      "title": "Set up a test Supabase project and run the full-game Playwright spec",
+      "title": "Backlog · Set up a test Supabase project and run the full-game Playwright spec",
       "type": "goal",
       "complexity": "small",
       "priority": "low",
       "needs_review": false,
-      "labels": [
-        "backlog"
-      ],
       "why": "tests/e2e/player-flow.spec.ts plays a whole game but writes to a database. It has never had a safe target, so the full-game path is untested automatically.",
       "what": "Document and set up a separate test Supabase project, with migrations applied there by Mathuri, then run the spec against it and log the results.",
       "where_context": "tests/e2e/player-flow.spec.ts, tests/e2e/test-project.ts, playwright.config.ts, docs/",
@@ -5044,9 +4792,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "backlog"
-          ],
           "description": "Write docs/testing/e2e-test-project.md covering: creating a separate free Supabase project, applying all migrations to it (Mathuri), adding a test host email to its allowlist, setting E2E_PLAYER_FLOW, E2E_SUPABASE_URL and E2E_HOST_STORAGE_STATE, capturing the host sign-in, and the run command already documented in the spec header. Check that playwright/.auth is gitignored.",
           "why": "Makes the full-game test repeatable and safe.",
           "what": "Runbook plus a gitignore check.",
@@ -5113,9 +4858,6 @@
           "complexity": "small",
           "priority": "low",
           "needs_review": false,
-          "labels": [
-            "backlog"
-          ],
           "description": "A human-led step. Mathuri creates the test Supabase project and applies the migrations to it. Then follow the runbook to capture the host sign-in and run the spec with the phone project. Log pass/fail and any bugs found as new Stride defects.",
           "why": "First real automated full-game run.",
           "what": "Setup by Mathuri plus one recorded run.",
