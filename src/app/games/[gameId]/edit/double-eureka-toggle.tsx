@@ -33,16 +33,26 @@ export function DoubleEurekaToggle({
     <form action={formAction} className="space-y-1">
       <input type="hidden" name="clueId" value={clueId} />
       <input type="hidden" name="on" value={String(!isOn)} />
-      <button
-        type="submit"
-        disabled={pending}
-        aria-label={`${action} (${cell})`}
-        className="rounded-lg border border-muted/40 px-2 py-1 text-xs font-semibold hover:border-accent hover:text-accent disabled:opacity-60"
-      >
-        {pending ? "Saving…" : action}
-      </button>
+      <div className="flex items-center justify-between gap-3 rounded-tile-editor bg-regal-navy px-4 py-3 shadow-[inset_0_0_0_2px_var(--french-blue)]">
+        <span aria-hidden className="text-[1.0625rem]">
+          Double Eureka!
+        </span>
+        {/* The switch: the knob sits left when off, right when on. */}
+        <button
+          type="submit"
+          disabled={pending}
+          aria-label={`${action} (${cell})`}
+          title={pending ? "Saving…" : action}
+          className={`relative h-[26px] w-[46px] shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bright-amber disabled:opacity-60 ${isOn ? "bg-cayenne-red" : "bg-french-blue"}`}
+        >
+          <span
+            aria-hidden
+            className={`absolute top-[3px] h-5 w-5 rounded-full ${isOn ? "left-[23px] bg-bright-amber" : "left-[3px] bg-text-soft"}`}
+          />
+        </button>
+      </div>
       {error && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-bright-amber">
           {error}
         </p>
       )}

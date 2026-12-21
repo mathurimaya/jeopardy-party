@@ -24,7 +24,7 @@ export async function submitEurekaWager(
 
 export function LockedWagerText({ amount }: { amount: number | null }) {
   return (
-    <p role="status" className="text-2xl font-bold">
+    <p role="status" className="font-display text-[2rem] text-golden-orange">
       {amount === null ? "Your wager is locked." : `Your wager: ${formatValue(amount)}, locked.`}
     </p>
   );
@@ -61,11 +61,19 @@ export function DoubleEureka({ view }: { view: PublicView }) {
   const max = view.doubleEureka?.maxWager;
   if (view.phase === "double_eureka_wager" && typeof max === "number") {
     return (
-      <WagerForm
-        min={formatValue(MIN_DOUBLE_EUREKA_WAGER)}
-        max={formatValue(max)}
-        submit={(wager) => submitEurekaWager(view.sessionId, max, wager)}
-      />
+      <div className="space-y-4">
+        <div className="rounded-card bg-celebration px-5 py-7 text-center">
+          <p className="font-display text-[3.25rem] leading-none text-bright-amber [text-shadow:0_4px_0_rgba(0,0,0,0.25)]">
+            Double Eureka!
+          </p>
+          <p className="mt-2.5 text-phone-body">You found it. Wager before you see the clue.</p>
+        </div>
+        <WagerForm
+          min={formatValue(MIN_DOUBLE_EUREKA_WAGER)}
+          max={formatValue(max)}
+          submit={(wager) => submitEurekaWager(view.sessionId, max, wager)}
+        />
+      </div>
     );
   }
   if (view.phase !== "double_eureka_clue" || !view.doubleEureka) return null;

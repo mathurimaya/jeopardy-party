@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Board } from "@/lib/board/load";
@@ -77,7 +77,9 @@ describe("BoardEditor", () => {
 describe("CluePanel", () => {
   it("has clue and answer fields with limits and counters", () => {
     const html = renderToStaticMarkup(
-      createElement(CluePanel, {
+      createElement(
+        CluePanel,
+        {
         cell: "Round 1, Films, 200",
         clueText: "A clue",
         answer: "An answer",
@@ -106,5 +108,51 @@ describe("SaveStatusLine", () => {
     expect(failed).toContain('role="alert"');
     expect(failed).toContain("No connection.");
     expect(failed).toContain("Try again");
+  });
+});
+
+describe("the side panel", () => {
+  it("starts closed: the board is there and no panel covers it", () => {
+    const html = render(board(null, false));
+    expect(html).not.toContain("<aside");
+    expect(html).toContain("data-clue-id");
+    expect(html).toContain('aria-expanded="false"');
+  });
+
+  it("keeps the grid in a region that scrolls sideways on a narrow screen", () => {
+    const html = render(board(null, false));
+    expect(html).toMatch(/role="region"[^>]*class="overflow-x-auto"/);
+    expect(html).toContain("min-w-[56rem]");
+  });
+
+  it("marks every clue tile and Suggest new button as a panel trigger", () => {
+    const html = render(board(null, false));
+    expect(html.match(/data-panel-trigger/g)!.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("shows the category chip, value and round on top of the open clue", () => {
+    const html = renderToStaticMarkup(
+      createElement(CluePanel, {
+        cell: "Round 1, Films, $200",
+        category: "Films",
+        valueLabel: "$200",
+        roundLabel: "Round 1",
+        clueText: "A clue",
+        answer: "An answer",
+        view: { status: "saved" } as never,
+        onChange: () => {},
+        onFlush: () => {},
+        onClose: () => {},
+        doubleEureka: createElement("p", null, "switch slot"),
+        } as ComponentProps<typeof CluePanel>,
+        createElement("p", null, "ai slot"),
+      ),
+    );
+    for (const text of ["Films", "$200", "Round 1", "switch slot", "ai slot", "Saved", ">Done<"]) {
+      expect(html).toContain(text);
+    }
+    // The switch sits between the fields and the save status.
+    expect(html.indexOf("switch slot")).toBeLessThan(html.indexOf("Saved"));
+    expect(html.indexOf("Answer")).toBeLessThan(html.indexOf("switch slot"));
   });
 });

@@ -99,8 +99,8 @@ describe("the editor", () => {
     const html = await page([round(1, [clue("a", true), clue("b", false)]), round(2, [clue("c", true)])]);
     expect(html).toContain("Double Eureka!: 1 of 1 chosen");
     expect(html).toContain("Double Eureka!: 1 of 2 chosen");
-    expect(html.match(/aria-label="Unmark Double Eureka!/g)).toHaveLength(2);
-    expect(html.match(/aria-label="Mark Double Eureka!/g)).toHaveLength(1);
+    // The tiles carry a badge; the Mark/Unmark switch lives in the open clue panel.
+    expect(html.match(/data-double-eureka/g)).toHaveLength(2);
   });
 
   it("shows no Round 2 count for a one-round game", async () => {

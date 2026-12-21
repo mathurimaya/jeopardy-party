@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Board } from "@/components/board";
+import { ControlLayout } from "@/components/control-layout";
 import { ControlCluePanel } from "@/components/control-clue-panel";
 import { ControlFinalPanel } from "@/components/control-final-panel";
 import { ControlScoresPanel } from "@/components/control-scores-panel";
 import { PendingRejoins } from "@/components/host/pending-rejoins";
 import { Scoreboard } from "@/components/scoreboard";
+import { Button } from "@/components/ui/button";
 import { winnerLine } from "@/components/winner-screen";
 import {
   advanceControl,
@@ -123,8 +125,6 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
   const advance = advanceControl(state);
   const clue = state.clues.find((candidate) => candidate.id === state.activeClueId);
   const winner = state.players.find((player) => player.id === state.buzz?.playerId);
-  const primary = "rounded-xl bg-accent px-6 py-3 font-semibold text-background disabled:opacity-40";
-  const secondary = "rounded-xl border border-muted/40 px-4 py-3 font-semibold disabled:opacity-40";
 
   function advanceRound() {
     if (!advance) return;
@@ -136,10 +136,13 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
     if (window.confirm(`Remove ${name} from the game?`)) void send({ type: "player_removed", playerId });
   }
 
-  return (
+  const card = "space-y-4 rounded-card bg-blue-card p-5 shadow-[inset_0_0_0_3px_var(--french-blue)] sm:p-7";
+  const heading = "font-display text-host-panel-heading leading-none font-normal tracking-[0.02em]";
+
+  const main = (
     <>
       {(error || outOfDate) && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-bright-amber">
           {error ?? "The screen may be out of date. Refresh the page."}
         </p>
       )}
@@ -147,21 +150,21 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
       {!view.ended && <PendingRejoins sessionId={sessionId} />}
 
       {state.phase === "lobby" && (
-        <section className="space-y-3">
-          <h2 className="text-2xl font-bold">Lobby</h2>
-          <button type="button" className={primary} disabled={pending || !controls.start} onClick={() => send({ type: "show_how_to_play" })}>
+        <section className={card}>
+          <h2 className={heading}>Lobby</h2>
+          <Button disabled={pending || !controls.start} onClick={() => send({ type: "show_how_to_play" })}>
             Start
-          </button>
+          </Button>
         </section>
       )}
 
       {state.phase === "how_to_play" && (
-        <section className="space-y-3">
-          <h2 className="text-2xl font-bold">How to play</h2>
-          <p className="text-muted">Explain the rules, then begin.</p>
-          <button type="button" className={primary} disabled={pending || !controls.beginRound} onClick={() => send({ type: "begin_round" })}>
+        <section className={card}>
+          <h2 className={heading}>How to play</h2>
+          <p className="text-text-soft">Explain the rules, then begin.</p>
+          <Button disabled={pending || !controls.beginRound} onClick={() => send({ type: "begin_round" })}>
             Begin round
-          </button>
+          </Button>
         </section>
       )}
 
@@ -192,8 +195,8 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
       )}
 
       {state.phase === "board" && (
-        <section className="space-y-3">
-          <h2 className="text-2xl font-bold">Round {state.round}: pick a clue</h2>
+        <section className={card}>
+          <h2 className={heading}>Round {state.round}: pick a clue</h2>
           <Board
             categories={projectState(state, { sessionId, version: view.version }).board}
             disabled={pending || !controls.selectClue}
@@ -202,7 +205,7 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
         </section>
       )}
 
-      {state.phase === "round_scoreboard" && <p className="text-lg">The TV is showing the scoreboard.</p>}
+      {state.phase === "round_scoreboard" && <p className={`${card} text-host-body`}>The TV is showing the scoreboard.</p>}
       {isFinalPhase(state.phase) && (
         <ControlFinalPanel
           phase={state.phase}
@@ -219,52 +222,60 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
         />
       )}
       {state.phase === "game_over" && (
-        <section aria-label="Game over" className="space-y-4">
-          <h2 className="text-2xl font-bold">Game over</h2>
-          <p className="text-xl font-semibold [overflow-wrap:anywhere]">{winnerLine(players)}</p>
+        <section aria-label="Game over" className={card}>
+          <h2 className={heading}>Game over</h2>
+          <p className="font-display text-host-category font-normal tracking-[0.02em] [overflow-wrap:anywhere]">{winnerLine(players)}</p>
           <Scoreboard players={players} />
           {view.ended ? (
             <p role="status">
               Session ended. The join code no longer works.{" "}
-              <Link href="/games" className="text-accent underline">
+              <Link href="/games" className="text-bright-amber underline">
                 Back to My Games
               </Link>
             </p>
           ) : (
-            <button type="button" className={primary} disabled={pending} onClick={endSession}>
+            <Button disabled={pending} onClick={endSession}>
               End session
-            </button>
+            </Button>
           )}
         </section>
       )}
 
       {advance && (
-        <section aria-label="Round controls" className="flex flex-wrap gap-2">
+        <section aria-label="Round controls" className="flex flex-wrap items-center gap-3">
           {controls.showScoreboard && (
-            <button type="button" className={secondary} disabled={pending} onClick={() => send({ type: "show_scoreboard" })}>
+            <Button variant="secondary" disabled={pending} onClick={() => send({ type: "show_scoreboard" })}>
               Show scoreboard
-            </button>
+            </Button>
           )}
           {controls.hideScoreboard && (
-            <button type="button" className={secondary} disabled={pending} onClick={() => send({ type: "hide_scoreboard" })}>
+            <Button variant="secondary" disabled={pending} onClick={() => send({ type: "hide_scoreboard" })}>
               Hide scoreboard
-            </button>
+            </Button>
           )}
-          <button type="button" className={`${advance.early ? secondary : primary} ml-auto`} disabled={pending} onClick={advanceRound}>
+          <Button variant={advance.early ? "secondary" : "primary"} className="ml-auto" disabled={pending} onClick={advanceRound}>
             {advance.label}
-          </button>
+          </Button>
         </section>
       )}
-
-      {!view.ended && (
-        <ControlScoresPanel
-          players={players}
-          lockedOutPlayerIds={state.lockedOutPlayerIds}
-          pending={pending}
-          onAdjust={send}
-          onRemove={remove}
-        />
-      )}
     </>
+  );
+
+  return (
+    <ControlLayout
+      main={main}
+      aside={
+        !view.ended && (
+          <ControlScoresPanel
+            players={players}
+            lockedOutPlayerIds={state.lockedOutPlayerIds}
+            pending={pending}
+            onAdjust={send}
+            onRemove={remove}
+            buzzedPlayerId={winner?.id ?? null}
+          />
+        )
+      }
+    />
   );
 }

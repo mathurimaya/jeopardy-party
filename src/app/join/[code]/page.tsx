@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { APP_NAME, pageTitle } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { lookupJoinableSession } from "@/lib/game/join-game";
 import { clientKey } from "@/lib/game/join-throttle";
 import { loadPlayerState, type PhoneState } from "@/lib/game/player-state";
 import { findRejoinStatus } from "@/lib/game/rejoin";
 import { CodeForm } from "../code-form";
+import { JOIN_ALERT_CLASS, JoinScreen } from "../join-screen";
 import { JOIN_ERRORS, REJOIN_DENIED } from "../messages";
 import { JoinForm } from "./join-form";
 import { PendingScreen } from "./pending-screen";
@@ -37,7 +38,7 @@ async function Join({ params }: { params: Promise<{ code: string }> }) {
     if (finished) return <Phone {...finished} gameTitle="" />;
     return (
       <>
-        <p role="alert" className="rounded-xl border border-accent/50 px-4 py-3 text-accent">
+        <p role="alert" className={JOIN_ALERT_CLASS}>
           {JOIN_ERRORS[found.reason]}
         </p>
         <CodeForm />
@@ -63,13 +64,10 @@ async function Join({ params }: { params: Promise<{ code: string }> }) {
 
 export default function JoinCodePage({ params }: { params: Promise<{ code: string }> }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm space-y-6 text-center">
-        <p className="text-3xl font-extrabold tracking-tight text-accent">{APP_NAME}</p>
-        <Suspense fallback={<p className="text-muted">Finding your game…</p>}>
-          <Join params={params} />
-        </Suspense>
-      </div>
-    </main>
+    <JoinScreen>
+      <Suspense fallback={<p className="text-center text-text-soft">Finding your game…</p>}>
+        <Join params={params} />
+      </Suspense>
+    </JoinScreen>
   );
 }

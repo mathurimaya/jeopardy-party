@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { confirmRejoinAction, denyRejoinAction } from "@/app/games/[gameId]/control/actions";
+import { buttonClass } from "@/components/ui/button";
 import type { PendingRejoin } from "@/lib/game/rejoin";
 
 /** How often the control panel asks for new requests. */
@@ -49,17 +50,20 @@ export function PendingRejoinList({
 }) {
   if (requests.length === 0) return null;
   return (
-    <section aria-label="Rejoin requests" className="space-y-3">
-      <h2 className="text-xl font-bold">Rejoin requests</h2>
-      <ul className="space-y-2">
+    <section
+      aria-label="Rejoin requests"
+      className="space-y-3 rounded-card bg-blue-card p-5 shadow-[inset_0_0_0_3px_var(--bright-amber)] sm:p-6"
+    >
+      <h2 className="font-display text-host-panel-heading leading-none font-normal tracking-[0.02em]">Rejoin requests</h2>
+      <ul className="max-h-80 space-y-2 overflow-y-auto">
         {requests.map(({ id, name }) => (
-          <li key={id} className="flex flex-wrap items-center gap-3 rounded-xl border border-accent px-4 py-2">
-            <span className="min-w-0 flex-1 break-words">
+          <li key={id} className="flex flex-wrap items-center gap-3 rounded-tile bg-berry-lipstick/18 px-4 py-2.5">
+            <span className="min-w-0 flex-1 text-host-body break-words">
               <strong>{name}</strong> wants to rejoin from a new phone
             </span>
             <button
               type="button"
-              className="rounded-lg bg-accent px-3 py-1 font-semibold text-background disabled:opacity-40"
+              className={buttonClass("primary", "sm")}
               disabled={pending}
               aria-label={`Confirm ${name}'s new phone`}
               onClick={() => onDecide(id, true)}
@@ -68,7 +72,7 @@ export function PendingRejoinList({
             </button>
             <button
               type="button"
-              className="rounded-lg border border-muted/40 px-3 py-1 font-semibold disabled:opacity-40"
+              className={buttonClass("secondary", "sm")}
               disabled={pending}
               aria-label={`Deny ${name}'s new phone`}
               onClick={() => onDecide(id, false)}
@@ -135,12 +139,12 @@ export function PendingRejoins({ sessionId }: { sessionId: string }) {
   return (
     <>
       {failed && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-bright-amber">
           That didn&apos;t go through. Try again, or ask the player to re-enter their name.
         </p>
       )}
       {missed >= WARN_AFTER && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-bright-amber">
           Can&apos;t check for rejoin requests. Refresh the page.
         </p>
       )}

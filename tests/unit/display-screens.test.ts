@@ -89,8 +89,19 @@ describe("Display screens", () => {
     const players = Array.from({ length: count }, (_, index) => player(index + 1));
     const html = show(view({ players }));
     expect(html).toContain("Christmas Party");
+    expect(html).toContain('data-logo="tv-lobby"');
+    expect(html).toContain("ABCDE");
     expect(html).toContain(`Players (${count})`);
     expect(html.match(/<li/g)).toHaveLength(count);
+  });
+
+  it("keeps the logo, a very long title and the join code in the lobby", () => {
+    const longName = "The Extraordinarily Long Annual Office Holiday Trivia Showdown ".repeat(4).trim();
+    const html = show(view({ players: [] }), longName);
+    expect(html).toContain('data-logo="tv-lobby"');
+    expect(html).toContain(longName);
+    expect(html).toContain("ABCDE");
+    expect(html).toContain("[overflow-wrap:anywhere]");
   });
 
   it("escapes player names", () => {
@@ -103,7 +114,10 @@ describe("Display screens", () => {
     expect(show(view({ phase: "how_to_play" }))).toContain("How to play");
     const board = show(view({ phase: "board", board: [0, 1, 2, 3, 4, 5].map((i) => category(i)) }));
     expect(board.match(/<h3/g)).toHaveLength(6);
-    expect(board).toContain("$1,000");
+    // The TV shows bare values ("1000"), as in game-board.png; the round sits top right.
+    expect(board).toContain(">1000<");
+    expect(board).not.toContain("$1,000");
+    expect(board).toContain("Round 1");
     expect(board).not.toContain("ABCDE");
   });
 
@@ -135,7 +149,7 @@ describe("Display screens", () => {
 });
 
 describe("Host scores panel", () => {
-  it("lists every player with a score and Set, Add and Subtract, idle until an amount is typed", () => {
+  it("lists every player with a score, and one Adjust row that stays idle until a player and an amount are chosen", () => {
     const html = renderToStaticMarkup(
       createElement(ControlScoresPanel, {
         players: [{ id: "a", name: "Ada", score: -400 }, player(2)],
@@ -146,9 +160,14 @@ describe("Host scores panel", () => {
       }),
     );
     expect(html).toContain("-$400");
-    expect(html).toContain('aria-label="Amount for Ada"');
-    expect(html).toContain('aria-label="Subtract from Player 2&#x27;s score"');
-    expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(6);
+    expect(html).toContain("Player 2");
+    // host-control.png: one Adjust row with a player picker, not controls on every row.
+    expect(html).toContain("Pick a player");
+    expect(html.match(/<option value="[^"]+">/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Amount/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Subtract from the player&#x27;s score"');
+    // Set, Add, Subtract and Remove all wait for a player (and an amount).
+    expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(4);
   });
 });
 

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
 import { launchGameAction } from "./actions";
 
 /**
@@ -45,15 +46,9 @@ export function LaunchButton({ gameId, gameName }: { gameId: string; gameName: s
 
   return (
     <div className="space-y-1">
-      <button
-        type="button"
-        onClick={launch}
-        disabled={pending}
-        aria-label={`Launch ${gameName}`}
-        className="rounded-xl bg-accent px-4 py-2 font-semibold text-background disabled:opacity-60"
-      >
+      <Button onClick={launch} disabled={pending} aria-label={`Launch ${gameName}`}>
         {pending ? "Launching…" : "Launch"}
-      </button>
+      </Button>
       {error && (
         <p role="alert" className="text-sm text-accent">
           {error}

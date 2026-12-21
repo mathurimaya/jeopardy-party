@@ -1,14 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/input";
 import { GAME_NAME_MAX_LENGTH } from "@/lib/games/limits";
 import { CLUE_PACKS, DEFAULT_CLUE_PACK } from "@/lib/starter-bank/packs";
 import { createGameAction, type NewGameState } from "./actions";
 
 const initialState: NewGameState = { status: "idle" };
-
-const inputClass =
-  "w-full rounded-xl border border-muted/40 bg-white/5 px-4 py-3 text-lg text-foreground placeholder:text-muted/70 focus:border-accent focus:outline-none";
 
 /** Today's date in the host's own time zone, as YYYY-MM-DD. */
 function localToday(): string {
@@ -36,7 +35,7 @@ export function NewGameForm({ requestId }: { requestId: string }) {
       <input type="hidden" name="requestId" value={requestId} />
 
       <div className="space-y-2">
-        <label htmlFor="name" className="block text-sm font-medium">
+        <label htmlFor="name" className="block text-sm text-text-soft">
           Game name
         </label>
         <input
@@ -52,14 +51,14 @@ export function NewGameForm({ requestId }: { requestId: string }) {
           placeholder="Christmas Party 2026"
         />
         {errors.name && (
-          <p id="name-error" role="alert" className="text-sm text-accent">
+          <p id="name-error" role="alert" className="text-sm text-bright-amber">
             {errors.name}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="date" className="block text-sm font-medium">
+        <label htmlFor="date" className="block text-sm text-text-soft">
           Date
         </label>
         <input
@@ -74,12 +73,12 @@ export function NewGameForm({ requestId }: { requestId: string }) {
           className={inputClass}
         />
         {errors.date ? (
-          <p id="date-error" role="alert" className="text-sm text-accent">
+          <p id="date-error" role="alert" className="text-sm text-bright-amber">
             {errors.date}
           </p>
         ) : (
           isPast && (
-            <p id="date-past" className="text-sm text-muted">
+            <p id="date-past" className="text-sm text-text-soft">
               This date is in the past. That&apos;s fine for a practice game.
             </p>
           )
@@ -87,30 +86,31 @@ export function NewGameForm({ requestId }: { requestId: string }) {
       </div>
 
       <fieldset className="space-y-2" aria-describedby={errors.rounds ? "rounds-error" : undefined}>
-        <legend className="text-sm font-medium">Rounds</legend>
+        <legend className="text-sm text-text-soft">Rounds</legend>
         <div className="flex gap-6">
           {["1", "2"].map((rounds) => (
             <label key={rounds} className="flex items-center gap-2 text-lg">
-              <input type="radio" name="rounds" value={rounds} defaultChecked={(values?.rounds ?? "2") === rounds} />
+              <input type="radio" name="rounds" className="accent-bright-amber" value={rounds} defaultChecked={(values?.rounds ?? "2") === rounds} />
               {rounds === "1" ? "1 round" : "2 rounds"}
             </label>
           ))}
         </div>
         {errors.rounds && (
-          <p id="rounds-error" role="alert" className="text-sm text-accent">
+          <p id="rounds-error" role="alert" className="text-sm text-bright-amber">
             {errors.rounds}
           </p>
         )}
       </fieldset>
 
       <fieldset className="space-y-2" aria-describedby={errors.pack ? "pack-error" : undefined}>
-        <legend className="text-sm font-medium">Clues</legend>
+        <legend className="text-sm text-text-soft">Clues</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {CLUE_PACKS.map((pack) => (
             <label key={pack.id} className="flex items-center gap-2 text-lg">
               <input
                 type="radio"
                 name="pack"
+                className="accent-bright-amber"
                 value={pack.id}
                 defaultChecked={(values?.pack ?? DEFAULT_CLUE_PACK) === pack.id}
               />
@@ -119,30 +119,26 @@ export function NewGameForm({ requestId }: { requestId: string }) {
           ))}
         </div>
         {errors.pack && (
-          <p id="pack-error" role="alert" className="text-sm text-accent">
+          <p id="pack-error" role="alert" className="text-sm text-bright-amber">
             {errors.pack}
           </p>
         )}
       </fieldset>
 
       <label className="flex items-center gap-3 text-lg">
-        <input type="checkbox" name="finalRound" defaultChecked={values?.finalRound ?? true} />
+        <input type="checkbox" name="finalRound" className="accent-bright-amber" defaultChecked={values?.finalRound ?? true} />
         Final Round
       </label>
 
       {errors.form && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-bright-amber">
           {errors.form}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-background disabled:opacity-60"
-      >
+      <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Creating…" : "Create game"}
-      </button>
+      </Button>
     </form>
   );
 }

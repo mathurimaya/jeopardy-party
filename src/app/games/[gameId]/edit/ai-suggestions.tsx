@@ -1,16 +1,14 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { formatValue } from "@/lib/games/format";
 import type { AiRequest } from "./ai-requests";
-
-const BUTTON =
-  "rounded-lg border border-muted/40 px-3 py-1.5 text-sm font-semibold hover:border-accent hover:text-accent disabled:opacity-60";
 
 function Pair({ clueText, answer }: { clueText: string; answer: string }) {
   return (
     <>
       <p className="break-words whitespace-pre-wrap">{clueText}</p>
-      <p className="break-words text-muted">
+      <p className="break-words text-text-soft">
         Answer: <span className="font-medium text-foreground">{answer}</span>
       </p>
     </>
@@ -48,14 +46,14 @@ export function AiSuggestions({
   const loading = request?.status === "loading";
 
   return (
-    <div className="space-y-3 text-sm font-normal">
+    <div data-panel-owned className="space-y-3 text-sm">
       {!suggestion && (
-        <button type="button" onClick={onSuggest} disabled={busy} className={BUTTON}>
+        <Button variant="secondary" size="sm" onClick={onSuggest} disabled={busy}>
           {loading ? "Thinking…" : request?.status === "error" ? "Try again" : label}
-        </button>
+        </Button>
       )}
       {/* Kept in the page so screen readers hear it change. */}
-      <p role="status" className="text-muted">
+      <p role="status" className="text-text-soft">
         {loading
           ? "Asking the AI. This can take up to 30 seconds."
           : suggestion
@@ -65,7 +63,7 @@ export function AiSuggestions({
               : ""}
       </p>
       {error && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-bright-amber">
           {error}
         </p>
       )}
@@ -73,18 +71,18 @@ export function AiSuggestions({
       {suggestion?.status === "suggestions" && (
         <ol className="space-y-2">
           {suggestion.suggestions.map((option, index) => (
-            <li key={index} className="space-y-2 rounded-xl border border-muted/30 bg-white/5 p-3">
+            <li key={index} className="space-y-2 rounded-tile-editor bg-regal-navy p-3 shadow-[inset_0_0_0_2px_var(--french-blue)]">
               <Pair {...option} />
-              <button type="button" onClick={() => onAccept(index)} disabled={accepting} className={BUTTON}>
+              <Button variant="secondary" size="sm" onClick={() => onAccept(index)} disabled={accepting}>
                 Accept<span className="sr-only"> suggestion {index + 1}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
       )}
 
       {suggestion?.status === "suggestion" && (
-        <div className="space-y-2 rounded-xl border border-muted/30 bg-white/5 p-3">
+        <div className="space-y-2 rounded-tile-editor bg-regal-navy p-3 shadow-[inset_0_0_0_2px_var(--french-blue)]">
           <h3 className="text-base font-bold break-words">{suggestion.title}</h3>
           <ol className="space-y-2">
             {suggestion.clues.map((clue, row) => (
@@ -94,16 +92,16 @@ export function AiSuggestions({
               </li>
             ))}
           </ol>
-          <button type="button" onClick={() => onAccept(0)} disabled={accepting} className={BUTTON}>
+          <Button variant="secondary" size="sm" onClick={() => onAccept(0)} disabled={accepting}>
             {accepting ? "Saving…" : "Accept category"}
-          </button>
+          </Button>
         </div>
       )}
 
       {(suggestion || request?.status === "error") && (
-        <button type="button" onClick={onDismiss} disabled={accepting} className={BUTTON}>
+        <Button variant="secondary" size="sm" onClick={onDismiss} disabled={accepting}>
           {suggestion?.status === "suggestions" ? "Dismiss all" : "Dismiss"}
-        </button>
+        </Button>
       )}
     </div>
   );

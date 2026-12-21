@@ -2,6 +2,7 @@
 
 /** A wager entry form, with no knowledge of which round it is for. */
 import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
 
 /** The typed amount, or null if nothing numeric was entered. The server judges the rest. */
 export function parseWager(raw: FormDataEntryValue | null): number | null {
@@ -40,11 +41,11 @@ export function WagerFields({
   formAction?: (data: FormData) => void;
 }) {
   return (
-    <form action={formAction} className="space-y-3 text-left" noValidate>
-      <label htmlFor="wager" className="block text-lg font-semibold">
+    <form action={formAction} className="flex flex-col gap-2 text-left" noValidate>
+      <label htmlFor="wager" className="block text-phone-body">
         Your wager
       </label>
-      <p id="wager-range" className="text-muted">
+      <p id="wager-range" className="text-[0.9375rem] text-text-soft">
         From {min} to {max}
       </p>
       <input
@@ -56,20 +57,16 @@ export function WagerFields({
         autoComplete="off"
         aria-invalid={error !== null}
         aria-describedby={error === null ? "wager-range" : "wager-range wager-error"}
-        className="w-full rounded-xl border border-muted/40 bg-white/5 px-4 py-3 font-mono text-2xl text-foreground focus:border-accent focus:outline-none"
+        className="w-full rounded-tile bg-regal-navy px-[18px] py-[14px] font-display text-[2.5rem] leading-none text-golden-orange shadow-[inset_0_0_0_3px_var(--french-blue)] focus:outline-none focus:shadow-[inset_0_0_0_3px_var(--bright-amber)]"
       />
       {error !== null && (
-        <p id="wager-error" role="alert" className="text-accent">
+        <p id="wager-error" role="alert" className="text-phone-body text-bright-amber">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-background disabled:opacity-60"
-      >
+      <Button type="submit" size="phone" disabled={pending} className="w-full">
         {pending ? "Locking…" : "Lock in wager"}
-      </button>
+      </Button>
     </form>
   );
 }

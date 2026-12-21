@@ -4,6 +4,7 @@ import { isFinalPhase } from "@/lib/game/engine";
 import type { PublicView } from "@/lib/game/projection";
 import { NO_REVEAL, trackReveal } from "@/lib/game/reveal";
 import { Board } from "./board";
+import { Logo } from "./logo";
 import { ClueReveal, DoubleEurekaSplash, type BuzzerState } from "./clue-reveal";
 import { DisplayLobby, type JoinInfo } from "./display-lobby";
 import { FinalRoundDisplay } from "./final-round-display";
@@ -11,7 +12,7 @@ import { HowToPlay } from "./how-to-play";
 import { Scoreboard } from "./scoreboard";
 import { WinnerScreen } from "./winner-screen";
 
-const HEADING = "text-[clamp(2rem,5vw,6rem)] font-bold uppercase";
+const HEADING = "text-tv-heading uppercase";
 
 const BUZZERS: Partial<Record<PublicView["phase"], BuzzerState>> = {
   clue: "closed",
@@ -61,7 +62,19 @@ export function DisplayView({
   return (
     <>
       <h1 className="sr-only">{`${title}: round ${view.round} board`}</h1>
-      <Board categories={view.board} size="tv" />
+      {/* game-board.png: logo top left, the round top right, the board filling the rest. */}
+      <div className="flex h-[94vh] w-full flex-col gap-[1.5vw] text-left">
+        <div className="flex items-end justify-between">
+          <Logo size="tv-board" />
+          <p aria-hidden="true" className="text-right text-tv-body leading-snug text-text-soft">
+            <span className="mb-[0.3vw] block font-display text-tv-label leading-none text-white">
+              {`Round ${view.round}`}
+            </span>
+            Pick a category and a value
+          </p>
+        </div>
+        <Board categories={view.board} size="tv" />
+      </div>
       {view.phase === "double_eureka_wager" && <DoubleEurekaSplash />}
       {clue && buzzers && (
         <ClueReveal

@@ -59,13 +59,15 @@ export function BuzzerButton({
     won: "You buzzed first!",
     lost: `Someone else got it: ${winnerName}`,
   }[state];
+  // Each state differs in fill, size and text, not only colour (mockup: phone-states).
   const look = {
-    locked: "border-muted/30 text-muted",
-    open: `border-accent bg-accent text-background active:scale-95 active:brightness-75 ${
+    locked:
+      "bg-regal-navy text-text-soft text-[3.5rem] leading-none shadow-[inset_0_0_0_6px_var(--french-blue)]",
+    open: `bg-berry-lipstick text-white text-[6rem] leading-none shadow-[0_0_0_12px_rgba(217,3,104,0.25),0_10px_0_var(--buzz-edge)] ${
       sending ? "scale-95 brightness-75" : ""
     }`,
-    won: "border-foreground bg-foreground text-background",
-    lost: "border-muted text-foreground",
+    won: "bg-bright-amber text-regal-navy text-[3.25rem] leading-[1.05] shadow-[0_0_0_12px_rgba(255,208,0,0.25),0_10px_0_#c9a400]",
+    lost: "bg-regal-navy text-foreground text-[2.5rem] leading-[1.1] shadow-[inset_0_0_0_6px_var(--french-blue)]",
   }[state];
 
   return (
@@ -73,7 +75,7 @@ export function BuzzerButton({
       type="button"
       disabled={state !== "open" || sending}
       onClick={onBuzz}
-      className={`min-h-48 w-full touch-manipulation select-none break-words rounded-3xl border-4 p-4 text-3xl font-bold ${look}`}
+      className={`mx-auto block size-[18.75rem] touch-manipulation select-none break-words rounded-full p-10 text-center font-display tracking-[0.04em] disabled:cursor-default ${look}`}
     >
       {label}
     </button>
@@ -96,10 +98,10 @@ export function Buzzer({ view, playerId }: { view: PublicView; playerId: string 
     });
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
       <BuzzerButton state={state} winnerName={view.buzz?.name} sending={sending} onBuzz={onBuzz} />
       {state === "open" && failedAt === view.version && (
-        <p role="alert" className="text-lg">
+        <p role="alert" className="text-center text-phone-body text-text-soft">
           That buzz didn&apos;t get through. Tap again.
         </p>
       )}

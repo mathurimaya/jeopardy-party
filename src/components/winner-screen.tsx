@@ -16,12 +16,14 @@ export function WinnerScreen({ players }: { players: readonly { id: string; name
   const line = winnerLine(players);
   return (
     <div className="flex w-full flex-col items-center gap-[3vh]">
-      <h1 className="text-[min(3vw,5vh)] font-bold text-muted uppercase">Game over</h1>
-      {line && (
-        <p className="max-w-[90vw] text-center text-[min(5vw,9vh)] leading-tight font-bold text-accent [overflow-wrap:anywhere]">
-          {line}
-        </p>
-      )}
+      <div className="flex w-full flex-col items-center gap-[1vh] rounded-card-tv bg-celebration px-[3vw] py-[3vh]">
+        <h1 className="text-[2.5vw] text-white">Game over</h1>
+        {line && (
+          <p className="number-shadow max-w-[90vw] text-center font-display text-[5vw] leading-tight text-bright-amber [overflow-wrap:anywhere]">
+            {line}
+          </p>
+        )}
+      </div>
       <Scoreboard players={players} size="tv" />
     </div>
   );

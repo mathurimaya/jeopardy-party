@@ -6,6 +6,7 @@ import { secondsLeft, useServerNow } from "@/lib/game/countdown";
 import type { Phase } from "@/lib/game/engine";
 import type { HostRequest } from "@/lib/game/host-events";
 import { formatValue } from "@/lib/games/format";
+import { Button } from "@/components/ui/button";
 
 /** HOST ONLY: shows the answer. Never use it on the TV or a player screen. */
 export function ControlFinalPanel({
@@ -48,8 +49,6 @@ export function ControlFinalPanel({
     onSend({ type: "lock_final_answers" });
   }, [left, pending, deadline, onSend]);
 
-  const primary = "rounded-xl bg-accent px-6 py-3 font-semibold text-background disabled:opacity-40";
-  const secondary = "rounded-xl border border-muted/40 px-4 py-3 font-semibold disabled:opacity-40";
   const missing = finalists.filter((player) => !player.hasWagered);
   const answering = phase === "final_clue" || phase === "final_answers_locked" || phase === "final_reveal";
   const revealing = phase === "final_answers_locked" || phase === "final_reveal";
@@ -86,87 +85,90 @@ export function ControlFinalPanel({
   }
 
   return (
-    <section aria-label="Final Round" className="space-y-4 rounded-2xl border border-muted/30 bg-white/5 p-4">
-      <h2 className="text-2xl font-bold break-words">Final Round: {category}</h2>
+    <section aria-label="Final Round" className="space-y-5 rounded-card bg-blue-card p-5 shadow-[inset_0_0_0_3px_var(--french-blue)] sm:p-7">
+      <h2 className="flex flex-wrap items-center gap-x-3.5 gap-y-2 break-words">
+        <span className="rounded-[12px] bg-cayenne-red px-[18px] py-2 font-display text-host-category leading-none font-normal tracking-[0.02em]">
+          Final Round: {category}
+        </span>
+      </h2>
       {answering && (
         <>
-          <p className="text-xl break-words">{clueText}</p>
-          <p className="text-2xl break-words">
-            <span className="text-muted">Answer: </span>
-            <strong>{answer}</strong>
+          <p className="max-w-[24ch] font-display text-host-clue leading-[1.15] font-normal tracking-[0.01em] break-words">
+            {clueText}
+          </p>
+          <p className="rounded-tile bg-regal-navy px-5 py-4 text-[1.375rem] break-words shadow-[inset_0_0_0_2px_var(--bright-amber)]">
+            <span className="mb-1.5 block text-sm leading-none text-bright-amber">Answer (only you can see this)</span>
+            <strong className="font-medium">{answer}</strong>
           </p>
         </>
       )}
 
       {left !== null && (
-        <p role="timer" className="text-2xl font-bold">
+        <p role="timer" className="number-shadow font-display text-host-value leading-none font-normal text-golden-orange">
           {left > 0 ? `${left} seconds left` : "Time's up"}
         </p>
       )}
       {(phase === "final_answers_locked" || phase === "final_reveal") && (
-        <p role="status" className="text-xl font-semibold">
+        <p role="status" className="font-display text-host-category font-normal tracking-[0.02em]">
           Answers are locked.
         </p>
       )}
 
       {shown && (
-        <div className="space-y-3 rounded-xl border border-accent p-4">
-          <h3 className="text-xl font-bold [overflow-wrap:anywhere]">On the TV: {shown.name}</h3>
-          <p className="text-xl [overflow-wrap:anywhere]">{shown.answer || "No answer"}</p>
-          <p className="font-semibold">Wager: {formatValue(shown.wager)}</p>
+        <div className="space-y-3 rounded-tile bg-regal-navy p-5 shadow-[inset_0_0_0_2px_var(--bright-amber)]">
+          <h3 className="font-display text-host-category font-normal tracking-[0.02em] [overflow-wrap:anywhere]">On the TV: {shown.name}</h3>
+          <p className="text-[1.375rem] [overflow-wrap:anywhere]">{shown.answer || "No answer"}</p>
+          <p className="text-golden-orange">Wager: {formatValue(shown.wager)}</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={primary}
+            <Button
               disabled={pending}
               onClick={() => onSend({ type: "judge_final", playerId: shown.id, correct: true })}
             >
               Right
-            </button>
-            <button
-              type="button"
-              className={secondary}
+            </Button>
+            <Button
+              variant="danger"
               disabled={pending}
               onClick={() => onSend({ type: "judge_final", playerId: shown.id, correct: false })}
             >
               Wrong
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {revealing ? (
         <>
-          <h3 className="font-semibold">Reveal order</h3>
-          <ol aria-label="Reveal order" className="space-y-2">
+          <h3 className="font-display text-xl font-normal tracking-[0.02em] text-text-soft">Reveal order</h3>
+          <ol aria-label="Reveal order" className="space-y-1">
             {reveal.map((row, index) => (
               <li key={row.id} className="flex items-center gap-3">
-                <span className="text-muted">{index + 1}</span>
+                <span className="font-display text-xl text-text-soft">{index + 1}</span>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{row.name}</span>
-                <span className="font-mono whitespace-nowrap">{formatValue(row.score)}</span>
+                <span className="number-shadow font-display text-xl whitespace-nowrap text-golden-orange">{formatValue(row.score)}</span>
                 {reorderable ? (
                   <>
-                    <button
-                      type="button"
-                      className={secondary}
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       aria-label={`Move ${row.name} up`}
                       disabled={pending || index === 0}
                       onClick={() => move(index, -1)}
                     >
                       ↑
-                    </button>
-                    <button
-                      type="button"
-                      className={secondary}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       aria-label={`Move ${row.name} down`}
                       disabled={pending || index === reveal.length - 1}
                       onClick={() => move(index, 1)}
                     >
                       ↓
-                    </button>
+                    </Button>
                   </>
                 ) : (
-                  <span className="whitespace-nowrap text-muted">
+                  <span className="whitespace-nowrap text-text-soft">
                     {row.correct === null ? (row.id === revealedId ? "On the TV" : "Waiting") : row.correct ? "Right" : "Wrong"}
                   </span>
                 )}
@@ -176,12 +178,12 @@ export function ControlFinalPanel({
         </>
       ) : (
         <>
-          <h3 className="font-semibold">Playing</h3>
+          <h3 className="font-display text-xl font-normal tracking-[0.02em] text-text-soft">Playing</h3>
           <ul className="space-y-1">
             {finalists.map((player) => (
               <li key={player.id} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">{player.name}</span>
-                {phase !== "final" && <span className="whitespace-nowrap text-muted">{status(player)}</span>}
+                {phase !== "final" && <span className="whitespace-nowrap text-text-soft">{status(player)}</span>}
               </li>
             ))}
           </ul>
@@ -189,8 +191,8 @@ export function ControlFinalPanel({
       )}
       {sittingOut.length > 0 && (
         <>
-          <h3 className="font-semibold">Sitting out</h3>
-          <ul className="space-y-1 text-muted">
+          <h3 className="font-display text-xl font-normal tracking-[0.02em] text-text-soft">Sitting out</h3>
+          <ul className="space-y-1 text-text-soft">
             {sittingOut.map((player) => (
               <li key={player.id} className="break-words">
                 {player.name}
@@ -200,45 +202,42 @@ export function ControlFinalPanel({
         </>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         {phase === "final" && (
-          <button type="button" className={primary} disabled={pending} onClick={() => onSend({ type: "open_final_wagers" })}>
+          <Button disabled={pending} onClick={() => onSend({ type: "open_final_wagers" })}>
             Open wagers
-          </button>
+          </Button>
         )}
         {phase === "final_wagers" && (
-          <button type="button" className={primary} disabled={pending} onClick={lockWagers}>
+          <Button disabled={pending} onClick={lockWagers}>
             {missing.length > 0 ? "Force lock wagers" : "Lock wagers"}
-          </button>
+          </Button>
         )}
         {phase === "final_wagers_locked" && (
-          <button type="button" className={primary} disabled={pending} onClick={() => onSend({ type: "show_final_clue" })}>
+          <Button disabled={pending} onClick={() => onSend({ type: "show_final_clue" })}>
             Show clue and start countdown
-          </button>
+          </Button>
         )}
         {phase === "final_clue" && (
-          <button
-            type="button"
-            className={primary}
+          <Button
             disabled={pending || (left !== 0 && !allAnswered(finalists))}
             onClick={() => onSend({ type: "lock_final_answers" })}
           >
             Lock answers
-          </button>
+          </Button>
         )}
         {next && !shown && (
-          <button
-            type="button"
-            className={`${primary} min-w-0 [overflow-wrap:anywhere]`}
+          <Button
+            className="min-w-0 [overflow-wrap:anywhere] whitespace-normal!"
             disabled={pending}
             onClick={() => onSend({ type: "reveal_final", playerId: next.id })}
           >
             Reveal {next.name}
-          </button>
+          </Button>
         )}
-        <button type="button" className={`${secondary} ml-auto`} disabled={pending} onClick={endGame}>
+        <Button variant="secondary" className="ml-auto" disabled={pending} onClick={endGame}>
           End game
-        </button>
+        </Button>
       </div>
     </section>
   );

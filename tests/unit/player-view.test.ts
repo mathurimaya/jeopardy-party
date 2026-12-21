@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { describeRank, playerScreen, PlayerView } from "@/components/player/player-view";
+import { buzzPill, describeRank, playerScreen, PlayerView } from "@/components/player/player-view";
 import type { Phase } from "@/lib/game/engine";
 import { hashDeviceToken } from "@/lib/game/player-events";
 import { loadPlayerState } from "@/lib/game/player-state";
@@ -102,7 +102,29 @@ describe("describeRank", () => {
   });
 });
 
+describe("buzzPill", () => {
+  it("names the buzzer state, pink when the player can act or has the floor", () => {
+    expect(buzzPill(view({ phase: "clue" }), "p1")).toEqual({ tone: "quiet", label: "Buzzers closed" });
+    expect(buzzPill(view({ phase: "buzzers_open" }), "p1")).toEqual({ tone: "live", label: "Buzzers open" });
+    const won = view({ phase: "buzz_won", buzz: { playerId: "p1", name: "Ada" } });
+    expect(buzzPill(won, "p1")).toEqual({ tone: "live", label: "You're up" });
+    expect(buzzPill(won, "p2")).toEqual({ tone: "quiet", label: "Buzzed in" });
+  });
+
+  it("is absent outside a live clue", () => {
+    for (const phase of ["board", "double_eureka_wager", "round_scoreboard", "final_wagers"] as Phase[]) {
+      expect(buzzPill(view({ phase }), "p1")).toBeNull();
+    }
+  });
+});
+
 describe("PlayerView", () => {
+  it("shows the buzzer status pill on round screens only", () => {
+    expect(show(view({ phase: "buzzers_open" }))).toContain("Buzzers open");
+    expect(show(view({ phase: "buzzers_open" }))).not.toContain("Buzzers are open.");
+    expect(show(view({ phase: "board" }))).not.toContain("data-pill");
+  });
+
   it("shows the waiting room and the rules before the first round", () => {
     expect(show(view({ phase: "lobby" }))).toContain("Waiting for host…");
     expect(show(view({ phase: "how_to_play" }))).toContain("How to play");

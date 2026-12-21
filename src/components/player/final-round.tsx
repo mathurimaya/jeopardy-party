@@ -5,13 +5,15 @@
  * against the clock. The server enforces eligibility and the deadline; the
  * countdown here is only a display. Never shows the clue or anyone else's entry.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { playerFinalAnswer, playerFinalWager } from "@/app/join/[code]/actions";
 import { answerError, wagerError } from "@/app/join/messages";
 import { secondsLeft, useServerNow } from "@/lib/game/countdown";
 import type { PublicView } from "@/lib/game/projection";
 import { MAX_ANSWER_LENGTH } from "@/lib/game/rules";
 import { formatValue } from "@/lib/games/format";
+import { Button } from "@/components/ui/button";
+import { phoneInputClass } from "@/components/ui/input";
 import { createTapGuard } from "./buzzer";
 import { WagerForm } from "./wager-form";
 
@@ -98,16 +100,16 @@ function AnswerForm({
 
   return (
     <form
-      className="space-y-3 text-left"
+      className="flex flex-col gap-3 text-left"
       onSubmit={(event) => {
         event.preventDefault();
         if (answer.trim() !== "") void send(answer);
       }}
     >
-      <p role="timer" className="text-center text-2xl font-bold">
+      <p role="timer" className="number-shadow text-center font-display text-[4rem] leading-none text-golden-orange">
         {left > 0 ? `${left} seconds left` : "Time's up"}
       </p>
-      <label htmlFor="final-answer" className="block text-lg font-semibold">
+      <label htmlFor="final-answer" className="block text-phone-body">
         Your answer
       </label>
       <input
@@ -119,30 +121,38 @@ function AnswerForm({
         maxLength={MAX_ANSWER_LENGTH}
         autoComplete="off"
         aria-describedby="final-answer-hint"
-        className="w-full rounded-xl border border-muted/40 bg-white/5 px-4 py-3 text-xl text-foreground focus:border-accent focus:outline-none"
+        className={phoneInputClass}
       />
-      <p id="final-answer-hint" className="text-muted">
+      <p id="final-answer-hint" className="text-center text-[1rem] text-text-soft">
         You can send once. What you&apos;ve typed is sent just before time runs out.
       </p>
       {error !== null && (
-        <p role="alert" className="text-accent">
+        <p role="alert" className="text-phone-body text-bright-amber">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={sending || answer.trim() === ""}
-        className="w-full rounded-xl bg-accent px-4 py-3 text-lg font-semibold text-background disabled:opacity-60"
-      >
+      <Button type="submit" size="phone" disabled={sending || answer.trim() === ""} className="w-full">
         {sending ? "Sending…" : "Send answer"}
-      </button>
+      </Button>
     </form>
+  );
+}
+
+/** The Cayenne Red "Final Round" chip above every finalist state (phone-states mockup). */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <span className="self-center whitespace-nowrap rounded-tile bg-cayenne-red px-[26px] py-3 font-display text-[2rem] leading-none tracking-[0.02em] text-white">
+        Final Round
+      </span>
+      {children}
+    </div>
   );
 }
 
 function Notice({ children }: { children: string }) {
   return (
-    <p role="status" className="text-2xl font-bold">
+    <p role="status" className="rounded-card bg-blue-card px-[22px] py-[18px] text-center font-display text-phone-category leading-[1.1]">
       {children}
     </p>
   );
@@ -161,42 +171,56 @@ export function FinalRound({ view, playerId }: { view: PublicView; playerId: str
   if (!view.final || !me?.eligible) return null;
 
   if (view.phase === "final_wagers") {
-    if (wagered || me.hasWagered) return <Notice>Your wager is locked.</Notice>;
+    if (wagered || me.hasWagered) {
+      return (
+        <Frame>
+          <Notice>Your wager is locked.</Notice>
+        </Frame>
+      );
+    }
     // The host may have lowered the score since the round started; 0 is still allowed.
     const max = Math.max(0, view.players.find((player) => player.id === playerId)?.score ?? 0);
     return (
-      <WagerForm
-        min={formatValue(0)}
-        max={formatValue(max)}
-        submit={async (wager) => {
-          const problem = await submitFinalWagerFromPhone(view.sessionId, max, wager);
-          if (problem === null) setWagered(true);
-          return problem;
-        }}
-      />
+      <Frame>
+        <WagerForm
+          min={formatValue(0)}
+          max={formatValue(max)}
+          submit={async (wager) => {
+            const problem = await submitFinalWagerFromPhone(view.sessionId, max, wager);
+            if (problem === null) setWagered(true);
+            return problem;
+          }}
+        />
+      </Frame>
     );
   }
 
   const sent = answered || me.hasAnswered;
   const { deadline, serverNow } = view.final;
   if (view.phase === "final_clue" && deadline !== undefined && serverNow !== undefined) {
-    return sent ? (
-      <Notice>Your answer is in.</Notice>
-    ) : (
-      <AnswerForm
-        key={deadline}
-        sessionId={view.sessionId}
-        deadline={deadline}
-        serverNow={serverNow}
-        onSent={onAnswered}
-      />
+    return (
+      <Frame>
+        {sent ? (
+          <Notice>Your answer is in.</Notice>
+        ) : (
+          <AnswerForm
+            key={deadline}
+            sessionId={view.sessionId}
+            deadline={deadline}
+            serverNow={serverNow}
+            onSent={onAnswered}
+          />
+        )}
+      </Frame>
     );
   }
   if (view.phase === "final_answers_locked") {
     return (
-      <Notice>
-        {sent ? "Your answer is in." : "Time's up. No answer was received from this phone."}
-      </Notice>
+      <Frame>
+        <Notice>
+          {sent ? "Your answer is in." : "Time's up. No answer was received from this phone."}
+        </Notice>
+      </Frame>
     );
   }
   return null;

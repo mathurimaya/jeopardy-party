@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { APP_NAME, pageTitle } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { CodeForm } from "./code-form";
+import { JoinScreen } from "./join-screen";
 
 export const metadata: Metadata = { title: pageTitle("Join a game") };
 
@@ -19,14 +20,11 @@ async function FollowCode({ searchParams }: { searchParams: SearchParams }) {
 
 export default function JoinPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm space-y-6 text-center">
-        <p className="text-3xl font-extrabold tracking-tight text-accent">{APP_NAME}</p>
-        <h1 className="text-2xl font-bold">Join a game</h1>
-        <Suspense fallback={<p className="text-muted">Loading…</p>}>
-          <FollowCode searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <JoinScreen>
+      <h1 className="sr-only">Join a game</h1>
+      <Suspense fallback={<p className="text-center text-text-soft">Loading…</p>}>
+        <FollowCode searchParams={searchParams} />
+      </Suspense>
+    </JoinScreen>
   );
 }

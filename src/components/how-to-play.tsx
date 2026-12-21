@@ -1,3 +1,5 @@
+import { Logo } from "@/components/logo";
+
 /** The rules in brief. No hooks, so the players' phones can show the same screen. */
 const RULES = [
   "Take turns calling out a category and a value. The host opens the clue.",
@@ -8,26 +10,51 @@ const RULES = [
   "Highest score at the end wins.",
 ];
 
+// TV sizes are the mockup's 1920x1080 pixels, scaled from the screen width.
 const SIZES = {
-  // Sized from the screen, for reading across a room.
   tv: {
-    section: "max-w-[60vw] min-w-72 gap-[3vh]",
-    title: "text-[clamp(2rem,5vw,6rem)]",
-    list: "space-y-[1.5vh] text-[clamp(1.125rem,2.2vw,3rem)]",
+    section: "w-full max-w-[64.58vw] gap-[5.2vw]",
+    panel: "rounded-card-tv px-[4.17vw] pt-[4.58vw] pb-[2.92vw]",
+    title: "px-[2.08vw] py-[0.94vw] text-tv-heading",
+    list: "gap-[1.35vw]",
+    item: "gap-[1.46vw] text-tv-body leading-[1.3]",
+    number: "h-[3.33vw] w-[3.33vw] text-[1.98vw]",
   },
-  phone: { section: "gap-4", title: "text-2xl", list: "space-y-2 text-base" },
+  phone: {
+    section: "w-full gap-4",
+    panel: "rounded-card px-5 pt-9 pb-5",
+    title: "px-6 py-2 text-3xl",
+    list: "gap-3",
+    item: "gap-3 text-base leading-[1.3]",
+    number: "h-10 w-10 text-xl",
+  },
 };
 
 export function HowToPlay({ size = "tv" }: { size?: keyof typeof SIZES }) {
   const styles = SIZES[size];
   return (
-    <section className={`flex w-full flex-col items-center ${styles.section}`}>
-      <h2 className={`${styles.title} font-bold uppercase`}>How to play</h2>
-      <ol className={`list-decimal pl-[2em] text-left ${styles.list}`}>
-        {RULES.map((rule) => (
-          <li key={rule}>{rule}</li>
-        ))}
-      </ol>
+    <section className={`flex flex-col items-center ${styles.section}`}>
+      {size === "tv" && <Logo size="tv-board" />}
+      <div className={`relative w-full bg-blue-card ${styles.panel}`}>
+        <h2
+          className={`absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-tile bg-cayenne-red font-display leading-none font-normal tracking-[0.02em] whitespace-nowrap text-white ${styles.title}`}
+        >
+          How to play
+        </h2>
+        <ol className={`grid list-none text-left ${styles.list}`}>
+          {RULES.map((rule, index) => (
+            <li key={rule} className={`grid grid-cols-[auto_1fr] items-center ${styles.item}`}>
+              <span
+                aria-hidden="true"
+                className={`grid place-items-center rounded-full bg-regal-navy font-display leading-none font-normal text-golden-orange shadow-[inset_0_0_0_3px_var(--color-french-blue)] ${styles.number}`}
+              >
+                {index + 1}
+              </span>
+              <span className="text-pretty">{rule}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

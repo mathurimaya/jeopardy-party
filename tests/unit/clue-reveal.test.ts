@@ -47,7 +47,8 @@ const animated = (views: (PublicView | null)[]) => {
 describe("ClueReveal", () => {
   it("shows the category, value and clue text", () => {
     const html = reveal();
-    expect(html).toContain("Trees · $400");
+    expect(html).toContain("Trees");
+    expect(html).toContain(">400<");
     expect(html).toContain(clue.text);
   });
 
@@ -72,9 +73,9 @@ describe("ClueReveal", () => {
 
   it("tells closed, open and won buzzers apart", () => {
     expect(reveal()).toContain("Buzzers closed");
-    expect(reveal()).not.toContain("bg-emerald-300");
+    expect(reveal()).not.toContain("bg-berry-lipstick");
     expect(reveal({ buzzers: "open" })).toContain("Buzzers open");
-    expect(reveal({ buzzers: "open" })).toContain("bg-emerald-300");
+    expect(reveal({ buzzers: "open" })).toContain("bg-berry-lipstick");
     expect(reveal({ buzzers: "won", winner: "Ada" })).toContain("Ada buzzed in!");
     expect(reveal({ buzzers: "double" })).toContain("Double Eureka!");
   });
@@ -87,8 +88,8 @@ describe("ClueReveal", () => {
   });
 
   it("shrinks the banner for a long winner name", () => {
-    expect(reveal({ buzzers: "won", winner: "Ada" })).toContain("text-[min(6vw,11vh)]");
-    expect(reveal({ buzzers: "won", winner: "A".repeat(40) })).toContain("text-[min(3.5vw,6vh)]");
+    expect(reveal({ buzzers: "won", winner: "Ada" })).toContain("text-tv-label");
+    expect(reveal({ buzzers: "won", winner: "A".repeat(40) })).toContain("text-[min(1.8vw,3.3vh)]");
   });
 
   it("shrinks a 500-character clue and lets it wrap", () => {

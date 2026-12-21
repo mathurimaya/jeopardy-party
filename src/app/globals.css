@@ -1,19 +1,111 @@
 @import "tailwindcss";
 
-/* Eureka! theme. Original colors: no TV-show palette. */
+/*
+ * Eureka! design tokens. Source of truth: docs/design/design-system.md.
+ * The seven palette colours keep Mathuri's names; the older role names
+ * (background, foreground, accent, muted) point at them so existing
+ * utilities keep working in the new look.
+ */
 :root {
-  --background: #1b1230;
-  --foreground: #f7f3ff;
-  --accent: #ff6b5b;
-  --muted: #b9acd9;
+  /* Palette */
+  --regal-navy: #0c316d;
+  --french-blue: #0f4191;
+  --cobalt-blue: #1048a0;
+  --cayenne-red: #f25c05;
+  --golden-orange: #f0a202;
+  --bright-amber: #ffd000;
+  --berry-lipstick: #d90368;
+  /* Neutrals outside the palette */
+  --text: #ffffff;
+  --text-soft: #b8c8ea;
+  --buzz-edge: #9e024c;
+
+  /* Roles (older names, re-pointed) */
+  --background: var(--regal-navy);
+  --foreground: var(--text);
+  /* Highlights on navy: Bright Amber reads well, and navy text sits on it. */
+  --accent: var(--bright-amber);
+  --muted: var(--text-soft);
+
+  /* Gradients (135deg, top-left to bottom-right) */
+  --gradient-blue-card: linear-gradient(
+    135deg,
+    var(--cobalt-blue) 0%,
+    var(--french-blue) 50%,
+    var(--regal-navy) 100%
+  );
+  --gradient-celebration: linear-gradient(135deg, var(--cayenne-red) 0%, var(--berry-lipstick) 100%);
 }
 
 @theme inline {
+  --color-regal-navy: var(--regal-navy);
+  --color-french-blue: var(--french-blue);
+  --color-cobalt-blue: var(--cobalt-blue);
+  --color-cayenne-red: var(--cayenne-red);
+  --color-golden-orange: var(--golden-orange);
+  --color-bright-amber: var(--bright-amber);
+  --color-berry-lipstick: var(--berry-lipstick);
+  --color-text-soft: var(--text-soft);
+  --color-buzz-edge: var(--buzz-edge);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent);
   --color-muted: var(--muted);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+
+  /* Radii: board tiles 14px (12px in the host editor); big cards 28px TV, 20px phone and host. */
+  --radius-tile: 14px;
+  --radius-tile-editor: 12px;
+  --radius-card-tv: 28px;
+  --radius-card: 20px;
+  /* Roboto Medium (500): body, labels, hints, inputs, small buttons. */
+  --font-sans: var(--font-roboto), system-ui, sans-serif;
+  /* Anton SC: big text (values, scores, headings, category names, clue text, button labels, pills). */
+  --font-display: var(--font-anton-sc), system-ui, sans-serif;
+  /* Luckiest Guy: the "Eureka!" logo only. */
+  --font-logo: var(--font-luckiest-guy), system-ui, sans-serif;
+}
+
+/*
+ * Type scale (docs/design/design-system.md, Type sizes). TV sizes are the
+ * 1920px mockup px divided by 19.2, as vw, so they scale with the screen.
+ * Phone and host sizes are fixed rem (16px base). Use as text-tv-heading etc.
+ */
+@theme inline {
+  --text-tv-logo: 3.75vw; /* 72px: logo on the board */
+  --text-tv-logo-lobby: 5vw; /* 96px: logo on the lobby */
+  --text-tv-value: 3.75vw; /* 72px: point value / score */
+  --text-tv-heading: 2.9167vw; /* 56px (48-56): heading */
+  --text-tv-category: 1.875vw; /* 36px: category name */
+  --text-tv-clue: 4.5833vw; /* 88px: clue text */
+  --text-tv-label: 2.5vw; /* 48px: pill / button label */
+  --text-tv-body: 1.6667vw; /* 32px (24-32): body */
+
+  --text-phone-logo: 2.125rem; /* 34px: top bar */
+  --text-phone-logo-join: 4rem; /* 64px: join screens */
+  --text-phone-value: 3rem; /* 48px: point value / score */
+  --text-phone-heading: 3.5rem; /* 56px (44-56): heading */
+  --text-phone-category: 2.25rem; /* 36px (32-36): category name */
+  --text-phone-pill: 1.5rem; /* 24px: pill label */
+  --text-phone-button: 1.875rem; /* 30px: button label */
+  --text-phone-body: 1.25rem; /* 20px (16-20): body */
+
+  --text-host-logo: 2.125rem; /* 34px: top bar */
+  --text-host-value: 1.75rem; /* 28px (22-28): point value / score */
+  --text-host-title: 3.25rem; /* 52px: page title */
+  --text-host-panel-heading: 1.75rem; /* 28px: panel heading */
+  --text-host-category: 1.5rem; /* 24px (20-24): category name */
+  --text-host-clue: 2.5rem; /* 40px: clue text */
+  --text-host-label: 1.75rem; /* 28px (20-28): pill / button label */
+  --text-host-body: 1.125rem; /* 18px (15-18): body */
+}
+
+/* Headings use Anton SC, which has one weight: never fake a bold. */
+@layer base {
+  h1 {
+    font-family: var(--font-display);
+    font-synthesis-weight: none;
+  }
 }
 
 /* The TV clue reveal: the card flips out of its board cell (--from-* point at it). */
@@ -53,6 +145,22 @@
       opacity: 1;
     }
   }
+}
+
+/* Blue card: clue card, how-to-play card, lobby name cards, phone score card, host panels. */
+@utility bg-blue-card {
+  background-image: var(--gradient-blue-card);
+  box-shadow: inset 0 0 0 3px var(--french-blue);
+}
+
+/* Celebration: Double Eureka!, "You won!", the editor's Double Eureka! badge. */
+@utility bg-celebration {
+  background-image: var(--gradient-celebration);
+}
+
+/* Numbers (values, scores, money, codes) get a hard drop shadow. */
+@utility number-shadow {
+  text-shadow: 0 4px 0 rgb(0 0 0 / 0.3);
 }
 
 body {

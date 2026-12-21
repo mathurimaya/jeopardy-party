@@ -1,6 +1,7 @@
 /** What a joined player's phone shows for each phase. No hooks: PlayerShell feeds it. */
 import type { ReactNode } from "react";
 import { HowToPlay } from "@/components/how-to-play";
+import { Pill, type PillTone } from "@/components/ui/button";
 import { isFinalPhase, type Phase } from "@/lib/game/engine";
 import type { PublicView } from "@/lib/game/projection";
 import { standings, type Standing } from "@/lib/game/rules";
@@ -52,12 +53,9 @@ export function describeRank(table: readonly Standing[], mine: Standing): string
   return `${tied ? "Tied " : ""}${ordinal(mine.place)} of ${table.length}`;
 }
 
-/** Phones never show clue text: players read it on the TV. */
+/** Phones never show clue text: players read it on the TV. Live-clue phases show the pill instead. */
 const PHASE_MESSAGES: Partial<Record<Phase, string>> = {
   board: "Watch the TV for the next clue.",
-  clue: "A clue is on the TV.",
-  buzzers_open: "Buzzers are open.",
-  buzz_won: "Someone has buzzed in.",
   double_eureka_wager: "Double Eureka! A wager is being placed.",
   double_eureka_clue: "Double Eureka! Watch the TV.",
   round_scoreboard: "Check the scores on the TV.",
@@ -69,16 +67,37 @@ const PHASE_MESSAGES: Partial<Record<Phase, string>> = {
   final_reveal: "Watch the TV for the reveal.",
 };
 
+/**
+ * The status pill above the buzzer (phone-states.png). Pink when the player can act
+ * or has the floor, French Blue otherwise. Null outside a live clue.
+ */
+export function buzzPill(view: PublicView, playerId: string): { tone: PillTone; label: string } | null {
+  switch (view.phase) {
+    case "clue":
+      return { tone: "quiet", label: "Buzzers closed" };
+    case "buzzers_open":
+      return { tone: "live", label: "Buzzers open" };
+    case "buzz_won":
+      return view.buzz?.playerId === playerId
+        ? { tone: "live", label: "You're up" }
+        : { tone: "quiet", label: "Buzzed in" };
+    default:
+      return null;
+  }
+}
+
 function Score({ score, rank, label }: { score: number; rank: string; label: string }) {
   return (
-    <dl className="grid grid-cols-2 gap-2">
+    <dl className="grid grid-cols-2 rounded-card bg-blue-card px-[22px] py-[18px]">
       <div>
-        <dt className="text-sm text-muted">{label}</dt>
-        <dd className="break-all font-mono text-3xl font-bold text-accent">{formatValue(score)}</dd>
+        <dt className="text-[0.9375rem] text-text-soft">{label}</dt>
+        <dd className="number-shadow break-all font-display text-phone-value leading-[1.05] text-golden-orange">
+          {formatValue(score)}
+        </dd>
       </div>
-      <div>
-        <dt className="text-sm text-muted">Place</dt>
-        <dd className="text-2xl font-bold">{rank}</dd>
+      <div className="border-l-2 border-french-blue pl-5">
+        <dt className="text-[0.9375rem] text-text-soft">Place</dt>
+        <dd className="font-display text-[1.875rem] leading-[1.6] whitespace-nowrap">{rank}</dd>
       </div>
     </dl>
   );
@@ -104,39 +123,48 @@ export function PlayerView({
   const eligible =
     view.final?.players.some((player) => player.playerId === playerId && player.eligible) ?? false;
   const screen = mine && playerScreen(view.phase, eligible);
+  const pill = screen === "round" ? buzzPill(view, playerId) : null;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-muted/30 p-6">
-      {gameTitle && <p className="break-words text-muted">{gameTitle}</p>}
+    <div className="space-y-4 rounded-card bg-regal-navy p-6">
+      {gameTitle && <p className="break-words text-text-soft">{gameTitle}</p>}
       {!mine ? (
         <div role="status" className="space-y-2">
-          <h1 className="text-2xl font-bold">The host removed you from this game.</h1>
-          <p className="text-lg">Thanks for playing. Talk to the host if that was a mistake.</p>
+          <h1 className="font-display text-[2rem]">The host removed you from this game.</h1>
+          <p className="text-phone-body">Thanks for playing. Talk to the host if that was a mistake.</p>
         </div>
       ) : (
         <>
-          <p className="break-words text-xl font-semibold">{mine.name}</p>
+          <p className="break-words text-phone-body text-text-soft">{mine.name}</p>
           {screen === "waiting" && (
             <div role="status" className="space-y-2">
-              <h1 className="text-3xl font-bold">You&apos;re in!</h1>
-              <p className="text-lg">Waiting for host…</p>
+              <h1 className="font-display text-phone-heading text-bright-amber">You&apos;re in!</h1>
+              <p className="text-phone-body">Waiting for host…</p>
             </div>
           )}
           {screen === "how_to_play" && <HowToPlay size="phone" />}
           {(screen === "round" || screen === "final") && (
             <>
               <Score label="Score" score={mine.score} rank={describeRank(table, mine)} />
-              <p role="status" className="text-lg">
-                {PHASE_MESSAGES[view.phase]}
-              </p>
+              {pill ? (
+                <div role="status" className="flex justify-center">
+                  <Pill tone={pill.tone} size="phone">
+                    {pill.label}
+                  </Pill>
+                </div>
+              ) : (
+                <p role="status" className="text-center text-[1rem] text-text-soft">
+                  {PHASE_MESSAGES[view.phase]}
+                </p>
+              )}
               {screen === "round" ? buzzer : finalEntry}
             </>
           )}
           {screen === "sitting_out" && (
             <>
               <div role="status" className="space-y-2">
-                <h1 className="text-2xl font-bold">You&apos;re sitting out this round</h1>
-                <p className="text-lg">
+                <h1 className="font-display text-[2.75rem] leading-tight">You&apos;re sitting out this round</h1>
+                <p className="text-phone-body">
                   Only players above $0 play the Final Round. Watch the TV.
                 </p>
               </div>
@@ -145,11 +173,22 @@ export function PlayerView({
           )}
           {screen === "results" && (
             <>
-              <div role="status">
-                <h1 className="text-3xl font-bold">{mine.winner ? "You won!" : "Game over"}</h1>
+              <div
+                role="status"
+                className={mine.winner ? "rounded-card bg-celebration px-5 py-7 text-center" : ""}
+              >
+                <h1
+                  className={`font-display ${
+                    mine.winner
+                      ? "text-[4.5rem] leading-none text-bright-amber [text-shadow:0_4px_0_rgba(0,0,0,0.25)]"
+                      : "text-phone-heading"
+                  }`}
+                >
+                  {mine.winner ? "You won!" : "Game over"}
+                </h1>
               </div>
               <Score label="Final score" score={mine.score} rank={describeRank(table, mine)} />
-              <p className="text-lg">Thanks for playing!</p>
+              <p className="text-phone-body">Thanks for playing!</p>
             </>
           )}
         </>

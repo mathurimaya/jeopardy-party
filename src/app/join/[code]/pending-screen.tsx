@@ -16,10 +16,12 @@ export function PendingScreen({ gameTitle }: { gameTitle: string }) {
   }, [router]);
 
   return (
-    <div role="status" className="space-y-4 rounded-2xl border border-muted/30 p-6">
-      {gameTitle && <p className="break-words text-muted">{gameTitle}</p>}
-      <h1 className="text-2xl font-bold">Waiting for the host to confirm</h1>
-      <p className="text-lg">That name is already in the game. Ask the host to let this phone take over.</p>
+    <div role="status" className="flex flex-col gap-4 text-center">
+      {gameTitle && <p className="break-words text-phone-body text-text-soft">{gameTitle}</p>}
+      <h1 className="text-[2.5rem] leading-none">Waiting for the host to confirm</h1>
+      <p className="text-phone-body">
+        That name is already in the game. Ask the host to let this phone take over.
+      </p>
     </div>
   );
 }

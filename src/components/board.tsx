@@ -4,14 +4,17 @@ import type { PublicCategory } from "@/lib/game/projection";
 const SIZES = {
   normal: {
     grid: "grid grid-cols-3 gap-x-2 gap-y-2 sm:grid-cols-6",
-    title: "min-h-12 text-sm font-semibold",
-    cell: "rounded-lg py-3 text-lg",
+    title:
+      "min-h-12 rounded-tile-editor bg-cayenne-red px-2 py-1 font-display text-base leading-[1.05] font-normal tracking-[0.02em] text-white",
+    cell: "rounded-tile-editor py-3 font-display text-host-value font-normal",
   },
   // Sized from the screen width, for reading across a room on a 16:9 TV.
   tv: {
-    grid: "grid w-full grid-cols-6 gap-x-[0.8vw] gap-y-[0.8vw]",
-    title: "min-h-[12vh] text-[clamp(0.875rem,1.6vw,2.5rem)] leading-tight font-bold uppercase",
-    cell: "flex min-h-[11vh] items-center justify-center rounded-xl text-[clamp(1.25rem,3.5vw,5rem)]",
+    // Fills the space it is given: the title row is a little taller than the value rows (game-board.png).
+    grid: "grid h-full min-h-0 w-full flex-1 grid-cols-6 grid-rows-[1.15fr_repeat(5,1fr)] gap-x-[0.625vw] gap-y-[0.625vw]",
+    title:
+      "rounded-tile bg-cayenne-red px-[0.83vw] py-[0.52vw] font-display text-tv-category leading-[1.05] font-normal tracking-[0.02em] text-white",
+    cell: "flex items-center justify-center rounded-tile text-tv-value font-normal",
   },
 };
 
@@ -42,9 +45,15 @@ export function Board({
           </h3>
           {category.cells.map((cell) => {
             const label = formatValue(cell.value);
-            const className = `${styles.cell} border border-muted/30 bg-white/5 text-center font-bold text-accent`;
+            // The TV shows bare numbers ("1000"), as in game-board.png; host screens keep "$1,000".
+            const shown = size === "tv" ? String(cell.value) : label;
+            // Flat tiles, no gradients: ready = Cobalt with a Golden Orange value; played = Regal Navy with a French Blue outline.
+            const surface = cell.played
+              ? "bg-regal-navy shadow-[inset_0_0_0_3px_var(--color-french-blue)]"
+              : "bg-cobalt-blue text-golden-orange number-shadow";
+            const className = `${styles.cell} ${surface} text-center font-display`;
             // A space keeps a played cell the same height as the others.
-            const content = cell.played ? <span aria-hidden="true">{" "}</span> : label;
+            const content = cell.played ? <span aria-hidden="true">{" "}</span> : shown;
             return onSelect ? (
               <button
                 key={cell.clueId}
@@ -52,7 +61,7 @@ export function Board({
                 onClick={() => onSelect(cell.clueId)}
                 disabled={disabled || cell.played}
                 aria-label={`${category.title} for ${label}${cell.played ? ", played" : ""}`}
-                className={`${className} enabled:hover:border-accent disabled:opacity-30`}
+                className={`${className} ${cell.played ? "" : "enabled:hover:shadow-[inset_0_0_0_6px_var(--color-bright-amber)] disabled:opacity-30"}`}
               >
                 {content}
               </button>
