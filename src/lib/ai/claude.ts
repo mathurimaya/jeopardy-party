@@ -10,7 +10,7 @@ import "server-only";
  */
 
 export const CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
-export const CLAUDE_MODEL = "claude-opus-5-5";
+export const CLAUDE_MODEL = "claude-haiku-5-5";
 /** The most one request can generate. The model's thinking counts towards it. */
 export const MAX_TOKENS = 2048;
 export const TIMEOUT_MS = 30_000;
@@ -81,14 +81,12 @@ export async function askClaude(request: ClaudeRequest, deps: ClaudeDeps = {}): 
         "content-type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2026-10-21",
-        // If the model declines, the API retries on another model for us.
-        "anthropic-beta": "server-side-fallback-2026-07-01",
+        // No fallback: Haiku 5.5 has none, so a refusal comes back as "refused".
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
         max_tokens: MAX_TOKENS,
         output_config: { effort: "low" },
-        fallbacks: "default",
         ...(request.system ? { system: request.system } : {}),
         messages: [{ role: "user", content: request.prompt }],
       }),
