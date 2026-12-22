@@ -43,6 +43,8 @@ function lobby(options: { finalEnabled?: boolean; finalRow?: boolean } = {}): Ga
       clue_text: "clue",
       answer: "answer",
       is_double_eureka: row === 4 && category.position === 0,
+      image_path: null,
+      video_path: null,
       created_at: STAMP,
       updated_at: STAMP,
     })),

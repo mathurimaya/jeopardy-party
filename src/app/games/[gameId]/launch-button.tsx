@@ -10,7 +10,18 @@ import { launchGameAction } from "./actions";
  * the control panel. The tab is opened during the click itself, because
  * browsers block pop-ups opened after waiting for the server.
  */
-export function LaunchButton({ gameId, gameName }: { gameId: string; gameName: string }) {
+export function LaunchButton({
+  gameId,
+  gameName,
+  label = "Launch",
+  className,
+}: {
+  gameId: string;
+  gameName: string;
+  /** The visible text; the accessible name stays "Launch <game>". */
+  label?: string;
+  className?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +57,8 @@ export function LaunchButton({ gameId, gameName }: { gameId: string; gameName: s
 
   return (
     <div className="space-y-1">
-      <Button onClick={launch} disabled={pending} aria-label={`Launch ${gameName}`}>
-        {pending ? "Launching…" : "Launch"}
+      <Button onClick={launch} disabled={pending} aria-label={`Launch ${gameName}`} className={className}>
+        {pending ? "Launching…" : label}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-accent">

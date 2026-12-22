@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "purge-sessions": {
+      "schedule": "17 3 * * *",
+      "path": "/api/cron/purge-sessions",
+      "requestMethod": "GET"
+    }
+  }
+}

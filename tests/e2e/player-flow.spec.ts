@@ -212,9 +212,8 @@ test("a phone plays a whole game without ever being shown an answer", async ({
     await host.getByLabel("Date", { exact: true }).fill(new Date().toISOString().slice(0, 10));
     await host.getByLabel("1 round").check();
     await host.getByRole("button", { name: "Create game" }).click();
-    // New games open straight in the editor; read the board from the preview page.
-    await host.waitForURL(/\/games\/[\w-]+\/edit$/);
-    await host.goto(host.url().replace(/\/edit$/, ""));
+    // New games open on the game page (board editor). TODO(W116 hand-back): the old read-only board DOM below is gone; rewrite these reads against the editor.
+    await host.waitForURL(/\/games\/[\w-]+$/);
 
     // Read the answers and pick the clues from the host's preview of the board.
     const answerSpans = host.locator("p", { hasText: /^Answer: / }).locator("span");

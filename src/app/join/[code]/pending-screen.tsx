@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { KeepOpenTip } from "@/components/player/keep-open-tip";
 
 /** How often a waiting phone asks whether the host has decided. */
 const POLL_MS = 2500;
@@ -22,6 +23,7 @@ export function PendingScreen({ gameTitle }: { gameTitle: string }) {
       <p className="text-phone-body">
         That name is already in the game. Ask the host to let this phone take over.
       </p>
+      <KeepOpenTip />
     </div>
   );
 }

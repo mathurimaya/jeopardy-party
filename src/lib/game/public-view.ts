@@ -13,17 +13,50 @@ import type { Database } from "@/lib/types/db";
 import { isFinalPhase } from "./engine";
 import {
   FINAL_CLUE_PHASES,
+  onScreenClue,
   projectState,
   SESSION_EVENT,
   sessionChannel,
   type PublicView,
 } from "./projection";
 import { supabaseSessionRepo } from "./store";
+import { CLUE_MEDIA_BUCKET } from "@/lib/board/media";
 
-/** The public view, or null if there is no such session. */
+/** How long the TV's picture link works. Every reload mints a fresh one. */
+export const CLUE_IMAGE_LINK_SECONDS = 5 * 60;
+
+/**
+ * A signed link to the picture of the clue on screen, or undefined. Only the
+ * clue the room is looking at is ever signed (never a played or unplayed one),
+ * and a failure just means no picture.
+ */
+async function signOnScreenImage(
+  state: Parameters<typeof onScreenClue>[0],
+  admin: SupabaseClient<Database>,
+): Promise<string | undefined> {
+  const path = onScreenClue(state)?.imagePath;
+  if (!path) return undefined;
+  try {
+    const { data, error } = await admin.storage
+      .from(CLUE_MEDIA_BUCKET)
+      .createSignedUrl(path, CLUE_IMAGE_LINK_SECONDS);
+    if (error) throw error;
+    return data?.signedUrl || undefined;
+  } catch (error) {
+    console.error("[clue-media]", error instanceof Error ? error.message : (error as { message?: string }).message);
+    return undefined;
+  }
+}
+
+/**
+ * The public view, or null if there is no such session. Clue pictures are
+ * signed only with `images: true`, which only the TV asks for: phones, the host
+ * and the broadcast never carry a link.
+ */
 export async function loadPublicView(
   sessionId: string,
   admin: SupabaseClient<Database> = createAdminClient(),
+  { images = false }: { images?: boolean } = {},
 ): Promise<PublicView | null> {
   if (!isGameId(sessionId)) return null;
   const session = await supabaseSessionRepo(admin).load(sessionId);
@@ -31,7 +64,8 @@ export async function loadPublicView(
 
   const { phase, finalRoundEnabled } = session.state;
   if (!finalRoundEnabled || (!isFinalPhase(phase) && phase !== "game_over")) {
-    return projectState(session.state, { sessionId, version: session.version });
+    const clueImageUrl = images ? await signOnScreenImage(session.state, admin) : undefined;
+    return projectState(session.state, { sessionId, version: session.version, clueImageUrl });
   }
 
   // Only the category, the progress columns and, once it is showing, the clue.

@@ -55,6 +55,27 @@ beforeEach(async () => {
   await db.exec(`truncate ${TABLES.join(", ")} cascade`);
 });
 
+describe("create_game with a themed (generated) bank", () => {
+  it("saves a board built from generated categories", async () => {
+    const clue = { clue: "A clue", answer: "An answer" };
+    const bank = {
+      categories: Array.from({ length: 12 }, (_, i) => ({
+        title: `Wizard topic ${i}`,
+        difficulty: "medium" as const,
+        clues: [clue, clue, clue, clue, clue] as const,
+      })),
+      finalClues: [{ category: "Final topic", clue: "Final clue", answer: "Final answer" }],
+    };
+    const themedBoard = generateBoard({ rounds: 2, finalRound: true }, createSeededRandom(5), bank);
+    await actAs(db, HOST_A);
+    const id = await createGame(2, true, { boardJson: themedBoard, name: "Wizard Night" });
+    await actAsOwner(db);
+    expect(id).toBeTruthy();
+    expect(await count("game_categories where title like 'Wizard topic %'")).toBe(12);
+    expect(await count("game_clues")).toBe(60);
+  });
+});
+
 describe("create_game", () => {
   it("saves a 2-round game with Final Round: 12 categories, 60 clues, 3 Double Eurekas, 1 final", async () => {
     await actAs(db, HOST_A);

@@ -40,3 +40,12 @@ describe("MyGamesView Live badge", () => {
     expect(render(games.map((g) => ({ ...g, live: false })))).not.toContain("End the game to edit it");
   });
 });
+
+describe("MyGamesView links", () => {
+  it("points every game link at the game page, never at /edit", () => {
+    const html = render(games);
+    expect(html).toContain('href="/games/g1"');
+    expect(html).toContain('href="/games/g2"');
+    expect(html).not.toContain("/edit");
+  });
+});

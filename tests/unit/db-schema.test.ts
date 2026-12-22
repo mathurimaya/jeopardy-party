@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { actAs, actAsAnon, actAsOwner, approveEmail, createTestDb, createUser } from "../db/pglite";
@@ -223,5 +225,198 @@ describe("row-level security between hosts", () => {
     for (const table of TABLES) {
       await expect(db.query(`select * from ${table}`), table).rejects.toThrow(/permission denied/);
     }
+  });
+});
+
+describe("clue images (0010)", () => {
+  it("defaults image_path to null and accepts a valid path or null", async () => {
+    const { gameId, clueId } = await seedHostAGame();
+    const first = await db.query<{ image_path: string | null }>("select image_path from game_clues where id = $1", [clueId]);
+    expect(first.rows[0].image_path).toBeNull();
+    const path = `${gameId}/picture.webp`;
+    await db.query("update game_clues set image_path = $1 where id = $2", [path, clueId]);
+    const set = await db.query<{ image_path: string | null }>("select image_path from game_clues where id = $1", [clueId]);
+    expect(set.rows[0].image_path).toBe(path);
+    await db.query("update game_clues set image_path = null where id = $1", [clueId]);
+  });
+
+  it("rejects an empty or over-long image_path", async () => {
+    const { clueId } = await seedHostAGame();
+    await expect(db.query("update game_clues set image_path = '' where id = $1", [clueId])).rejects.toThrow(
+      /game_clues_image_path_length/,
+    );
+    await expect(
+      db.query("update game_clues set image_path = $1 where id = $2", ["a".repeat(301), clueId]),
+    ).rejects.toThrow(/game_clues_image_path_length/);
+    await db.query("update game_clues set image_path = $1 where id = $2", ["a".repeat(300), clueId]);
+  });
+
+  it("keeps host isolation and no anon access for the new column", async () => {
+    const { clueId } = await seedHostAGame();
+    await actAs(db, HOST_B);
+    await db.query("update game_clues set image_path = 'x/y.png' where id = $1", [clueId]);
+    await actAs(db, HOST_A);
+    const rows = await db.query<{ image_path: string | null }>("select image_path from game_clues where id = $1", [clueId]);
+    expect(rows.rows[0].image_path).toBeNull();
+    await actAsAnon(db);
+    await expect(db.query("select image_path from game_clues")).rejects.toThrow(/permission denied/);
+  });
+
+  it("applies cleanly without a storage schema (the storage part is skipped)", async () => {
+    await actAsOwner(db);
+    const result = await db.query<{ present: boolean }>("select to_regclass('storage.buckets') is not null as present");
+    // PGlite has no storage schema; on Supabase the bucket and policies are
+    // created and Mathuri verifies them in the dashboard.
+    expect(result.rows[0].present).toBe(false);
+  });
+
+  it("storage policies (run against a minimal stand-in for Supabase's storage schema)", async () => {
+    // Not Supabase's real storage: just enough tables and foldername() to run
+    // the migration's storage block and check its policy logic. The real thing
+    // is verified by Mathuri in the dashboard.
+    await actAsOwner(db);
+    await db.exec(`
+      create schema storage;
+      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+      alter table storage.objects enable row level security;
+      create function storage.foldername(name text) returns text[] language sql immutable
+        as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+      grant usage on schema storage to authenticated, anon;
+      grant select, insert, delete on storage.objects to authenticated;
+      grant execute on function storage.foldername(text) to authenticated, anon;
+    `);
+    const sql = readFileSync(join(__dirname, "..", "..", "supabase", "migrations", "0010_clue_images.sql"), "utf8");
+    const block = sql.slice(sql.indexOf("do $storage$"));
+    await db.exec(block);
+    await db.exec(block); // idempotent
+
+    const bucket = await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(
+      "select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'clue-media'",
+    );
+    expect(bucket.rows[0].public).toBe(false);
+    expect(Number(bucket.rows[0].file_size_limit)).toBe(5 * 1024 * 1024);
+    expect(bucket.rows[0].allowed_mime_types).toEqual(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+    const { gameId } = await seedHostAGame(); // HOST_A's game
+    const add = (bucket: string, name: string) =>
+      db.query("insert into storage.objects (bucket_id, name) values ($1, $2)", [bucket, name]);
+
+    await actAs(db, HOST_A);
+    await add("clue-media", `${gameId}/a.png`); // own game: allowed
+    await expect(add("clue-media", "not-a-uuid/a.png")).rejects.toThrow(/row-level security/);
+    await expect(add("clue-media", "a.png")).rejects.toThrow(/row-level security/);
+    await expect(add("other-bucket", `${gameId}/a.png`)).rejects.toThrow(/row-level security/);
+
+    await actAs(db, HOST_B);
+    await expect(add("clue-media", `${gameId}/b.png`)).rejects.toThrow(/row-level security/);
+    const seen = await db.query("select * from storage.objects");
+    expect(seen.rows).toHaveLength(0);
+    await db.query("delete from storage.objects");
+    await actAs(db, HOST_A);
+    expect((await db.query("select * from storage.objects")).rows).toHaveLength(1);
+
+    await actAsAnon(db);
+    await expect(db.query("select * from storage.objects")).rejects.toThrow(/permission denied/);
+
+    await actAs(db, HOST_A);
+    await db.query("delete from storage.objects");
+    expect((await db.query("select * from storage.objects")).rows).toHaveLength(0);
+  });
+});
+
+describe("clue videos (0011)", () => {
+  it("defaults video_path to null and accepts a valid path or null", async () => {
+    const { gameId, clueId } = await seedHostAGame();
+    const first = await db.query<{ video_path: string | null }>("select video_path from game_clues where id = $1", [clueId]);
+    expect(first.rows[0].video_path).toBeNull();
+    const path = `${gameId}/clip.mp4`;
+    await db.query("update game_clues set video_path = $1 where id = $2", [path, clueId]);
+    const set = await db.query<{ video_path: string | null }>("select video_path from game_clues where id = $1", [clueId]);
+    expect(set.rows[0].video_path).toBe(path);
+    await db.query("update game_clues set video_path = null where id = $1", [clueId]);
+  });
+
+  it("rejects an empty or over-long video_path", async () => {
+    const { clueId } = await seedHostAGame();
+    await expect(db.query("update game_clues set video_path = '' where id = $1", [clueId])).rejects.toThrow(
+      /game_clues_video_path_length/,
+    );
+    await expect(
+      db.query("update game_clues set video_path = $1 where id = $2", ["a".repeat(301), clueId]),
+    ).rejects.toThrow(/game_clues_video_path_length/);
+    await db.query("update game_clues set video_path = $1 where id = $2", ["a".repeat(300), clueId]);
+  });
+
+  it("refuses a clue with both a picture and a video", async () => {
+    const { clueId } = await seedHostAGame();
+    await db.query("update game_clues set image_path = 'x/a.png' where id = $1", [clueId]);
+    await expect(
+      db.query("update game_clues set video_path = 'x/a.mp4' where id = $1", [clueId]),
+    ).rejects.toThrow(/game_clues_one_media/);
+    await db.query("update game_clues set image_path = null, video_path = 'x/a.mp4' where id = $1", [clueId]);
+    await expect(
+      db.query("update game_clues set image_path = 'x/a.png' where id = $1", [clueId]),
+    ).rejects.toThrow(/game_clues_one_media/);
+  });
+
+  it("keeps host isolation and no anon access for the new column", async () => {
+    const { clueId } = await seedHostAGame();
+    await actAs(db, HOST_B);
+    await db.query("update game_clues set video_path = 'x/y.mp4' where id = $1", [clueId]);
+    await actAs(db, HOST_A);
+    const rows = await db.query<{ video_path: string | null }>("select video_path from game_clues where id = $1", [clueId]);
+    expect(rows.rows[0].video_path).toBeNull();
+    await actAsAnon(db);
+    await expect(db.query("select video_path from game_clues")).rejects.toThrow(/permission denied/);
+  });
+
+  it("storage bucket and policies (run against a minimal stand-in for Supabase's storage schema)", async () => {
+    await actAsOwner(db);
+    await db.exec(`
+      create schema if not exists storage;
+      create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+      alter table storage.objects enable row level security;
+      create or replace function storage.foldername(name text) returns text[] language sql immutable
+        as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+      grant usage on schema storage to authenticated, anon;
+      grant select, insert, delete on storage.objects to authenticated;
+      grant execute on function storage.foldername(text) to authenticated, anon;
+    `);
+    const sql = readFileSync(join(__dirname, "..", "..", "supabase", "migrations", "0011_clue_videos.sql"), "utf8");
+    const block = sql.slice(sql.indexOf("do $storage_video$"));
+    await db.exec(block);
+    await db.exec(block); // idempotent
+
+    const bucket = await db.query<{ public: boolean; file_size_limit: string; allowed_mime_types: string[] }>(
+      "select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'clue-video'",
+    );
+    expect(bucket.rows[0].public).toBe(false);
+    expect(Number(bucket.rows[0].file_size_limit)).toBe(20 * 1024 * 1024);
+    expect(bucket.rows[0].allowed_mime_types).toEqual(["video/mp4", "video/webm"]);
+
+    const { gameId } = await seedHostAGame();
+    const add = (bucketId: string, name: string) =>
+      db.query("insert into storage.objects (bucket_id, name) values ($1, $2)", [bucketId, name]);
+
+    await actAs(db, HOST_A);
+    await add("clue-video", `${gameId}/a.mp4`);
+    await expect(add("clue-video", "not-a-uuid/a.mp4")).rejects.toThrow(/row-level security/);
+    await expect(add("clue-video", "a.mp4")).rejects.toThrow(/row-level security/);
+    await expect(add("other-bucket", `${gameId}/a.mp4`)).rejects.toThrow(/row-level security/);
+
+    await actAs(db, HOST_B);
+    await expect(add("clue-video", `${gameId}/b.mp4`)).rejects.toThrow(/row-level security/);
+    expect((await db.query("select * from storage.objects")).rows).toHaveLength(0);
+    await actAs(db, HOST_A);
+    expect((await db.query("select * from storage.objects")).rows).toHaveLength(1);
+
+    await actAsAnon(db);
+    await expect(db.query("select * from storage.objects")).rejects.toThrow(/permission denied/);
+
+    await actAs(db, HOST_A);
+    await db.query("delete from storage.objects");
+    expect((await db.query("select * from storage.objects")).rows).toHaveLength(0);
   });
 });

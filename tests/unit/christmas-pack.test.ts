@@ -4,7 +4,7 @@ import { generateBoard, createSeededRandom } from "@/lib/game/generate-board";
 import { STARTER_BANK } from "@/lib/starter-bank/categories";
 import { CHRISTMAS_BANK, CHRISTMAS_CATEGORIES, CHRISTMAS_FINAL_CLUES } from "@/lib/starter-bank/christmas";
 import { WORDPLAY_CATEGORIES } from "@/lib/starter-bank/wordplay";
-import { CLUE_PACKS, getStarterBank, isCluePack } from "@/lib/starter-bank/packs";
+import { CLUE_PACKS, THEMES, getStarterBank, isCluePack } from "@/lib/starter-bank/packs";
 import { MIN_FINAL_CLUES, validateStarterBank } from "@/lib/starter-bank/validate";
 
 describe("Christmas pack", () => {
@@ -48,7 +48,7 @@ describe("clue packs", () => {
   });
 
   it("offers every pack exactly once", () => {
-    expect(CLUE_PACKS.map((p) => p.id)).toEqual(["regular", "christmas", "mixed"]);
+    expect(CLUE_PACKS.map((p) => p.id)).toEqual(["regular", "christmas", "baby-shower", "mixed"]);
   });
 
   it("accepts only known pack names from untrusted input", () => {
@@ -56,6 +56,21 @@ describe("clue packs", () => {
     expect(isCluePack("Christmas")).toBe(false);
     expect(isCluePack("toString")).toBe(false);
     expect(isCluePack(undefined)).toBe(false);
+  });
+
+  it("rejects prototype keys as theme ids", () => {
+    for (const key of ["constructor", "__proto__", "hasOwnProperty", "length", "0"]) expect(isCluePack(key)).toBe(false);
+  });
+
+  it("registers every theme with a label, description and a non-empty bank", () => {
+    expect(THEMES.map((t) => t.id)).toEqual(CLUE_PACKS.map((p) => p.id));
+    for (const theme of THEMES) {
+      expect(theme.label.length).toBeGreaterThan(0);
+      expect(theme.description.length).toBeGreaterThan(0);
+      expect(getStarterBank(theme.id)).toBe(theme.bank);
+      expect(theme.bank.categories.length).toBeGreaterThan(0);
+      expect(theme.bank.finalClues.length).toBeGreaterThan(0);
+    }
   });
 });
 

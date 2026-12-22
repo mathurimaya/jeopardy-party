@@ -70,7 +70,8 @@ export type GameWithBoard = {
 };
 
 type CategoryInput = Pick<GameCategoryRow, "id" | "round" | "position" | "title">;
-type ClueInput = Pick<GameClueRow, "category_id" | "row" | "value" | "clue_text" | "answer" | "is_double_eureka">;
+type ClueInput = Pick<GameClueRow, "category_id" | "row" | "value" | "clue_text" | "answer" | "is_double_eureka"> &
+  Partial<Pick<GameClueRow, "image_path" | "video_path">>;
 
 export type BoardRows = {
   game: GameListItem;
@@ -143,7 +144,7 @@ export async function readBoardRows(supabase: SupabaseClient<Database>, gameId: 
   if (categoryIds.length > 0) {
     const { data, error: cluesError } = await supabase
       .from("game_clues")
-      .select("id, category_id, row, value, clue_text, answer, is_double_eureka")
+      .select("id, category_id, row, value, clue_text, answer, is_double_eureka, image_path, video_path")
       .in("category_id", categoryIds);
     if (cluesError) throw new Error(`Could not load the board: ${cluesError.message}`);
     clues = data ?? [];

@@ -9,7 +9,10 @@ import { watchSession } from "./watch-session";
  * The live public view of a session, or null while it loads, and whether it was
  * loaded to catch up after a (re)connect. See watchSession.
  */
-export function useLiveSessionUpdate(sessionId: string): {
+export function useLiveSessionUpdate(
+  sessionId: string,
+  { images = false }: { images?: boolean } = {},
+): {
   view: PublicView | null;
   resynced: boolean;
 } {
@@ -22,6 +25,7 @@ export function useLiveSessionUpdate(sessionId: string): {
       page: document,
       network: window,
       fetch: (input, init) => window.fetch(input, init),
+      images,
       onCatchUp: () => {
         resynced = true;
       },
@@ -30,7 +34,7 @@ export function useLiveSessionUpdate(sessionId: string): {
         resynced = false;
       },
     });
-  }, [sessionId]);
+  }, [sessionId, images]);
 
   // Never show the previous session's view while the new one loads.
   return update?.view.sessionId === sessionId ? update : { view: null, resynced: false };

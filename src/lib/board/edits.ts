@@ -65,10 +65,10 @@ function validateAll<K extends string>(inputs: Record<K, [raw: unknown, max: num
   return { ok: true, values };
 }
 
-const NOT_FOUND = { ok: false, reason: "not_found" } as const;
-const FAILED = { ok: false, reason: "failed" } as const;
+export const NOT_FOUND = { ok: false, reason: "not_found" } as const;
+export const FAILED = { ok: false, reason: "failed" } as const;
 
-const isId = (value: unknown): value is string => typeof value === "string" && isGameId(value);
+export const isId = (value: unknown): value is string => typeof value === "string" && isGameId(value);
 
 type Response = { data: unknown[] | null; error: { message: string } | null };
 
@@ -76,7 +76,7 @@ type Response = { data: unknown[] | null; error: { message: string } | null };
  * Runs one query that returns the rows it touched. Row-level security hides
  * other hosts' rows without an error, so no rows means not found, not saved.
  */
-async function touched(query: () => PromiseLike<Response>): Promise<EditResult> {
+export async function touched(query: () => PromiseLike<Response>): Promise<EditResult> {
   try {
     const { data, error } = await query();
     if (error) {

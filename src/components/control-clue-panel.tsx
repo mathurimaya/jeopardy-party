@@ -9,6 +9,7 @@ export function ControlCluePanel({
   value,
   clueText,
   answer,
+  imageUrl,
   doubleEureka,
   players,
   buzzWinner,
@@ -25,6 +26,8 @@ export function ControlCluePanel({
   value: number;
   clueText: string;
   answer: string;
+  /** A short-lived link to the clue's picture, if it has one. */
+  imageUrl?: string | null;
   /** Set for a Double Eureka! clue: no buzzers, one player answers. */
   doubleEureka: DoubleEurekaStep | null;
   /** The players still in the game, to choose the picker from. */
@@ -63,6 +66,15 @@ export function ControlCluePanel({
       <p className="max-w-[24ch] font-display text-host-clue leading-[1.15] font-normal tracking-[0.01em] break-words">
         {clueText}
       </p>
+      {imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, not an optimizable asset
+        <img
+          src={imageUrl}
+          alt=""
+          data-testid="host-clue-image"
+          className="max-h-28 max-w-full rounded-[14px] object-contain sm:max-h-32"
+        />
+      )}
       <p className="rounded-tile bg-regal-navy px-5 py-4 text-[1.375rem] break-words shadow-[inset_0_0_0_2px_var(--bright-amber)]">
         <span className="mb-1.5 block text-sm leading-none text-bright-amber">Answer (only you can see this)</span>
         <strong className="font-medium">{answer}</strong>

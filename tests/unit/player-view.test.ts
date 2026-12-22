@@ -168,6 +168,7 @@ describe("PlayerView", () => {
 
   it("shows the waiting room and the rules before the first round", () => {
     expect(show(view({ phase: "lobby" }))).toContain("Waiting for host…");
+    expect(show(view({ phase: "lobby" }))).toContain("Keep this tab open");
     expect(show(view({ phase: "how_to_play" }))).toContain("How to play");
   });
 

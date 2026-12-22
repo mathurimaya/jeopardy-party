@@ -44,7 +44,7 @@ export function DisplayView({
   if (!view || view.phase === "lobby") {
     return <DisplayLobby title={title} join={join} players={view?.players ?? null} />;
   }
-  if (view.phase === "how_to_play") return <HowToPlay />;
+  if (view.phase === "how_to_play") return <HowToPlay finalRound={view.finalRoundEnabled} />;
   if (view.phase === "game_over") return <WinnerScreen players={view.players} />;
   if (view.phase === "round_scoreboard") {
     return (

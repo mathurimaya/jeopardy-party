@@ -16,7 +16,7 @@ export function DisplayScreen({
   gameName: string;
   join: JoinInfo;
 }) {
-  const { view, resynced } = useLiveSessionUpdate(sessionId);
+  const { view, resynced } = useLiveSessionUpdate(sessionId, { images: true });
   useEffect(() => attachFullscreenKey(document, document), []);
   return <DisplayView view={view} resynced={resynced} gameName={gameName} join={join} />;
 }

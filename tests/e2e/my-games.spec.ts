@@ -44,9 +44,8 @@ test.describe("signed-in host", () => {
       await page.getByLabel("Date", { exact: true }).fill(new Date().toISOString().slice(0, 10));
       await page.getByLabel("1 round").check();
       await page.getByRole("button", { name: "Create game" }).click();
-      // New games open straight in the editor; read the board from the preview page.
-      await page.waitForURL(/\/games\/[\w-]+\/edit$/);
-      await page.goto(page.url().replace(/\/edit$/, ""));
+      // New games open on the game page (board editor). TODO(W116 hand-back): the old read-only board DOM below is gone; rewrite these reads against the editor.
+      await page.waitForURL(/\/games\/[\w-]+$/);
       const board = page.locator("article");
       await expect(board).not.toHaveCount(0);
       const original = await board.allInnerTexts();

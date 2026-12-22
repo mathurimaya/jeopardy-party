@@ -8,6 +8,7 @@
  * the owner from the signed-in session (auth.uid()).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validateText } from "@/lib/board/edits";
 import { generateBoard, type RandomSource } from "@/lib/game/generate-board";
 import {
   DEFAULT_GAME_DIFFICULTY,
@@ -16,10 +17,12 @@ import {
   type RoundNumber,
 } from "@/lib/game/rules";
 import { DEFAULT_CLUE_PACK, getStarterBank, isCluePack, type CluePack } from "@/lib/starter-bank/packs";
+import type { StarterBank } from "@/lib/starter-bank/types";
 import type { Database } from "@/lib/types/db";
-import { GAME_NAME_MAX_LENGTH } from "./limits";
+import { GAME_NAME_MAX_LENGTH, GAME_THEME_MAX_LENGTH } from "./limits";
+import { gameDateError, gameNameError, isIsoDate } from "./validate";
 
-export { GAME_NAME_MAX_LENGTH };
+export { GAME_NAME_MAX_LENGTH, isIsoDate };
 
 /** A validated New game form. */
 export type NewGameInput = {
@@ -36,29 +39,19 @@ export type NewGameInput = {
   requestId: string;
 };
 
-export type NewGameField = "name" | "date" | "rounds" | "pack" | "difficulty" | "form";
+export type NewGameField = "name" | "date" | "rounds" | "pack" | "difficulty" | "theme" | "form";
 
 /** What the host typed, echoed back so the form keeps it after an error. */
-export type NewGameValues = { name: string; date: string; rounds: string; finalRound: boolean; pack: string; difficulty: string };
+export type NewGameValues = { name: string; date: string; rounds: string; finalRound: boolean; pack: string; difficulty: string; theme?: string };
 
 export type NewGameValidation =
   | { ok: true; input: NewGameInput }
   | { ok: false; errors: Partial<Record<NewGameField, string>>; values: NewGameValues };
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function text(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
-}
-
-/** True for a real calendar date written as YYYY-MM-DD. */
-export function isIsoDate(value: string): boolean {
-  const match = ISO_DATE.exec(value);
-  if (!match) return false;
-  const [, year, month, day] = match.map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 /**
@@ -79,10 +72,10 @@ export function validateNewGame(formData: FormData): NewGameValidation {
   const name = rawName.trim();
 
   const errors: Partial<Record<NewGameField, string>> = {};
-  if (name.length === 0) errors.name = "Enter a name for the game.";
-  else if (name.length > GAME_NAME_MAX_LENGTH) errors.name = `Keep the name to ${GAME_NAME_MAX_LENGTH} characters or fewer.`;
-  if (date.length === 0) errors.date = "Choose a date for the game.";
-  else if (!isIsoDate(date)) errors.date = "Enter a real date.";
+  const nameError = gameNameError(name);
+  if (nameError) errors.name = nameError;
+  const dateError = gameDateError(date);
+  if (dateError) errors.date = dateError;
   if (rounds !== "1" && rounds !== "2") errors.rounds = "Choose 1 or 2 rounds.";
   if (!isCluePack(pack)) errors.pack = "Choose which clues to use.";
   if (!isGameDifficulty(difficulty)) errors.difficulty = "Choose how hard the categories should be.";
@@ -101,6 +94,64 @@ export function validateNewGame(formData: FormData): NewGameValidation {
   };
 }
 
+/** The theme a host types for an AI-made board (same limit the generator enforces). */
+export { GAME_THEME_MAX_LENGTH };
+
+export type NewThemedGameValidation =
+  | { ok: true; input: NewGameInput; theme: string }
+  | { ok: false; errors: Partial<Record<NewGameField, string>>; values: NewGameValues };
+
+/**
+ * Checks the themed New game form: the usual fields plus the typed theme.
+ * Pack and difficulty are not used (the board comes from the theme), so they
+ * always fall back to their defaults here.
+ */
+export function validateNewThemedGame(formData: FormData): NewThemedGameValidation {
+  const base = new FormData();
+  for (const key of ["name", "date", "rounds", "finalRound", "requestId"]) {
+    const value = formData.get(key);
+    if (value !== null) base.set(key, value);
+  }
+  const validation = validateNewGame(base);
+  const rawTheme = text(formData.get("theme"));
+  const themeCheck = validateText(rawTheme, GAME_THEME_MAX_LENGTH, "theme", "The theme");
+  let themeError: string | undefined;
+  if (!themeCheck.ok) themeError = themeCheck.message;
+  else if (themeCheck.value === "") themeError = "Enter a theme, like 'Harry Potter night'.";
+
+  const theme = themeCheck.ok ? themeCheck.value : "";
+  if (!validation.ok || themeError) {
+    const errors = validation.ok ? {} : { ...validation.errors };
+    if (themeError) errors.theme = themeError;
+    const values = validation.ok
+      ? {
+          name: validation.input.name,
+          date: validation.input.scheduledDate,
+          rounds: String(validation.input.rounds),
+          finalRound: validation.input.finalRound,
+          pack: validation.input.pack,
+          difficulty: validation.input.difficulty,
+        }
+      : validation.values;
+    return { ok: false, errors, values: { ...values, theme: rawTheme.slice(0, GAME_THEME_MAX_LENGTH * 2) } };
+  }
+  return { ok: true, input: validation.input, theme };
+}
+
+/**
+ * The id of a game this host already created with this request id, or null.
+ * Row-level security limits the lookup to the signed-in host. A lookup error
+ * counts as "none": the create_game call below is still idempotent.
+ */
+export async function findGameByRequestId(supabase: SupabaseClient<Database>, requestId: string): Promise<string | null> {
+  try {
+    const { data } = await supabase.from("games").select("id").eq("create_request_id", requestId).maybeSingle();
+    return data?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export type CreateGameResult = { ok: true; gameId: string } | { ok: false };
 
 /**
@@ -113,12 +164,14 @@ export async function createGame(
   supabase: SupabaseClient<Database>,
   input: NewGameInput,
   random: RandomSource = Math.random,
+  /** Clues to fill the board from; defaults to the starter pack the input names. */
+  bank: StarterBank = getStarterBank(input.pack),
 ): Promise<CreateGameResult> {
   try {
     const board = generateBoard(
       { rounds: input.rounds, finalRound: input.finalRound, difficulty: input.difficulty },
       random,
-      getStarterBank(input.pack),
+      bank,
     );
     const { data, error } = await supabase.rpc("create_game", {
       p_name: input.name,

@@ -116,6 +116,8 @@ export function CluePanel({
   onFlush,
   onClose,
   doubleEureka,
+  photo,
+  video,
   children,
 }: {
   /** Which cell this is, such as "Round 1, Films, 200". Its accessible name. */
@@ -132,6 +134,10 @@ export function CluePanel({
   onClose: () => void;
   /** The Double Eureka! switch, between the fields and the save status. */
   doubleEureka?: ReactNode;
+  /** The picture controls, after the answer. */
+  photo?: ReactNode;
+  /** The video controls, after the picture controls. */
+  video?: ReactNode;
   /** More for the same cell, such as AI suggestions. */
   children?: ReactNode;
 }) {
@@ -170,6 +176,8 @@ export function CluePanel({
         onChange={(value) => onChange("answer", value)}
         onBlur={onFlush}
       />
+      {photo}
+      {video}
       {doubleEureka}
       <SaveStatusLine view={view} onRetry={onFlush} />
       {children}

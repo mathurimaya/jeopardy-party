@@ -7,6 +7,7 @@ import { FinalRound } from "@/components/player/final-round";
 import { PlayerView } from "@/components/player/player-view";
 import type { PublicView } from "@/lib/game/projection";
 import { useLiveSession } from "@/lib/game/use-live-session";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { rememberName } from "./remembered-name";
 
 /**
@@ -28,6 +29,8 @@ export function PlayerShell({
   useEffect(() => {
     if (name) rememberName(name);
   }, [name]);
+  // Keep the phone awake for the whole game; let it sleep once the game is over.
+  useWakeLock(view.phase !== "game_over");
 
   return (
     <PlayerView

@@ -111,6 +111,17 @@ describe("Display screens", () => {
     expect(html).toContain("&lt;img");
   });
 
+  it("how to play covers buzzing, Double Eureka! and the Final Round, and hides the last when disabled", () => {
+    const withFinal = show(view({ phase: "how_to_play", finalRoundEnabled: true }));
+    expect(withFinal).toContain("tap BUZZ");
+    expect(withFinal).toContain("Double Eureka!");
+    expect(withFinal).toContain("Final Round");
+    expect(withFinal.match(/<li/g)).toHaveLength(6);
+    const without = show(view({ phase: "how_to_play", finalRoundEnabled: false }));
+    expect(without).not.toContain("Final Round");
+    expect(without.match(/<li/g)).toHaveLength(5);
+  });
+
   it("shows how to play, then the board with six categories", () => {
     expect(show(view({ phase: "how_to_play" }))).toContain("How to play");
     const board = show(view({ phase: "board", board: [0, 1, 2, 3, 4, 5].map((i) => category(i)) }));

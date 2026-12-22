@@ -2,7 +2,7 @@
 
 New games are filled at random from this starter bank, and the Dec 14 test has no clue editing, so this is what testers will play. **Mathuri needs to approve it before Dec 14.**
 
-- The bank lives in [`src/lib/starter-bank/categories.ts`](../src/lib/starter-bank/categories.ts), and the Christmas pack in [`src/lib/starter-bank/christmas.ts`](../src/lib/starter-bank/christmas.ts). This page lists the same content in a readable form.
+- The bank lives in [`src/lib/starter-bank/categories.ts`](../src/lib/starter-bank/categories.ts), the Christmas pack in [`src/lib/starter-bank/christmas.ts`](../src/lib/starter-bank/christmas.ts), and the baby shower pack in [`src/lib/starter-bank/baby-shower.ts`](../src/lib/starter-bank/baby-shower.ts). This page lists the same content in a readable form.
 - Bank version: **3**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
 - Clue values are not stored in the bank. The game works them out from the row: Round 1 is $200 to $1,000 and Round 2 is $400 to $2,000.
 
@@ -755,6 +755,207 @@ Christmas checklist:
    **World War I**
 5. *Reindeer:* Unlike almost all other deer, female reindeer grow these too  
    **Antlers**
+
+## Baby shower pack: 12 categories
+
+Mathuri: this is a new theme pack, written from the "popular themes (baby shower etc.)" line in the MVP 2 requirements. It is not played until you approve it. Each category is tagged easy, medium or hard. Tick each line, or write the change you want.
+
+- [ ] **Correct, fun and original:** the same checks as the regular bank.
+- [ ] **Party-friendly for mixed ages:** nothing awkward for a baby shower crowd.
+- [ ] **Cartoon and song names:** "Cartoon Babies", "Storybook Babies" and "Lullaby Land" use names of real shows, stories and traditional songs. Keep them, or ask for a swap.
+
+### B1. Baby Basics
+
+Difficulty: easy
+
+1. Babies drink milk from this container with a rubber nipple on top  
+   **Bottle**
+2. This small rubber piece is sucked on to calm a fussy baby  
+   **Pacifier**
+3. This is a baby's bed, with tall bars on the sides  
+   **Crib**
+4. This one-piece baby outfit snaps shut at the bottom  
+   **Onesie**
+5. In Britain, a baby carriage is often called by this short name  
+   **Pram**
+
+### B2. Baby Animals
+
+Difficulty: easy
+
+1. A baby dog is called this  
+   **Puppy**
+2. A baby cow is called this  
+   **Calf**
+3. A baby kangaroo, carried in its mother's pouch, is called this  
+   **Joey**
+4. A baby goat is called this, which is also a word for a child  
+   **Kid**
+5. A baby swan is called this  
+   **Cygnet**
+
+### B3. Nursery Rhymes
+
+Difficulty: easy
+
+1. Mary had a little one of these, whose fleece was white as snow  
+   **Lamb**
+2. Jack and Jill went up this to fetch a pail of water  
+   **Hill**
+3. Humpty Dumpty sat on this and had a great fall  
+   **Wall**
+4. Little Miss Muffet ran away from this eight-legged visitor  
+   **Spider**
+5. In "Hey Diddle Diddle", the cow jumped over this  
+   **Moon**
+
+### B4. Shower Party
+
+Difficulty: easy
+
+1. Guests at a baby shower bring these, wrapped in pretty paper  
+   **Gifts**
+2. Pink and this color are the classic shades for baby decorations  
+   **Blue**
+3. This popular centerpiece looks like a tiered cake but is made of rolled-up diapers  
+   **Diaper cake**
+4. A party where parents reveal whether the baby is a boy or a girl is called this  
+   **Gender reveal**
+5. In a classic shower game, guests who say this one word lose their clothespin  
+   **Baby**
+
+### B5. Name Game
+
+Difficulty: medium
+
+1. A short, friendly name used instead of your full name is called this  
+   **Nickname**
+2. This is the name that sits between a first name and a last name  
+   **Middle name**
+3. A son named after his father often adds this word after his name  
+   **Junior**
+4. This is another word for a last name or family name  
+   **Surname**
+5. This term is used for a woman's last name before she marries  
+   **Maiden name**
+
+### B6. Cartoon Babies
+
+Difficulty: medium
+
+1. On The Simpsons, this baby always has a pacifier  
+   **Maggie**
+2. Peppa Pig has a little brother with this name  
+   **George**
+3. This hit kids' song about a family of sea creatures goes "doo doo doo doo doo doo"  
+   **Baby Shark**
+4. In The Incredibles, this baby has many surprising superpowers  
+   **Jack-Jack**
+5. In Rugrats, this brave baby carries a screwdriver and leads the gang  
+   **Tommy Pickles**
+
+### B7. Storybook Babies
+
+Difficulty: medium
+
+1. This baby elephant with enormous ears learns to fly  
+   **Dumbo**
+2. This tiny girl, no bigger than a thumb, stars in a fairy tale named after her  
+   **Thumbelina**
+3. This boy who never grows up lives in Neverland  
+   **Peter Pan**
+4. In The Jungle Book, this boy is raised by wolves  
+   **Mowgli**
+5. This boy, raised by apes in the jungle, swings from vines  
+   **Tarzan**
+
+### B8. Sweet Dreams
+
+Difficulty: medium
+
+1. This stuffed bear is named after President Theodore Roosevelt  
+   **Teddy bear**
+2. Counting these woolly jumping animals is said to help you fall asleep  
+   **Sheep**
+3. A soft cloth that a child holds to feel safe at bedtime has this two-word name  
+   **Security blanket**
+4. Hung above a crib, this toy with dangling shapes often plays music  
+   **Mobile**
+5. In folklore, this character sprinkles sand in children's eyes to bring sleep  
+   **Sandman**
+
+### B9. Lullaby Land
+
+Difficulty: medium
+
+1. "Twinkle, Twinkle, Little ..." what?  
+   **Star**
+2. In "Rock-a-Bye Baby", the cradle sits at the top of this  
+   **Treetop**
+3. In "Hush, Little Baby", Papa promises to buy a baby this songbird  
+   **Mockingbird**
+4. In "Hush, Little Baby", if the mockingbird won't sing, Papa buys this piece of jewelry  
+   **Diamond ring**
+5. This German composer wrote the famous lullaby that begins "Lullaby and goodnight"  
+   **Brahms**
+
+### B10. Multiples
+
+Difficulty: medium
+
+1. Two babies born to the same mother at the same time are called this  
+   **Twins**
+2. Three babies born together are called this  
+   **Triplets**
+3. Four babies born together are called this  
+   **Quadruplets**
+4. Five babies born together are called this  
+   **Quintuplets**
+5. Twins who come from a single egg and look alike are called this  
+   **Identical twins**
+
+### B11. Baby Science
+
+Difficulty: hard
+
+1. Most children have this many baby teeth by age three  
+   **20**
+2. Before birth, a baby floats in this protective fluid  
+   **Amniotic fluid**
+3. This cord connects a baby to its mother before birth  
+   **Umbilical cord**
+4. The soft spot on top of a newborn's head has this name  
+   **Fontanelle**
+5. Babies are born with around 300 bones, but adults have this many after some fuse together  
+   **206**
+
+### B12. Baby Talk Abroad
+
+Difficulty: hard
+
+1. In Italian, a baby is called this  
+   **Bambino**
+2. In German, "Kindergarten" means a garden for these  
+   **Children**
+3. In French, a "berceuse" is this kind of soothing song  
+   **Lullaby**
+4. In Spanish, a "cuna" is the piece of furniture where a baby sleeps, which is this  
+   **Crib**
+5. In Spanish, "abuela" means this family member  
+   **Grandmother**
+
+## Baby shower Final Round clues (5)
+
+1. *Delivery Service:* In folklore, this large wading bird is said to deliver newborn babies to their parents  
+   **Stork**
+2. *Newborn Firsts:* A newborn's first cry helps fill the lungs with this gas from the air  
+   **Oxygen**
+3. *Same Tune:* "Twinkle, Twinkle, Little Star" uses the same tune as this song that teaches the letters  
+   **The alphabet song**
+4. *Baby Animals:* A baby owl is called this  
+   **Owlet**
+5. *Pat-a-Cake:* In the nursery rhyme, you mark the baker's cake with this letter  
+   **B**
 
 ## Wordplay categories: 20 (regular pack)
 

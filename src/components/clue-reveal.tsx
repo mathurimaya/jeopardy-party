@@ -86,6 +86,7 @@ export function ClueReveal({
   buzzers,
   winner,
   animate,
+  imageUrl,
   media,
 }: {
   clueId: string;
@@ -95,6 +96,8 @@ export function ClueReveal({
   buzzers: BuzzerState;
   winner: string | null;
   animate: boolean;
+  /** A short-lived signed link to the clue picture, shown above the text. */
+  imageUrl?: string;
   /** For image and video clues, not built yet. */
   media?: ReactNode;
 }) {
@@ -134,6 +137,15 @@ export function ClueReveal({
           <span className="text-tv-heading leading-none text-golden-orange number-shadow">{value}</span>
         </h2>
         <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-[2vh]">
+          {imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a signed storage link, shown as is
+            <img
+              src={imageUrl}
+              alt=""
+              data-testid="clue-image"
+              className="min-h-0 max-w-full flex-1 rounded-[14px] object-contain"
+            />
+          ) : null}
           {media}
           <p className={`${textSize(text.length)} font-display font-normal tracking-[0.01em] [overflow-wrap:anywhere]`}>
             {text}

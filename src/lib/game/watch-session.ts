@@ -30,6 +30,8 @@ export type WatchEnvironment = {
   fetch: typeof fetch;
   onView: (view: PublicView) => void;
   onCatchUp?: () => void;
+  /** Ask for the on-screen clue's picture link too (the TV only). */
+  images?: boolean;
 };
 
 const TIMEOUT_MS = 8000;
@@ -37,7 +39,7 @@ const TIMEOUT_MS = 8000;
 /** Starts watching; call the returned function to stop. */
 export function watchSession(
   sessionId: string,
-  { supabase, page, network, fetch, onView, onCatchUp }: WatchEnvironment,
+  { supabase, page, network, fetch, onView, onCatchUp, images }: WatchEnvironment,
 ): () => void {
   let active = true;
   let running = false;
@@ -50,7 +52,7 @@ export function watchSession(
     behind = false;
     let shown = false;
     try {
-      const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/view`, {
+      const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/view${images ? "?display=1" : ""}`, {
         cache: "no-store",
         // A request that never answers must not block every later reload.
         signal: AbortSignal.timeout(TIMEOUT_MS),

@@ -9,10 +9,15 @@ vi.mock("@/app/games/[gameId]/edit/actions", () => ({
   updateCategoryTitleAction: vi.fn(),
   updateClueAction: vi.fn(),
   updateFinalRoundAction: vi.fn(),
+  updateGameSettingsAction: vi.fn(),
+  rebuildBoardAction: vi.fn(),
+  uploadClueImageAction: vi.fn(),
+  removeClueImageAction: vi.fn(),
 }));
 
 const { BoardEditor } = await import("@/app/games/[gameId]/edit/board-editor");
 const { CluePanel, SaveStatusLine } = await import("@/app/games/[gameId]/edit/clue-panel");
+const { CluePhoto, photoError } = await import("@/app/games/[gameId]/edit/clue-photo");
 
 const HOSTILE = '<img src=x onerror="alert(1)">';
 
@@ -171,5 +176,106 @@ describe("BoardEditor undo and redo", () => {
     expect(bar).toContain(">Undo</button>");
     expect(bar).toContain(">Redo</button>");
     expect(out.match(/aria-label="(Undo|Redo)"[^>]*disabled=""/g)).toHaveLength(2);
+  });
+});
+
+describe("game page header action row", () => {
+  const renderWithHeader = () =>
+    renderToStaticMarkup(
+      createElement(BoardEditor, {
+        board: board(null, false),
+        header: {
+          title: "Party night",
+          subtitle: "Wednesday · 1 round",
+          settings: true,
+          launch: createElement("button", null, "LaunchMarker"),
+        },
+      }),
+    ).replaceAll("<!-- -->", "");
+
+  it("shows the game name and subtitle, then Saved, Undo, Redo, Settings, Launch in that order", () => {
+    const html = renderWithHeader();
+    expect(html).toContain("Party night");
+    expect(html).toContain("Wednesday · 1 round");
+    const order = ["Saved", "Undo", "Redo", ">Settings<", "LaunchMarker"].map((text) => html.indexOf(text, html.indexOf("Party night")));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).not.toContain("Edit board");
+  });
+
+  it("keeps the plain Edit board title when no header is given", () => {
+    expect(render(board(null, false))).toContain("Edit board");
+  });
+});
+
+describe("clue pictures", () => {
+  const photo = (props: Partial<ComponentProps<typeof CluePhoto>> = {}) =>
+    renderToStaticMarkup(
+      createElement(CluePhoto, { clueId: "a", cell: "Round 1, Films, 200", hasImage: false, ...props }),
+    ).replaceAll("<!-- -->", "");
+
+  it("offers Add photo, limited to the three picture types, when the clue has none", () => {
+    const html = photo();
+    expect(html).toContain("Add photo");
+    expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(html).toContain('name="image"');
+    expect(html).toContain('name="clueId"');
+    expect(html).not.toContain("Remove");
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows the preview with Replace and Remove when it has one", () => {
+    const html = photo({ hasImage: true, imageUrl: "https://example.test/signed?token=x" });
+    expect(html).toContain('<img src="https://example.test/signed?token=x"');
+    expect(html).toContain('alt="Picture for Round 1, Films, 200"');
+    expect(html).toContain("Replace");
+    expect(html).toContain("Remove");
+    expect(html).not.toContain("Add photo");
+  });
+
+  it("still shows the controls, with a note, when the preview link is missing", () => {
+    const html = photo({ hasImage: true, imageUrl: null });
+    expect(html).not.toContain("<img");
+    expect(html).toContain("preview isn&#x27;t available");
+    expect(html).toContain("Remove");
+  });
+
+  it("turns a refusal or sign-out into a message", () => {
+    expect(photoError({ status: "idle" })).toBeNull();
+    expect(photoError({ status: "saved" })).toBeNull();
+    expect(photoError({ status: "signed_out" })).toContain("signed out");
+    expect(
+      photoError({ status: "error", reason: "invalid", field: "image", message: "That picture is too big. Use one under 2 MB." }),
+    ).toBe("That picture is too big. Use one under 2 MB.");
+  });
+
+  it("puts the photo slot in the clue panel after the answer", () => {
+    const html = renderToStaticMarkup(
+      createElement(CluePanel, {
+        cell: "c",
+        clueText: "A clue",
+        answer: "An answer",
+        view: { status: "idle", error: null },
+        onChange: () => {},
+        onFlush: () => {},
+        onClose: () => {},
+        photo: createElement("div", { id: "slot" }),
+        doubleEureka: createElement("div", { id: "eureka" }),
+      }),
+    );
+    expect(html.indexOf("An answer")).toBeLessThan(html.indexOf('id="slot"'));
+    expect(html.indexOf('id="slot"')).toBeLessThan(html.indexOf('id="eureka"'));
+  });
+
+  it("marks a grid cell that has a picture without hiding its value", () => {
+    const withImage = board(null, false);
+    const cat = withImage.rounds[0].categories[0]!;
+    cat.clues[0] = { ...cat.clues[0]!, has_image: true, image_url: "https://example.test/x" };
+    const html = render(withImage);
+    expect(html).toContain("data-clue-image");
+    expect(html).toContain("Has a picture");
+    expect(html).toContain("$200");
+    expect(html).not.toContain("https://example.test/x");
+    expect(render(board(null, false))).not.toContain("data-clue-image");
   });
 });

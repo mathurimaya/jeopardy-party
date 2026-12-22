@@ -23,7 +23,7 @@ describe("validateNewGame", () => {
     });
   });
 
-  it.each(["regular", "christmas", "mixed"])("accepts the %s clue pack", (pack) => {
+  it.each(["regular", "christmas", "baby-shower", "mixed"])("accepts the %s clue pack", (pack) => {
     expect(validateNewGame(form({ ...valid, pack }))).toMatchObject({ ok: true, input: { pack } });
   });
 
@@ -161,6 +161,15 @@ describe("createGame", () => {
     const used = board.rounds.flatMap((r) => r.categories.map((c) => c.title));
     expect(used).toHaveLength(12);
     expect(used.every((title) => titles.has(title))).toBe(true);
+  });
+
+  it.each(["regular", "christmas", "baby-shower", "mixed"] as const)("creates a game with the %s theme", async (pack) => {
+    const rpc = vi.fn().mockResolvedValue({ data: "game-t", error: null });
+    const result = await createGame({ rpc } as never, { ...input, pack }, createSeededRandom(3));
+    expect(result).toEqual({ ok: true, gameId: "game-t" });
+    const board = rpc.mock.calls[0][1].p_board as { rounds: { categories: { title: string }[] }[] };
+    const titles = new Set(getStarterBank(pack).categories.map((c) => c.title));
+    expect(board.rounds.flatMap((r) => r.categories).every((c) => titles.has(c.title))).toBe(true);
   });
 
   it("passes the chosen difficulty to the board: an Easy game uses every easy category first", async () => {

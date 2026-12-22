@@ -69,3 +69,9 @@ export function wagerError(
   }
   return "That didn't get through. Try again.";
 }
+
+/** Shown on the phone join and waiting screens so nobody closes the page by mistake. */
+export const KEEP_TAB_OPEN_TIP = "Keep this tab open: closing it takes you out of the game.";
+
+/** Shown on the phone join screen: how long player names are kept. */
+export const RETENTION_NOTE = "Player names are deleted 30 days after the game ends.";

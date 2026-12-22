@@ -87,6 +87,12 @@ export type ClueState = {
   readonly clueText: string;
   readonly answer: string;
   readonly isDoubleEureka: boolean;
+  /**
+   * Storage path of the clue picture, or null. Server-side only: projectState
+   * never returns it, the TV gets a short-lived signed link instead. Sessions
+   * launched before pictures existed have no value (read as null).
+   */
+  readonly imagePath?: string | null;
   readonly played: boolean;
 };
 
@@ -314,6 +320,7 @@ export function createInitialState({
       clueText: clue.clue_text,
       answer: clue.answer,
       isDoubleEureka: clue.is_double_eureka,
+      imagePath: clue.image_path ?? null,
       played: false,
     });
   }

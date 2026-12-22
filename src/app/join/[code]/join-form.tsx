@@ -4,6 +4,8 @@ import { useActionState, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { phoneInputClass } from "@/components/ui/input";
 import { MAX_DISPLAY_NAME_LENGTH, randomFunName } from "@/lib/game/names";
+import { KeepOpenTip } from "@/components/player/keep-open-tip";
+import { RetentionNote } from "@/components/player/retention-note";
 import { JOIN_ALERT_CLASS } from "../join-screen";
 import { JOIN_ERRORS } from "../messages";
 import { joinGame, type JoinState } from "./actions";
@@ -60,6 +62,8 @@ export function JoinForm({ code, gameTitle, notice }: { code: string; gameTitle:
       <Button type="submit" size="phone" className="w-full" disabled={pending}>
         {pending ? "Joining…" : "Join"}
       </Button>
+      <KeepOpenTip />
+      <RetentionNote />
     </form>
   );
 }

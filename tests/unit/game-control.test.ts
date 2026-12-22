@@ -55,6 +55,8 @@ function emptyLobby(): GameState {
       clue_text: "clue",
       answer: "answer",
       is_double_eureka: false,
+      image_path: null,
+      video_path: null,
       created_at: STAMP,
       updated_at: STAMP,
     })),

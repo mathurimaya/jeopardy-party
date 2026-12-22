@@ -4,16 +4,9 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/input";
 import { GAME_NAME_MAX_LENGTH } from "@/lib/games/limits";
-import { DEFAULT_GAME_DIFFICULTY, GAME_DIFFICULTIES, type GameDifficulty } from "@/lib/game/rules";
-import { CLUE_PACKS, DEFAULT_CLUE_PACK } from "@/lib/starter-bank/packs";
-import { createGameAction, type NewGameState } from "./actions";
-
-const DIFFICULTY_LABELS: Readonly<Record<GameDifficulty, string>> = {
-  mixed: "Mixed",
-  easy: "Easy",
-  medium: "Medium",
-  hard: "Hard",
-};
+import { BoardChoices } from "./board-choices";
+import { createAnyGameAction, type NewGameState } from "./actions";
+import { CUSTOM_THEME } from "./theme-choice";
 
 const initialState: NewGameState = { status: "idle" };
 
@@ -25,18 +18,22 @@ function localToday(): string {
 }
 
 export function NewGameForm({ requestId }: { requestId: string }) {
-  const [state, formAction, pending] = useActionState(createGameAction, initialState);
+  const [state, formAction, pending] = useActionState(createAnyGameAction, initialState);
   const errors = state.status === "invalid" ? state.errors : {};
   const values = state.status === "invalid" ? state.values : undefined;
   // Tracks what the host picked, for the past-date note (the field itself stays uncontrolled).
   const [date, setDate] = useState("");
   const isPast = date !== "" && date < localToday();
+  // Which theme card is picked, so the button can say what the wait is for.
+  const [writing, setWriting] = useState(false);
+  const customError = values?.pack === CUSTOM_THEME && Boolean(errors.form);
 
   // The key resets the uncontrolled fields to the values echoed back after an error.
   return (
     <form
       key={state.status === "invalid" ? JSON.stringify(state.values) : "new"}
       action={formAction}
+      onSubmit={(event) => setWriting(new FormData(event.currentTarget).get("pack") === CUSTOM_THEME)}
       className="space-y-6 text-left"
       noValidate
     >
@@ -93,74 +90,7 @@ export function NewGameForm({ requestId }: { requestId: string }) {
         )}
       </div>
 
-      <fieldset className="space-y-2" aria-describedby={errors.rounds ? "rounds-error" : undefined}>
-        <legend className="text-sm text-text-soft">Rounds</legend>
-        <div className="flex gap-6">
-          {["1", "2"].map((rounds) => (
-            <label key={rounds} className="flex items-center gap-2 text-lg">
-              <input type="radio" name="rounds" className="accent-bright-amber" value={rounds} defaultChecked={(values?.rounds ?? "2") === rounds} />
-              {rounds === "1" ? "1 round" : "2 rounds"}
-            </label>
-          ))}
-        </div>
-        {errors.rounds && (
-          <p id="rounds-error" role="alert" className="text-sm text-bright-amber">
-            {errors.rounds}
-          </p>
-        )}
-      </fieldset>
-
-      <fieldset className="space-y-2" aria-describedby={errors.pack ? "pack-error" : undefined}>
-        <legend className="text-sm text-text-soft">Clues</legend>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {CLUE_PACKS.map((pack) => (
-            <label key={pack.id} className="flex items-center gap-2 text-lg">
-              <input
-                type="radio"
-                name="pack"
-                className="accent-bright-amber"
-                value={pack.id}
-                defaultChecked={(values?.pack ?? DEFAULT_CLUE_PACK) === pack.id}
-              />
-              {pack.label}
-            </label>
-          ))}
-        </div>
-        {errors.pack && (
-          <p id="pack-error" role="alert" className="text-sm text-bright-amber">
-            {errors.pack}
-          </p>
-        )}
-      </fieldset>
-
-      <fieldset className="space-y-2" aria-describedby={errors.difficulty ? "difficulty-error" : "difficulty-hint"}>
-        <legend className="text-sm text-text-soft">Difficulty</legend>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {GAME_DIFFICULTIES.map((difficulty) => (
-            <label
-              key={difficulty}
-              className="flex cursor-pointer items-center gap-2 rounded-card bg-blue-card px-4 py-3 text-lg font-medium outline-2 outline-transparent has-checked:outline-bright-amber has-focus-visible:outline-offset-2 has-focus-visible:outline-bright-amber"
-            >
-              <input
-                type="radio"
-                name="difficulty"
-                className="accent-bright-amber"
-                value={difficulty}
-                defaultChecked={(values?.difficulty ?? DEFAULT_GAME_DIFFICULTY) === difficulty}
-              />
-              {DIFFICULTY_LABELS[difficulty]}
-            </label>
-          ))}
-        </div>
-        <p id="difficulty-hint" className="text-sm text-text-soft">
-          Categories match this level when there are enough; otherwise the nearest levels fill in.
-        </p>
-        {errors.difficulty && (
-          <p id="difficulty-error" role="alert" className="text-sm text-bright-amber">
-            {errors.difficulty}
-          </p>
-        )}
-      </fieldset>
+      <BoardChoices values={values} errors={errors} allowCustomTheme />
 
       <label className="flex items-center gap-3 text-lg">
         <input type="checkbox" name="finalRound" className="accent-bright-amber" defaultChecked={values?.finalRound ?? true} />
@@ -168,14 +98,20 @@ export function NewGameForm({ requestId }: { requestId: string }) {
       </label>
 
       {errors.form && (
-        <p role="alert" className="text-sm text-bright-amber">
+        <p role="alert" className={customError ? "text-sm text-berry-lipstick" : "text-sm text-bright-amber"}>
           {errors.form}
+          {customError && " Try again, or pick one of the listed themes."}
         </p>
       )}
 
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Creating…" : "Create game"}
+      <Button type="submit" disabled={pending} aria-disabled={pending} className="w-full">
+        {pending ? (writing ? "Writing your board…" : "Creating…") : "Create game"}
       </Button>
+      {pending && writing && (
+        <p role="status" className="text-center text-sm text-text-soft">
+          This can take up to a minute. Keep this page open.
+        </p>
+      )}
     </form>
   );
 }

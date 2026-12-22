@@ -55,7 +55,7 @@ function lobby(): GameState {
   const clues = categories.flatMap((category) =>
     ([0, 1, 2, 3, 4] as const).map((row) => ({
       id: `${category.id}-${row}`, category_id: category.id, row, value: 100, clue_text: "clue",
-      answer: "secret answer", is_double_eureka: false, created_at: "", updated_at: "",
+      answer: "secret answer", is_double_eureka: false, image_path: null, video_path: null, created_at: "", updated_at: "",
     })),
   );
   const result = createInitialState({

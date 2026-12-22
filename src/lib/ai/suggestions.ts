@@ -75,12 +75,12 @@ const UNREADABLE: SuggestionFailure = {
 };
 
 /** The host's text, fenced off so it can't close the data section early. */
-function dataSection(data: Record<string, unknown>): string {
+export function dataSection(data: Record<string, unknown>): string {
   return `<data>\n${JSON.stringify(data).replaceAll("<", "\\u003c")}\n</data>`;
 }
 
 /** The JSON object in the reply, ignoring any prose or code fence around it. */
-function parseObject(text: string): Record<string, unknown> | null {
+export function parseObject(text: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -92,13 +92,13 @@ function parseObject(text: string): Record<string, unknown> | null {
 }
 
 /** The trimmed text, or null if it is missing, empty or too long. */
-function usableText(raw: unknown, max: number): string | null {
+export function usableText(raw: unknown, max: number): string | null {
   const result = validateText(raw, max, "suggestion", "Suggestion");
   return result.ok && result.value ? result.value : null;
 }
 
 /** The pairs that fit on the board. The rest are dropped. */
-function usablePairs(raw: unknown): ClueSuggestion[] {
+export function usablePairs(raw: unknown): ClueSuggestion[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item: { clueText?: unknown; answer?: unknown } | null) => {
     const clueText = usableText(item?.clueText, CLUE_TEXT_MAX_LENGTH);
@@ -126,7 +126,7 @@ export async function suggestClueAlternatives(
   return suggestions.length > 0 ? { ok: true, suggestions } : UNREADABLE;
 }
 
-const comparable = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
+export const comparable = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** A new category title with exactly five clues, easiest first. */
 export async function suggestReplacementCategory(

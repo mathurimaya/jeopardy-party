@@ -20,20 +20,23 @@ vi.mock("@/lib/board/load", () => ({ loadBoard: (...args: unknown[]) => loadBoar
 vi.mock("@/lib/game/launch-game", () => ({ findActiveSession: (...args: unknown[]) => findActiveSession(...args) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/app/games/[gameId]/edit/board-editor", () => ({ BoardEditor: () => createElement("div", null, "EDITOR") }));
+vi.mock("@/app/games/[gameId]/launch-button", () => ({ LaunchButton: () => null }));
 
 async function renderPage(): Promise<string> {
-  const { default: EditBoardPage } = await import("@/app/games/[gameId]/edit/page");
-  const suspense = EditBoardPage({ params: Promise.resolve({ gameId: "abc" }) }) as ReactElement<{ children: ReactElement }>;
+  const { default: GamePage } = await import("@/app/games/[gameId]/page");
+  const suspense = GamePage({ params: Promise.resolve({ gameId: "abc" }) }) as ReactElement<{ children: ReactElement }>;
   const inner = suspense.props.children as ReactElement<unknown> & { type: (p: unknown) => Promise<ReactElement> };
   const tree = await inner.type(inner.props);
   return renderToStaticMarkup(tree);
 }
 
-describe("edit page live gate", () => {
+describe("game page live gate", () => {
   beforeEach(() => {
     findActiveSession.mockReset();
     loadBoard.mockReset();
-    loadBoard.mockResolvedValue({ game: { id: "abc", name: "Night" } });
+    loadBoard.mockResolvedValue({
+      game: { id: "abc", name: "Night", scheduled_date: "2099-01-02", round_count: 2, final_round_enabled: true },
+    });
   });
 
   it("shows the live message and no editor while a session is unended", async () => {
@@ -42,6 +45,11 @@ describe("edit page live gate", () => {
     expect(html).toContain("This game is live. End the game to edit it.");
     expect(html).toContain('href="/games/abc/control"');
     expect(html).not.toContain("EDITOR");
+  });
+
+  it("404s for a game that is not found or not the host's own", async () => {
+    loadBoard.mockResolvedValue(null);
+    await expect(renderPage()).rejects.toThrow("notFound");
   });
 
   it("shows the editor once no session is active", async () => {

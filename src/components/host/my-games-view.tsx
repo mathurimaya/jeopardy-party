@@ -76,7 +76,7 @@ function GameList({ games }: { games: GameListEntry[] | null }) {
             {game.live && <Pill tone="live">Live</Pill>}
             <LaunchButton gameId={game.id} gameName={game.name} />
             <Link
-              href={`/games/${game.id}/edit`}
+              href={`/games/${game.id}`}
               aria-describedby={`game-name-${game.id}`}
               className={buttonClass("secondary", "sm")}
             >

@@ -36,6 +36,8 @@ const clue = {
   clue_text: "A clue",
   answer: "An answer",
   is_double_eureka: true,
+  image_path: null,
+  video_path: null,
   ...timestamps,
 } satisfies GameClueRow;
 

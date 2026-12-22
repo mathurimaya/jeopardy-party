@@ -9,7 +9,35 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, GameFinalRoundRow, SessionFinalEntryRow } from "@/lib/types/db";
 import type { GameState } from "./engine";
+import { CLUE_MEDIA_BUCKET } from "@/lib/board/media";
+import { onScreenClue } from "./projection";
 import { supabaseSessionRepo } from "./store";
+
+/** How long the host's picture link works. Every reload mints a fresh one. */
+export const HOST_CLUE_IMAGE_LINK_SECONDS = 5 * 60;
+
+/**
+ * A signed link to the picture of the clue on screen, made with the host's own
+ * (row-level security) client so only the game's owner can ever get one. A
+ * failure, or a picture the owner cannot read, just means no thumbnail.
+ */
+async function signHostClueImage(
+  supabase: SupabaseClient<Database>,
+  state: GameState,
+): Promise<string | undefined> {
+  const path = onScreenClue(state)?.imagePath;
+  if (!path) return undefined;
+  try {
+    const { data, error } = await supabase.storage
+      .from(CLUE_MEDIA_BUCKET)
+      .createSignedUrl(path, HOST_CLUE_IMAGE_LINK_SECONDS);
+    if (error) throw error;
+    return data?.signedUrl || undefined;
+  } catch (error) {
+    console.error("[clue-media]", error instanceof Error ? error.message : (error as { message?: string }).message);
+    return undefined;
+  }
+}
 
 export type HostView = {
   sessionId: string;
@@ -18,6 +46,8 @@ export type HostView = {
   /** The server's clock when this was loaded, for the Final Round countdown. */
   serverNow: number;
   state: GameState;
+  /** A short-lived link to the on-screen clue's picture, for the host only. */
+  clueImageUrl?: string;
   /** True once the host has ended the session. */
   ended: boolean;
   finalRound: Pick<GameFinalRoundRow, "category" | "clue_text" | "answer"> | null;
@@ -49,6 +79,7 @@ export async function loadHostView(
     version: session.version,
     serverNow: Date.now(),
     state: session.state,
+    clueImageUrl: await signHostClueImage(supabase, session.state),
     ended: session.status === "ended",
     finalRound: finalRound ?? null,
     finalEntries: entries ?? [],

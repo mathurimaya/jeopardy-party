@@ -174,6 +174,7 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           value={clue.value}
           clueText={clue.clueText}
           answer={clue.answer}
+          imageUrl={view.clueImageUrl}
           doubleEureka={doubleEurekaStep(state)}
           players={players}
           buzzWinner={winner?.name ?? null}

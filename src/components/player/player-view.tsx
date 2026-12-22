@@ -1,6 +1,7 @@
 /** What a joined player's phone shows for each phase. No hooks: PlayerShell feeds it. */
 import type { ReactNode } from "react";
 import { HowToPlay } from "@/components/how-to-play";
+import { KeepOpenTip } from "@/components/player/keep-open-tip";
 import { PhoneTopBar } from "@/components/player/phone-frame";
 import { Pill, type PillTone } from "@/components/ui/button";
 import { isFinalPhase, type Phase } from "@/lib/game/engine";
@@ -151,14 +152,17 @@ export function PlayerView({
       ) : (
         <>
           {screen === "waiting" && (
-            <div role="status" className="my-auto space-y-2">
-              <h1 className="font-display text-phone-heading text-bright-amber">You&apos;re in!</h1>
-              <p className="text-phone-body">Waiting for host…</p>
+            <div className="my-auto space-y-5">
+              <div role="status" className="space-y-2">
+                <h1 className="font-display text-phone-heading text-bright-amber">You&apos;re in!</h1>
+                <p className="text-phone-body">Waiting for host…</p>
+              </div>
+              <KeepOpenTip />
             </div>
           )}
           {screen === "how_to_play" && (
             <div className="my-auto">
-              <HowToPlay size="phone" />
+              <HowToPlay size="phone" finalRound={view.finalRoundEnabled} />
             </div>
           )}
           {(screen === "round" || screen === "final") && (

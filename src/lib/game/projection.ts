@@ -54,7 +54,14 @@ export type PublicView = {
   /** The current round's board. Empty until the board has been shown. */
   board: PublicCategory[];
   /** Text of the clue on screen only, never its answer. */
-  currentClue: { clueId: string; category: string; value: number; text: string } | null;
+  currentClue: {
+    clueId: string;
+    category: string;
+    value: number;
+    text: string;
+    /** A short-lived signed link, only while this clue is on screen and only when the viewer asked for pictures (the TV). Never a storage path. */
+    imageUrl?: string;
+  } | null;
   buzz: { playerId: string; name: string } | null;
   lockedOutPlayerIds: string[];
   /**
@@ -96,6 +103,8 @@ export type ProjectionContext = {
   finalCategory?: string | null;
   finalEntries?: readonly FinalProgress[];
   finalClue?: string | null;
+  /** A signed link to the on-screen clue's picture, already minted by the server. */
+  clueImageUrl?: string | null;
   now?: number;
   /** The typed answer of the player being revealed. */
   revealedAnswer?: { playerId: string; answer: string } | null;
@@ -122,13 +131,16 @@ function revealOf(state: GameState, context: ProjectionContext): PublicReveal | 
   };
 }
 
+/** The clue the room is looking at. A Double Eureka! clue stays hidden until the wager is in. */
+export function onScreenClue(state: GameState) {
+  return state.phase === "double_eureka_wager"
+    ? undefined
+    : state.clues.find((clue) => clue.id === state.activeClueId);
+}
+
 export function projectState(state: GameState, context: ProjectionContext): PublicView {
   const hideBoard = state.phase === "lobby" || state.phase === "how_to_play";
-  // A Double Eureka! clue stays hidden until the wager is in.
-  const active =
-    state.phase === "double_eureka_wager"
-      ? undefined
-      : state.clues.find((clue) => clue.id === state.activeClueId);
+  const active = onScreenClue(state);
   const winner = state.players.find((player) => player.id === state.buzz?.playerId);
   const players = state.players.filter((player) => !player.removed);
   const inFinal =
@@ -161,6 +173,7 @@ export function projectState(state: GameState, context: ProjectionContext): Publ
           category: state.categories.find((c) => c.id === active.categoryId)?.title ?? "",
           value: active.value,
           text: active.clueText,
+          ...(context.clueImageUrl ? { imageUrl: context.clueImageUrl } : {}),
         }
       : null,
     buzz: winner ? { playerId: winner.id, name: winner.name } : null,

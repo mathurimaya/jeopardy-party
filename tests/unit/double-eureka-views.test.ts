@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/session", () => ({ getSignedInHost: async () => ({ id: "host
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/app/games/[gameId]/launch-button", () => ({ LaunchButton: () => null }));
 const loadBoard = vi.fn();
 vi.mock("@/lib/board/load", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/board/load")>()),
@@ -27,7 +28,7 @@ vi.mock("@/lib/board/load", async (importOriginal) => ({
 }));
 
 const { DoubleEurekaToggle } = await import("@/app/games/[gameId]/edit/double-eureka-toggle");
-const { default: EditBoardPage } = await import("@/app/games/[gameId]/edit/page");
+const { default: GamePage } = await import("@/app/games/[gameId]/page");
 
 const toggle = (isOn: boolean, roundFull = false) =>
   renderToStaticMarkup(
@@ -83,12 +84,18 @@ describe("the editor", () => {
 
   async function page(rounds: Board["rounds"]): Promise<string> {
     loadBoard.mockResolvedValue({
-      game: { id: "g1", name: "Party", round_count: rounds.length, final_round_enabled: false },
+      game: {
+        id: "g1",
+        name: "Party",
+        scheduled_date: "2099-01-02",
+        round_count: rounds.length,
+        final_round_enabled: false,
+      },
       rounds,
       finalRound: null,
     });
     const stream = await renderToReadableStream(
-      createElement(EditBoardPage, { params: Promise.resolve({ gameId: "g1" }) }),
+      createElement(GamePage, { params: Promise.resolve({ gameId: "g1" }) }),
     );
     await stream.allReady;
     // React separates adjacent text with comments.

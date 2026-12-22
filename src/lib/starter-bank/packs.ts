@@ -2,19 +2,21 @@
  * Clue packs: which part of the starter bank a new game's board is filled from.
  * Pass the result of getStarterBank() to generateBoard().
  */
+import { BABY_SHOWER_BANK } from "./baby-shower";
 import { STARTER_BANK } from "./categories";
 import { CHRISTMAS_BANK } from "./christmas";
 import type { StarterBank } from "./types";
 import { WORDPLAY_CATEGORIES } from "./wordplay";
 
-export type CluePack = "regular" | "christmas" | "mixed";
+export type CluePack = "regular" | "christmas" | "baby-shower" | "mixed";
 
-/** The packs a host can choose from, in the order they are offered, with labels. */
-export const CLUE_PACKS: readonly { readonly id: CluePack; readonly label: string }[] = [
-  { id: "regular", label: "Regular" },
-  { id: "christmas", label: "Christmas" },
-  { id: "mixed", label: "Mixed (regular and Christmas)" },
-];
+/** A theme: one choice in the New game / New board pack list. */
+export type Theme = {
+  readonly id: CluePack;
+  readonly label: string;
+  readonly description: string;
+  readonly bank: StarterBank;
+};
 
 export const DEFAULT_CLUE_PACK: CluePack = "regular";
 
@@ -29,18 +31,26 @@ const MIXED_BANK: StarterBank = {
   finalClues: [...REGULAR_BANK.finalClues, ...CHRISTMAS_BANK.finalClues],
 };
 
-const BANKS: Readonly<Record<CluePack, StarterBank>> = {
-  regular: REGULAR_BANK,
-  christmas: CHRISTMAS_BANK,
-  mixed: MIXED_BANK,
-};
+/** The theme registry, in the order themes are offered. Add a theme here. */
+export const THEMES: readonly Theme[] = [
+  { id: "regular", label: "Regular", description: "General knowledge and wordplay clues.", bank: REGULAR_BANK },
+  { id: "christmas", label: "Christmas", description: "Christmas clues only.", bank: CHRISTMAS_BANK },
+  { id: "baby-shower", label: "Baby shower", description: "Baby shower clues only.", bank: BABY_SHOWER_BANK },
+  { id: "mixed", label: "Mixed (regular and Christmas)", description: "Regular and Christmas clues together.", bank: MIXED_BANK },
+];
 
-/** Narrows untrusted input (such as a form field) to a known pack. */
+/** The packs a host can choose from, in the order they are offered, with labels. */
+export const CLUE_PACKS: readonly { readonly id: CluePack; readonly label: string; readonly description: string }[] =
+  THEMES.map(({ id, label, description }) => ({ id, label, description }));
+
+/** Narrows untrusted input (such as a form field) to a known theme id. */
 export function isCluePack(value: unknown): value is CluePack {
-  return typeof value === "string" && Object.hasOwn(BANKS, value);
+  return typeof value === "string" && THEMES.some((theme) => theme.id === value);
 }
 
-/** The bank for a pack. */
+/** The bank for a theme. */
 export function getStarterBank(pack: CluePack): StarterBank {
-  return BANKS[pack];
+  const theme = THEMES.find((t) => t.id === pack);
+  if (!theme) throw new Error(`Unknown theme: ${String(pack)}`);
+  return theme.bank;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createAutosaveStore, saveWith, type AutosaveStore, type Draft, type SaveView } from "@/lib/board/autosave";
 import { createHistory, type History } from "@/lib/board/history";
 import { attachUndoKeys } from "@/lib/board/undo-keys";
@@ -9,27 +9,33 @@ import { ANSWER_MAX_LENGTH, CATEGORY_TITLE_MAX_LENGTH, CLUE_TEXT_MAX_LENGTH, CLU
 import type { Board, BoardCategory, BoardClue, BoardRound } from "@/lib/board/load";
 import { DOUBLE_EUREKA_COUNTS } from "@/lib/game/rules";
 import { EditorSidePanel, PANEL_TRIGGER_ATTR } from "@/components/host/editor-side-panel";
+import { Button } from "@/components/ui/button";
 import { formatValue } from "@/lib/games/format";
 import { replaceCategoryAction, setDoubleEurekaAction, updateClueAction, updateFinalRoundAction } from "./actions";
 import { createAiStore, isBusy, postSuggestion, type AiStore } from "./ai-requests";
 import { AiSuggestions } from "./ai-suggestions";
 import { CategoryPanel, mayLeave, saveCategoryDraft, type CategoryText } from "./category-panel";
 import { CluePanel, Field, SaveStatusLine } from "./clue-panel";
+import { NewBoardDialog } from "./new-board-dialog";
+import { saveSettings, SettingsPanel, settingsDraft } from "./settings-panel";
 import { stepName, UndoRedo } from "./undo-redo";
+import { CluePhoto } from "./clue-photo";
+import { ClueVideo } from "./clue-video";
 import { DoubleEurekaToggle } from "./double-eureka-toggle";
 import { applyCategory, applyDoubleEureka, applyFields } from "./history-steps";
 
 // Not load.ts's CLUE_ROWS: that file reads the database, so only its types come here.
 const ROWS = Array.from({ length: CLUES_PER_CATEGORY }, (_, row) => row);
 
-/** The category or clue whose panel is open. */
-type Selection = { kind: "category" | "clue"; id: string } | null;
+/** The category, clue or game settings whose panel is open. */
+type Selection = { kind: "category" | "clue" | "settings"; id: string } | null;
 
 const categoryKey = (id: string) => `category:${id}`;
 const clueKey = (id: string) => `clue:${id}`;
 /** The panel's own AI-fill entry. */
 const fillKey = (id: string) => `categoryfill:${id}`;
 const finalKey = (gameId: string) => `final:${gameId}`;
+const settingsKey = (gameId: string) => `settings:${gameId}`;
 
 const categoryDraft = (category: BoardCategory) => ({ title: category.title });
 const clueDraft = (clue: BoardClue) => ({ clueText: clue.clue_text, answer: clue.answer });
@@ -38,6 +44,15 @@ const finalDraft = (final: NonNullable<Board["finalRound"]>) => ({
   clueText: final.clue_text,
   answer: final.answer,
 });
+
+/** What the game page puts into the editor's sticky bar. */
+export type EditorHeader = {
+  title: string;
+  subtitle?: ReactNode;
+  /** Show the Settings button, which opens the Settings panel. */
+  settings?: boolean;
+  launch?: ReactNode;
+};
 
 /** What the editor hands to whatever shows undo and redo (W70's buttons and shortcuts). */
 export type BoardHistoryControls = {
@@ -116,9 +131,31 @@ function ClueCell({
         <span className="line-clamp-3 text-[0.8125rem] leading-[1.3] break-words">{clueText}</span>
         {/* The answer is for screen readers here: the tile stays a quick look at the clue. */}
         <span className="sr-only">Answer: {answer}</span>
-        {clue.is_double_eureka && (
-          <span data-double-eureka className="mt-auto rounded-full bg-celebration px-2 py-[3px] font-display text-xs leading-none font-normal text-bright-amber">
-            Double Eureka!
+        {(clue.has_image || clue.has_video || clue.is_double_eureka) && (
+          <span className="mt-auto flex flex-wrap items-center gap-1.5">
+            {clue.has_image && (
+              <span
+                data-clue-image
+                className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
+              >
+                <span aria-hidden>Photo</span>
+                <span className="sr-only">Has a picture</span>
+              </span>
+            )}
+            {clue.has_video && (
+              <span
+                data-clue-video
+                className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
+              >
+                <span aria-hidden>Video</span>
+                <span className="sr-only">Has a video</span>
+              </span>
+            )}
+            {clue.is_double_eureka && (
+              <span data-double-eureka className="rounded-full bg-celebration px-2 py-[3px] font-display text-xs leading-none font-normal text-bright-amber">
+                Double Eureka!
+              </span>
+            )}
           </span>
         )}
       </button>
@@ -272,8 +309,15 @@ function FinalRoundCard({
 export function BoardEditor({
   board,
   historyRef,
+  header,
 }: {
   board: Board;
+  /**
+   * The game page's header: title and subtitle on the left; Settings and Launch
+   * after Saved, Undo and Redo on the right. Without it the bar keeps its plain
+   * "Edit board" title (the dev preview).
+   */
+  header?: EditorHeader;
   /** Filled with the undo and redo controls once the editor is showing. */
   historyRef?: RefObject<BoardHistoryControls | null>;
 }) {
@@ -292,6 +336,8 @@ export function BoardEditor({
     return { get: () => current, set: (next: Board) => void (current = next) };
   });
   const [selection, setSelection] = useState<Selection>(null);
+  /** The "New board..." confirm dialog. */
+  const [newBoardOpen, setNewBoardOpen] = useState(false);
   /** The tile or button that opened the panel, for focus to return to. */
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -307,6 +353,7 @@ export function BoardEditor({
       }
     }
     if (board.finalRound) store.sync(finalKey(board.game.id), finalDraft(board.finalRound));
+    store.sync(settingsKey(board.game.id), settingsDraft(board.game));
   }, [store, board, latest]);
 
   useEffect(() => {
@@ -452,6 +499,21 @@ export function BoardEditor({
     return true;
   }
 
+  /** Saves pending edits first, so nothing is still on its way when the board is replaced. */
+  async function openNewBoard() {
+    store.flushAll();
+    await store.whenIdle();
+    setNewBoardOpen(true);
+  }
+
+  /** The board was rebuilt: every old category and clue is gone, so the panel and its drafts go too. */
+  function newBoardDone() {
+    categoryDirty.current = false;
+    setHistoryError(null);
+    setNewBoardOpen(false);
+    setSelection(null);
+  }
+
   /** Closes the panel; focus goes back to what opened it unless the user moved on. */
   function closePanel(restoreFocus: boolean) {
     const trigger = triggerRef.current;
@@ -593,6 +655,8 @@ export function BoardEditor({
               }}
               onFlush={() => store.flush(key)}
               onClose={() => closePanel(true)}
+              photo={<CluePhoto clueId={clue.id} cell={cell} hasImage={clue.has_image === true} imageUrl={clue.image_url} />}
+              video={<ClueVideo clueId={clue.id} cell={cell} hasVideo={clue.has_video === true} videoUrl={clue.video_url} />}
               doubleEureka={
                 <DoubleEurekaToggle
                   clueId={clue.id}
@@ -628,8 +692,31 @@ export function BoardEditor({
     return null;
   }
 
-  // One panel at a time: the clue or category editor takes the one slot.
-  const panel = cluePanel() ?? categoryPanel();
+  /** The panel content for Settings: name, date, Final Round and the board facts. Not part of the undo history. */
+  function settingsPanel() {
+    if (selection?.kind !== "settings") return null;
+    const key = settingsKey(game.id);
+    const server = settingsDraft(game);
+    return {
+      label: "Settings",
+      content: (
+        <SettingsPanel
+          key="settings"
+          values={store.values(key, server) as ReturnType<typeof settingsDraft>}
+          roundCount={game.round_count}
+          view={store.view(key)}
+          onChange={(field, value) => store.edit(key, server, saveSettings(game.id), field, value)}
+          onFlush={() => store.flush(key)}
+          onNewBoard={() => void openNewBoard()}
+          onClose={() => closePanel(true)}
+        />
+      ),
+    };
+  }
+
+  // One panel at a time: the clue or category editor, or Settings, takes the one slot.
+  const panel = cluePanel() ?? categoryPanel() ?? settingsPanel();
+  const settingsOpen = selection?.kind === "settings";
 
   // One status for the header: an undo that failed, then the auto-save's own, with an undo under way as "Saving…".
   const summary = store.summary();
@@ -646,13 +733,22 @@ export function BoardEditor({
     <div className="mx-auto flex w-full max-w-[1600px] items-start gap-7 px-6 py-6 sm:px-10">
       {/* With the panel open the board narrows and sits to its left; closed, it takes the full width. */}
       <div className="min-w-0 flex-1 space-y-6">
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-regal-navy py-2">
-          <h1 className="font-display text-host-panel-heading font-normal tracking-[0.02em]">Edit board</h1>
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <div className="sticky top-0 z-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 bg-regal-navy py-2">
+          {header ? (
+            <div className="min-w-0 space-y-1">
+              <h1 className="font-display text-host-title leading-[1.05] font-normal tracking-[0.01em] break-words">
+                {header.title}
+              </h1>
+              {header.subtitle && <p className="text-host-body text-text-soft">{header.subtitle}</p>}
+            </div>
+          ) : (
+            <h1 className="font-display text-host-panel-heading font-normal tracking-[0.02em]">Edit board</h1>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
             <SaveStatusLine
               view={status}
               onRetry={historyError === null ? () => store.flushAll() : undefined}
-              idle="Changes save automatically."
+              idle={header ? "Saved" : "Changes save automatically."}
             />
             <UndoRedo
               canUndo={history.canUndo()}
@@ -664,6 +760,22 @@ export function BoardEditor({
               onRedo={() => void move("redo")}
               announcement={announcement}
             />
+            {header?.settings && (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-expanded={settingsOpen}
+                className={settingsOpen ? "!bg-french-blue" : ""}
+                {...TRIGGER}
+                onClick={(event) => {
+                  if (settingsOpen) closePanel(true);
+                  else select({ kind: "settings", id: game.id }, event.currentTarget);
+                }}
+              >
+                Settings
+              </Button>
+            )}
+            {header?.launch}
           </div>
         </div>
 
@@ -692,6 +804,16 @@ export function BoardEditor({
         <EditorSidePanel label={panel.label} onClose={closePanel}>
           {panel.content}
         </EditorSidePanel>
+      )}
+
+      {newBoardOpen && (
+        <NewBoardDialog
+          gameId={game.id}
+          roundCount={game.round_count}
+          onCancel={() => setNewBoardOpen(false)}
+          onDone={newBoardDone}
+          clearHistory={() => history.clear()}
+        />
       )}
     </div>
   );

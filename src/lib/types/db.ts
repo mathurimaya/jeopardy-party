@@ -38,6 +38,10 @@ export type GameClueRow = {
   clue_text: string;
   answer: string;
   is_double_eureka: boolean;
+  /** Path of the clue picture in the private clue-media bucket (<game id>/<file>), or null. */
+  image_path: string | null;
+  /** Path of the clue video in the private clue-video bucket (<game id>/<file>), or null. */
+  video_path: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -127,7 +131,7 @@ export type GameCategoryInsert = Insert<
 export type GameClueInsert = Insert<
   GameClueRow,
   "category_id" | "row" | "value",
-  "id" | "clue_text" | "answer" | "is_double_eureka" | "created_at" | "updated_at"
+  "id" | "clue_text" | "answer" | "is_double_eureka" | "image_path" | "video_path" | "created_at" | "updated_at"
 >;
 export type GameFinalRoundInsert = Insert<
   GameFinalRoundRow,
@@ -316,6 +320,20 @@ export type Database = {
           p_clues: Json;
         };
         Returns: undefined;
+      };
+      /** supabase/migrations/0009_replace_board_fn.sql: a game's whole board and Final Round clue, atomically. */
+      replace_board: {
+        Args: {
+          p_game_id: string;
+          p_round_count: number;
+          p_board: Json;
+        };
+        Returns: undefined;
+      };
+      /** supabase/migrations/0012_purge_expired_sessions.sql: clears player data of old ended sessions; returns the count. service_role only. */
+      purge_expired_sessions: {
+        Args: { p_days?: number };
+        Returns: number;
       };
     };
     Enums: Record<never, never>;

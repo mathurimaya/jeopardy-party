@@ -1,14 +1,23 @@
 import { Logo } from "@/components/logo";
 
 /** The rules in brief. No hooks, so the players' phones can show the same screen. */
-const RULES = [
+const RULES_BEFORE_FINAL = [
   "Take turns calling out a category and a value. The host opens the clue.",
-  "Read the clue. When the buzzers open, tap BUZZ on your phone.",
-  "First buzz wins: say your answer out loud.",
+  "When the buzzers open, tap BUZZ on your phone. First buzz wins: say your answer out loud.",
   "Right answers add the clue's value. Wrong answers take it away, and others may buzz.",
   "Watch for a hidden Double Eureka! clue: you wager before you see it.",
-  "Highest score at the end wins.",
 ];
+
+/** Only shown when the game has a Final Round. */
+const FINAL_ROUND_RULE =
+  "Final Round: players above $0 wager, then type an answer. Right adds your wager, wrong takes it away.";
+
+const LAST_RULE = "Highest score at the end wins.";
+
+/** The rules for a game, with or without its Final Round. */
+export function howToPlayRules(finalRound: boolean): string[] {
+  return [...RULES_BEFORE_FINAL, ...(finalRound ? [FINAL_ROUND_RULE] : []), LAST_RULE];
+}
 
 // TV sizes are the mockup's 1920x1080 pixels, scaled from the screen width.
 const SIZES = {
@@ -30,7 +39,14 @@ const SIZES = {
   },
 };
 
-export function HowToPlay({ size = "tv" }: { size?: keyof typeof SIZES }) {
+export function HowToPlay({
+  size = "tv",
+  finalRound = true,
+}: {
+  size?: keyof typeof SIZES;
+  /** False hides the Final Round rule (the game has none). */
+  finalRound?: boolean;
+}) {
   const styles = SIZES[size];
   return (
     <section className={`flex flex-col items-center ${styles.section}`}>
@@ -42,7 +58,7 @@ export function HowToPlay({ size = "tv" }: { size?: keyof typeof SIZES }) {
           How to play
         </h2>
         <ol className={`grid list-none text-left ${styles.list}`}>
-          {RULES.map((rule, index) => (
+          {howToPlayRules(finalRound).map((rule, index) => (
             <li key={rule} className={`grid grid-cols-[auto_1fr] items-center ${styles.item}`}>
               <span
                 aria-hidden="true"
