@@ -9,11 +9,12 @@
  */
 import type { StarterBank, StarterCategory, StarterFinalClue } from "./types";
 
-export const STARTER_BANK_VERSION = 2;
+export const STARTER_BANK_VERSION = 3;
 
 export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   {
     title: "Animal Kingdom",
+    difficulty: "easy",
     clues: [
       { clue: "This black-and-white bear from China eats mostly bamboo", answer: "Giant panda" },
       { clue: "This spotted big cat is the fastest animal on land", answer: "Cheetah" },
@@ -24,6 +25,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Out of This World",
+    difficulty: "medium",
     clues: [
       { clue: "The planet we all live on", answer: "Earth" },
       { clue: "This planet is known as the Red Planet", answer: "Mars" },
@@ -34,6 +36,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Kitchen Table",
+    difficulty: "easy",
     clues: [
       { clue: "This green fruit is the main ingredient in guacamole", answer: "Avocado" },
       { clue: "This Italian dish is flat dough baked with tomato sauce and cheese", answer: "Pizza" },
@@ -44,6 +47,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "World Capitals",
+    difficulty: "hard",
     clues: [
       { clue: "The Eiffel Tower stands in this capital city", answer: "Paris" },
       { clue: "This city is the capital of Japan", answer: "Tokyo" },
@@ -54,6 +58,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "The Human Body",
+    difficulty: "medium",
     clues: [
       { clue: "This organ pumps blood around your body", answer: "Heart" },
       { clue: "This is the largest organ of the human body", answer: "Skin" },
@@ -64,6 +69,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Color Wheel",
+    difficulty: "easy",
     clues: [
       { clue: "Mix blue and yellow paint to get this color", answer: "Green" },
       { clue: "Mix red and white paint to get this color", answer: "Pink" },
@@ -74,6 +80,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Name That Instrument",
+    difficulty: "medium",
     clues: [
       { clue: "This instrument usually has 88 black and white keys", answer: "Piano" },
       { clue: "You strum the six strings of this instrument", answer: "Guitar" },
@@ -84,6 +91,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Game On",
+    difficulty: "medium",
     clues: [
       { clue: "Teams score touchdowns in this sport", answer: "American football" },
       { clue: "Love, deuce and advantage are scores in this racket sport", answer: "Tennis" },
@@ -94,6 +102,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Once Upon a Time",
+    difficulty: "medium",
     clues: [
       { clue: "This girl tried the porridge, chairs and beds of three bears", answer: "Goldilocks" },
       { clue: "She left a glass slipper behind at the royal ball", answer: "Cinderella" },
@@ -104,6 +113,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Around the World",
+    difficulty: "medium",
     clues: [
       { clue: "This is the largest ocean on Earth", answer: "Pacific Ocean" },
       { clue: "This European country is shaped like a boot", answer: "Italy" },
@@ -114,6 +124,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Bright Ideas",
+    difficulty: "medium",
     clues: [
       { clue: "Thomas Edison made a long-lasting version of this glowing invention", answer: "Light bulb" },
       { clue: "Alexander Graham Bell is credited with inventing this device", answer: "Telephone" },
@@ -124,6 +135,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "At the Movies",
+    difficulty: "medium",
     clues: [
       { clue: "A cowboy doll named Woody stars in this animated film", answer: "Toy Story" },
       { clue: "A clownfish dad crosses the ocean to find his son in this film", answer: "Finding Nemo" },
@@ -134,6 +146,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Bookshelf",
+    difficulty: "medium",
     clues: [
       { clue: "Dr. Seuss wrote about this cat in a tall striped hat", answer: "The Cat in the Hat" },
       { clue: "This playwright wrote Romeo and Juliet", answer: "William Shakespeare" },
@@ -144,6 +157,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "By the Numbers",
+    difficulty: "medium",
     clues: [
       { clue: "A triangle has this many sides", answer: "3" },
       { clue: "A hexagon has this many sides", answer: "6" },
@@ -154,6 +168,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Under the Weather",
+    difficulty: "medium",
     clues: [
       { clue: "This colorful arc can appear when the sun shines after rain", answer: "Rainbow" },
       { clue: "Balls of ice that fall from storm clouds", answer: "Hail" },
@@ -164,6 +179,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Holiday Cheer",
+    difficulty: "medium",
     clues: [
       { clue: "On this holiday people carve jack-o'-lanterns and go trick-or-treating", answer: "Halloween" },
       { clue: "This reindeer's shiny red nose lit the way for Santa's sleigh", answer: "Rudolph" },
@@ -174,6 +190,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Say What?",
+    difficulty: "medium",
     clues: [
       { clue: "\"Hola\" means hello in this language", answer: "Spanish" },
       { clue: "\"Merci\" means thank you in this language", answer: "French" },
@@ -184,6 +201,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Prehistoric Pals",
+    difficulty: "easy",
     clues: [
       { clue: "This huge meat-eating dinosaur, whose name means tyrant lizard king, had tiny arms", answer: "Tyrannosaurus rex" },
       { clue: "This plant-eating dinosaur had three horns on its face", answer: "Triceratops" },
@@ -194,6 +212,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Under the Sea",
+    difficulty: "easy",
     clues: [
       { clue: "This sea creature is shaped like a star and usually has five arms", answer: "Starfish" },
       { clue: "This eight-armed sea creature can squirt ink", answer: "Octopus" },
@@ -204,6 +223,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Art Class",
+    difficulty: "medium",
     clues: [
       { clue: "Leonardo da Vinci painted this portrait of a woman with a famous smile", answer: "Mona Lisa" },
       { clue: "This Dutch painter created The Starry Night", answer: "Vincent van Gogh" },
@@ -214,6 +234,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "State Lines",
+    difficulty: "medium",
     clues: [
       { clue: "This US state is made up of islands in the Pacific Ocean", answer: "Hawaii" },
       { clue: "This is the largest US state by area", answer: "Alaska" },
@@ -224,6 +245,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Word Play",
+    difficulty: "hard",
     clues: [
       { clue: "This word is the opposite of hot", answer: "Cold" },
       { clue: "A word like \"racecar\" that reads the same backward and forward", answer: "Palindrome" },
@@ -234,6 +256,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Lab Coat",
+    difficulty: "medium",
     clues: [
       { clue: "H2O is the chemical formula for this", answer: "Water" },
       { clue: "This force keeps our feet on the ground", answer: "Gravity" },
@@ -244,6 +267,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Game Night",
+    difficulty: "medium",
     clues: [
       { clue: "In this board game you win by saying \"checkmate\"", answer: "Chess" },
       { clue: "A standard deck of cards, without jokers, has this many cards", answer: "52" },
@@ -254,6 +278,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Produce Aisle",
+    difficulty: "easy",
     clues: [
       { clue: "One of these a day is said to keep the doctor away", answer: "Apple" },
       { clue: "Rabbits are famous for munching this orange vegetable", answer: "Carrot" },
@@ -264,6 +289,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Ancient Times",
+    difficulty: "hard",
     clues: [
       { clue: "The pyramids of Egypt were built as tombs for these rulers", answer: "Pharaohs" },
       { clue: "This very long wall was built across northern China", answer: "Great Wall of China" },
@@ -274,6 +300,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "On the Move",
+    difficulty: "medium",
     clues: [
       { clue: "This vehicle runs along rails and pulls carriages", answer: "Train" },
       { clue: "This two-wheeled vehicle is powered by pedals", answer: "Bicycle" },
@@ -284,6 +311,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Birds of a Feather",
+    difficulty: "easy",
     clues: [
       { clue: "This big bird is the star of many Thanksgiving dinners", answer: "Turkey" },
       { clue: "These black-and-white birds of Antarctica cannot fly but swim very well", answer: "Penguins" },
@@ -294,6 +322,7 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Myths and Legends",
+    difficulty: "medium",
     clues: [
       { clue: "He was king of the ancient Greek gods", answer: "Zeus" },
       { clue: "This Norse god of thunder carries a mighty hammer", answer: "Thor" },
@@ -304,12 +333,112 @@ export const STARTER_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Playground",
+    difficulty: "easy",
     clues: [
       { clue: "In this game one player counts while everyone else finds a place to hide", answer: "Hide-and-seek" },
       { clue: "In this game you hop through numbered squares drawn in chalk", answer: "Hopscotch" },
       { clue: "This toy on a string rolls down and climbs back up to your hand", answer: "Yo-yo" },
       { clue: "In this game you freeze when the caller says \"red light\"", answer: "Red light, green light" },
       { clue: "This is another name for a seesaw", answer: "Teeter-totter" },
+    ],
+  },
+  {
+    title: "Famous Scientists",
+    difficulty: "hard",
+    clues: [
+      { clue: "This physicist developed the theory of relativity", answer: "Albert Einstein" },
+      { clue: "This Polish-born scientist won Nobel Prizes in both physics and chemistry", answer: "Marie Curie" },
+      { clue: "This English scientist described the law of gravity, and a falling apple is the famous story about it", answer: "Isaac Newton" },
+      { clue: "This naturalist wrote On the Origin of Species in 1859", answer: "Charles Darwin" },
+      { clue: "This Italian astronomer was put on trial in 1633 for supporting a Sun-centered solar system", answer: "Galileo Galilei" },
+    ],
+  },
+  {
+    title: "Rivers and Lakes",
+    difficulty: "hard",
+    clues: [
+      { clue: "This river carved the Grand Canyon over millions of years", answer: "Colorado River" },
+      { clue: "This South American river carries more water than any other river on Earth", answer: "Amazon" },
+      { clue: "This is the largest of the five Great Lakes by area", answer: "Lake Superior" },
+      { clue: "Not the Thames: this river flows through the middle of Paris", answer: "Seine" },
+      { clue: "Lake Baikal, the deepest lake in the world, is in this country", answer: "Russia" },
+    ],
+  },
+  {
+    title: "Big Inventions",
+    difficulty: "hard",
+    clues: [
+      { clue: "These two brothers made the first powered airplane flight in 1903", answer: "The Wright brothers" },
+      { clue: "He was awarded the first patent for the telephone in 1876", answer: "Alexander Graham Bell" },
+      { clue: "Not Edison: this Serbian-American engineer pioneered alternating-current electricity systems", answer: "Nikola Tesla" },
+      { clue: "This German printer brought movable-type printing to Europe in the 1400s", answer: "Johannes Gutenberg" },
+      { clue: "This Swiss engineer invented Velcro after burrs stuck to his dog's fur", answer: "George de Mestral" },
+    ],
+  },
+  {
+    title: "Math Whiz",
+    difficulty: "hard",
+    clues: [
+      { clue: "A shape with eight sides is called this", answer: "Octagon" },
+      { clue: "This number, about 3.14, is the circumference of a circle divided by its diameter", answer: "Pi" },
+      { clue: "The longest side of a right triangle is called this", answer: "Hypotenuse" },
+      { clue: "A number with exactly two factors, 1 and itself, is called this", answer: "Prime number" },
+      { clue: "This ancient Greek is known as the father of geometry", answer: "Euclid" },
+    ],
+  },
+  {
+    title: "Famous Landmarks",
+    difficulty: "hard",
+    clues: [
+      { clue: "This statue in New York Harbor was a gift from France", answer: "Statue of Liberty" },
+      { clue: "The Colosseum, an ancient arena, stands in this Italian city", answer: "Rome" },
+      { clue: "This white marble tomb in Agra, India, was built for an emperor's wife", answer: "Taj Mahal" },
+      { clue: "This ancient Incan city sits high in the Andes mountains of Peru", answer: "Machu Picchu" },
+      { clue: "The rock-carved city of Petra, with its famous Treasury building, is in this country", answer: "Jordan" },
+    ],
+  },
+  {
+    title: "Classical Composers",
+    difficulty: "hard",
+    clues: [
+      { clue: "This Austrian child prodigy composed The Magic Flute", answer: "Mozart" },
+      { clue: "This Russian composer wrote the music for the ballet The Nutcracker", answer: "Tchaikovsky" },
+      { clue: "This German composer kept writing music after he went deaf, including the Ninth Symphony", answer: "Beethoven" },
+      { clue: "Not Bach: this Italian composer wrote The Four Seasons", answer: "Vivaldi" },
+      { clue: "This German-born composer wrote the oratorio Messiah, with its Hallelujah Chorus", answer: "George Frideric Handel" },
+    ],
+  },
+  {
+    title: "Farm Life",
+    difficulty: "easy",
+    clues: [
+      { clue: "This fluffy farm animal gives us wool", answer: "Sheep" },
+      { clue: "Hens lay these, which we can scramble for breakfast", answer: "Eggs" },
+      { clue: "This male chicken crows at sunrise", answer: "Rooster" },
+      { clue: "A baby pig is called this", answer: "Piglet" },
+      { clue: "Farmers store grain in this tall, round tower", answer: "Silo" },
+    ],
+  },
+  {
+    title: "Around the House",
+    difficulty: "easy",
+    clues: [
+      { clue: "You brush your teeth with this", answer: "Toothbrush" },
+      { clue: "This kitchen appliance keeps your food cold", answer: "Refrigerator" },
+      { clue: "This kitchen appliance heats leftovers in a minute or two", answer: "Microwave" },
+      { clue: "This machine sucks up dust and crumbs from the floor", answer: "Vacuum cleaner" },
+      { clue: "This wall device lets you set the temperature of your home", answer: "Thermostat" },
+    ],
+  },
+  {
+    title: "Calendar Fun",
+    difficulty: "easy",
+    clues: [
+      { clue: "This is the day after Friday", answer: "Saturday" },
+      { clue: "This is the day after Sunday", answer: "Monday" },
+      { clue: "This is the first month of the year", answer: "January" },
+      { clue: "Halloween falls in this month", answer: "October" },
+      { clue: "In a leap year, February has this many days", answer: "29" },
     ],
   },
 ];
@@ -344,6 +473,31 @@ export const STARTER_FINAL_CLUES: readonly StarterFinalClue[] = [
     category: "Animals",
     clue: "The only mammals that lay eggs are echidnas and this duck-billed animal",
     answer: "Platypus",
+  },
+  {
+    category: "Geography",
+    clue: "It is the smallest country in the world by area",
+    answer: "Vatican City",
+  },
+  {
+    category: "Mountains",
+    clue: "It is the highest mountain on Earth above sea level",
+    answer: "Mount Everest",
+  },
+  {
+    category: "The Human Body",
+    clue: "It is the longest bone in the human body",
+    answer: "Femur",
+  },
+  {
+    category: "Elements",
+    clue: "This metal, chemical symbol Fe, is the main ingredient in steel",
+    answer: "Iron",
+  },
+  {
+    category: "Light and Sound",
+    clue: "Sound cannot travel through this, which is why space is silent",
+    answer: "A vacuum",
   },
 ];
 

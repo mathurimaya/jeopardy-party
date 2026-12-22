@@ -3,10 +3,25 @@
  * The board generator reads these values today, and the board editor and
  * live game are meant to reuse them too, so change them here and nowhere else.
  */
+import { STARTER_DIFFICULTIES, type StarterDifficulty } from "@/lib/starter-bank/types";
 import { CLUES_PER_CATEGORY } from "@/lib/starter-bank/validate";
 
 /** A regular round: Round 1 or Round 2. The Final Round is separate. */
 export type RoundNumber = 1 | 2;
+
+/** How hard the categories on a board should be: one level, or "mixed" for any. */
+export type GameDifficulty = StarterDifficulty | "mixed";
+
+/** The difficulties a host can choose from, in the order they are offered. */
+export const GAME_DIFFICULTIES: readonly GameDifficulty[] = ["mixed", ...STARTER_DIFFICULTIES];
+
+/** What a new game uses when the host does not choose. */
+export const DEFAULT_GAME_DIFFICULTY: GameDifficulty = "mixed";
+
+/** Narrows untrusted input (such as a form field) to a known difficulty. */
+export function isGameDifficulty(value: unknown): value is GameDifficulty {
+  return typeof value === "string" && (GAME_DIFFICULTIES as readonly string[]).includes(value);
+}
 
 /** What the host picks when creating a game. */
 export type GameFormat = {
@@ -14,6 +29,8 @@ export type GameFormat = {
   readonly rounds: RoundNumber;
   /** Whether the game ends with a Final Round clue. */
   readonly finalRound: boolean;
+  /** Preferred category difficulty. Missing means "mixed". */
+  readonly difficulty?: GameDifficulty;
 };
 
 /** The regular rounds in play order. */

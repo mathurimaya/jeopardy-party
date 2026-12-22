@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { playerBuzz } from "@/app/join/[code]/actions";
 import type { PublicView } from "@/lib/game/projection";
 
@@ -41,6 +41,41 @@ export async function buzzFailed(sessionId: string, send: typeof playerBuzz = pl
   }
 }
 
+const MIN_FIT_PX = 12;
+
+/**
+ * Shrinks the target's text, one pixel at a time, until the box around it holds
+ * it without a word having to break. Short labels keep the size their CSS gives them.
+ */
+function useFitText(key: string) {
+  const box = useRef<HTMLSpanElement>(null);
+  const fitted = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const outer = box.current;
+      const text = fitted.current;
+      if (!outer || !text) return;
+      text.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(text).fontSize);
+      while (
+        size > MIN_FIT_PX &&
+        (outer.scrollWidth > outer.clientWidth || outer.scrollHeight > outer.clientHeight)
+      ) {
+        size -= 1;
+        text.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    // The fonts load after the first paint and change the widths.
+    let live = true;
+    void document.fonts?.ready.then(() => live && fit());
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return { box, fitted };
+}
+
 export function BuzzerButton({
   state,
   winnerName = "",
@@ -57,8 +92,9 @@ export function BuzzerButton({
     locked: "Locked",
     open: sending ? "Buzzing…" : "BUZZ",
     won: "You buzzed first!",
-    lost: `Someone else got it: ${winnerName}`,
+    lost: winnerName,
   }[state];
+  const { box, fitted } = useFitText(`${state}|${label}`);
   // Each state differs in fill, size and text, not only colour (mockup: phone-states).
   const look = {
     locked:
@@ -75,9 +111,20 @@ export function BuzzerButton({
       type="button"
       disabled={state !== "open" || sending}
       onClick={onBuzz}
-      className={`mx-auto block size-[18.75rem] touch-manipulation select-none break-words rounded-full p-10 text-center font-display tracking-[0.04em] disabled:cursor-default ${look}`}
+      aria-label={state === "lost" ? `Someone else got it: ${winnerName}` : undefined}
+      className={`mx-auto block size-[18.75rem] touch-manipulation select-none rounded-full p-10 text-center font-display tracking-[0.04em] [hyphens:none] disabled:cursor-default ${look}`}
     >
-      {label}
+      {/* The 220px inside the circle. Words stay whole: text shrinks instead of breaking. */}
+      <span ref={box} className="flex size-full flex-col [hyphens:none] [overflow-wrap:normal]">
+        {state === "lost" && (
+          <small className="mt-auto block font-sans text-phone-body font-medium leading-[1.3] text-text-soft">
+            Someone else got it
+          </small>
+        )}
+        <span ref={fitted} className={`block w-full ${state === "lost" ? "mb-auto mt-2" : "my-auto"}`}>
+          {label}
+        </span>
+      </span>
     </button>
   );
 }

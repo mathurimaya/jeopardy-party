@@ -6,6 +6,7 @@ import { ControlScoresPanel } from "@/components/control-scores-panel";
 import { DisplayView } from "@/components/display-view";
 import { SoundGate } from "@/components/sound-gate";
 import type { PublicCategory, PublicView } from "@/lib/game/projection";
+import { attachFullscreenKey, handleFullscreenKey, type FullscreenKeyEvent } from "@/lib/fullscreen-key";
 import { getSoundContext, unlockSound } from "@/lib/sound";
 
 const join = { url: "https://example.test/join?code=ABCDE", code: "ABCDE", qr: "<svg data-qr></svg>" };
@@ -171,9 +172,9 @@ describe("Host scores panel", () => {
   });
 });
 
-describe("Enable sound", () => {
-  it("offers the button", () => {
-    expect(renderToStaticMarkup(createElement(SoundGate))).toContain("Enable sound");
+describe("Sound unlock", () => {
+  it("shows nothing until the browser is found to block audio", () => {
+    expect(renderToStaticMarkup(createElement(SoundGate))).toBe("");
   });
 
   it("returns false when the browser cannot play sound", () => {
@@ -203,5 +204,90 @@ describe("Enable sound", () => {
     expect(fake.resume).toHaveBeenCalled();
     expect(tone.start).toHaveBeenCalledTimes(2);
     expect(getSoundContext()).toBe(fake);
+  });
+});
+
+describe("fullscreen key", () => {
+  const press = (changes: Partial<FullscreenKeyEvent> = {}): FullscreenKeyEvent => ({
+    key: "f",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    defaultPrevented: false,
+    target: { tagName: "BODY" },
+    ...changes,
+  });
+  const fakeDoc = (fullscreen = false) => {
+    const request = vi.fn(() => Promise.resolve());
+    const exit = vi.fn(() => Promise.resolve());
+    return {
+      request,
+      exit,
+      doc: {
+        fullscreenElement: fullscreen ? {} : null,
+        exitFullscreen: exit,
+        documentElement: { requestFullscreen: request },
+      },
+    };
+  };
+
+  it("fullscreen: F enters when not fullscreen", () => {
+    const { doc, request, exit } = fakeDoc(false);
+    expect(handleFullscreenKey(press(), doc)).toBe(true);
+    expect(handleFullscreenKey(press({ key: "F" }), doc)).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(exit).not.toHaveBeenCalled();
+
+    const { doc: d2 } = fakeDoc();
+    const target = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    const stop = attachFullscreenKey(target, d2);
+    expect(target.addEventListener).toHaveBeenCalledWith("keydown", expect.any(Function));
+    stop();
+    expect(target.removeEventListener).toHaveBeenCalledWith(
+      "keydown",
+      target.addEventListener.mock.calls[0][1],
+    );
+  });
+
+  it("fullscreen: F exits when fullscreen", () => {
+    const { doc, request, exit } = fakeDoc(true);
+    expect(handleFullscreenKey(press(), doc)).toBe(true);
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("fullscreen: ignores F in inputs", () => {
+    const { doc, request } = fakeDoc(false);
+    for (const target of [{ tagName: "INPUT" }, { tagName: "TEXTAREA" }, { tagName: "DIV", isContentEditable: true }]) {
+      expect(handleFullscreenKey(press({ target }), doc)).toBe(false);
+    }
+    expect(handleFullscreenKey(press({ ctrlKey: true }), doc)).toBe(false);
+    expect(handleFullscreenKey(press({ metaKey: true }), doc)).toBe(false);
+    expect(handleFullscreenKey(press({ shiftKey: true, key: "F" }), doc)).toBe(false);
+    expect(handleFullscreenKey(press({ key: "g" }), doc)).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("fullscreen: no-op without API", async () => {
+    expect(handleFullscreenKey(press(), { documentElement: {} })).toBe(false);
+    const rejecting = {
+      documentElement: { requestFullscreen: () => Promise.reject(new Error("denied")) },
+    };
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    expect(handleFullscreenKey(press(), rejecting)).toBe(true);
+    const throwing = {
+      documentElement: {
+        requestFullscreen: () => {
+          throw new Error("nope");
+        },
+      },
+    };
+    expect(handleFullscreenKey(press(), throwing)).toBe(false);
+    await new Promise((r) => setTimeout(r, 10));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

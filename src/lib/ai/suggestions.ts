@@ -9,6 +9,7 @@
 import { askClaude, type ClaudeDeps, type ClaudeErrorReason } from "@/lib/ai/claude";
 import {
   ANSWER_MAX_LENGTH,
+  CATEGORY_HINT_MAX_LENGTH,
   CATEGORY_TITLE_MAX_LENGTH,
   CLUE_TEXT_MAX_LENGTH,
   CLUES_PER_CATEGORY,
@@ -18,8 +19,8 @@ import type { RoundNumber } from "@/lib/game/rules";
 
 /** The most alternatives offered for one cell. */
 export const MAX_CLUE_SUGGESTIONS = 3;
-/** The longest hint a host can give for a new category. */
-export const CATEGORY_HINT_MAX_LENGTH = 200;
+/** The longest hint a host can give for a new category (defined in edits.ts so client code can use it). */
+export { CATEGORY_HINT_MAX_LENGTH };
 
 // The wording lives here so it is easy to tune.
 

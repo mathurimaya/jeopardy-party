@@ -11,7 +11,7 @@ export type NewGameState =
 
 /**
  * New game form action. Checks the host first (fail closed), validates the
- * form, saves the game with an auto-filled board, then opens the game's page.
+ * form, saves the game with an auto-filled board, then opens the game in the board editor.
  * The owner is never taken from the form: the database uses the session.
  */
 export async function createGameAction(_previous: NewGameState, formData: FormData): Promise<NewGameState> {
@@ -24,13 +24,13 @@ export async function createGameAction(_previous: NewGameState, formData: FormDa
   const supabase = await createClient();
   const result = await createGame(supabase, validation.input);
   if (!result.ok) {
-    const { name, scheduledDate, rounds, finalRound, pack } = validation.input;
+    const { name, scheduledDate, rounds, finalRound, pack, difficulty } = validation.input;
     return {
       status: "invalid",
       errors: { form: "The game couldn't be saved. Nothing was created. Please try again." },
-      values: { name, date: scheduledDate, rounds: String(rounds), finalRound, pack },
+      values: { name, date: scheduledDate, rounds: String(rounds), finalRound, pack, difficulty },
     };
   }
   // redirect() throws, so it stays outside any try/catch.
-  redirect(`/games/${result.gameId}`);
+  redirect(`/games/${result.gameId}/edit`);
 }

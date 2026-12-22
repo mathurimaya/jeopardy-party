@@ -1,28 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createAutosaveStore, saveWith, type AutosaveStore } from "@/lib/board/autosave";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { createAutosaveStore, saveWith, type AutosaveStore, type Draft, type SaveView } from "@/lib/board/autosave";
+import { createHistory, type History } from "@/lib/board/history";
+import { attachUndoKeys } from "@/lib/board/undo-keys";
 import { countDoubleEureka } from "@/lib/board/double-eureka";
 import { ANSWER_MAX_LENGTH, CATEGORY_TITLE_MAX_LENGTH, CLUE_TEXT_MAX_LENGTH, CLUES_PER_CATEGORY } from "@/lib/board/edits";
 import type { Board, BoardCategory, BoardClue, BoardRound } from "@/lib/board/load";
 import { DOUBLE_EUREKA_COUNTS } from "@/lib/game/rules";
-import { Button } from "@/components/ui/button";
 import { EditorSidePanel, PANEL_TRIGGER_ATTR } from "@/components/host/editor-side-panel";
 import { formatValue } from "@/lib/games/format";
-import { replaceCategoryAction, updateCategoryTitleAction, updateClueAction, updateFinalRoundAction } from "./actions";
+import { replaceCategoryAction, setDoubleEurekaAction, updateClueAction, updateFinalRoundAction } from "./actions";
 import { createAiStore, isBusy, postSuggestion, type AiStore } from "./ai-requests";
 import { AiSuggestions } from "./ai-suggestions";
+import { CategoryPanel, mayLeave, saveCategoryDraft, type CategoryText } from "./category-panel";
 import { CluePanel, Field, SaveStatusLine } from "./clue-panel";
+import { stepName, UndoRedo } from "./undo-redo";
 import { DoubleEurekaToggle } from "./double-eureka-toggle";
+import { applyCategory, applyDoubleEureka, applyFields } from "./history-steps";
 
 // Not load.ts's CLUE_ROWS: that file reads the database, so only its types come here.
 const ROWS = Array.from({ length: CLUES_PER_CATEGORY }, (_, row) => row);
 
-/** The category being renamed or replaced, or the clue whose panel is open. */
-type Selection = { kind: "category" | "clue" | "replace"; id: string } | null;
+/** The category or clue whose panel is open. */
+type Selection = { kind: "category" | "clue"; id: string } | null;
 
 const categoryKey = (id: string) => `category:${id}`;
 const clueKey = (id: string) => `clue:${id}`;
+/** The panel's own AI-fill entry. */
+const fillKey = (id: string) => `categoryfill:${id}`;
 const finalKey = (gameId: string) => `final:${gameId}`;
 
 const categoryDraft = (category: BoardCategory) => ({ title: category.title });
@@ -32,6 +38,14 @@ const finalDraft = (final: NonNullable<Board["finalRound"]>) => ({
   clueText: final.clue_text,
   answer: final.answer,
 });
+
+/** What the editor hands to whatever shows undo and redo (W70's buttons and shortcuts). */
+export type BoardHistoryControls = {
+  history: History;
+  /** Waits for saves under way, writes the earlier values back through the save actions. */
+  undo: () => boolean | Promise<boolean>;
+  redo: () => boolean | Promise<boolean>;
+};
 
 /** What the panel's trigger buttons carry, so a press on them is never "outside". */
 const TRIGGER = { [PANEL_TRIGGER_ATTR]: "" };
@@ -44,56 +58,25 @@ function CategoryHeading({
   store,
   onSelect,
   category,
-  editing,
   place,
-  onReplace,
-}: CellProps & { category: BoardCategory; editing: boolean; place: string; onReplace: (trigger: HTMLElement) => void }) {
+}: CellProps & { category: BoardCategory; place: string }) {
   const key = categoryKey(category.id);
   const server = categoryDraft(category);
   const { title } = store.values(key, server);
   const view = store.view(key);
 
-  if (editing) {
-    return (
-      <div className="space-y-1">
-        <Field
-          label={`Category title (${place})`}
-          value={title}
-          max={CATEGORY_TITLE_MAX_LENGTH}
-          autoFocus
-          onChange={(value) =>
-            store.edit(key, server, saveWith(updateCategoryTitleAction, "categoryId", category.id), "title", value)
-          }
-          onBlur={() => store.flush(key)}
-          onEnter={() => onSelect(null)}
-        />
-        <SaveStatusLine view={view} onRetry={() => store.flush(key)} />
-      </div>
-    );
-  }
   return (
     <div className="flex flex-col items-center gap-2">
       <button
         type="button"
         {...TRIGGER}
         onClick={(event) => onSelect({ kind: "category", id: category.id }, event.currentTarget)}
-        className="w-full rounded-lg break-words hover:underline"
+        className="w-full rounded-lg break-words hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-bright-amber"
       >
         <span className="sr-only">Rename category ({place}): </span>
         {title || <span className="text-text-soft">Untitled</span>}
       </button>
       {view.status === "error" && <SaveStatusLine view={view} onRetry={() => store.flush(key)} />}
-      <button
-        type="button"
-        {...TRIGGER}
-        onClick={(event) => onReplace(event.currentTarget)}
-        className="cursor-pointer rounded-full bg-regal-navy/35 px-2.5 py-1 font-sans text-xs leading-none tracking-normal hover:bg-regal-navy/60"
-      >
-        <span aria-hidden>Suggest new</span>
-        <span className="sr-only">
-          Suggest replacement category with AI ({place})
-        </span>
-      </button>
     </div>
   );
 }
@@ -157,8 +140,7 @@ function RoundGrid({
   onSelect,
   round,
   selection,
-  onReplace,
-}: CellProps & { round: BoardRound; selection: Selection; onReplace: (categoryId: string, trigger: HTMLElement) => void }) {
+}: CellProps & { round: BoardRound; selection: Selection }) {
   const chosen = countDoubleEureka(round);
   const limit = DOUBLE_EUREKA_COUNTS[round.round];
   return (
@@ -193,9 +175,7 @@ function RoundGrid({
                       store={store}
                       onSelect={onSelect}
                       category={category}
-                      editing={selection?.kind === "category" && selection.id === category.id}
                       place={`Round ${round.round}, column ${position + 1}`}
-                      onReplace={(trigger) => onReplace(category.id, trigger)}
                     />
                   ) : (
                     <span className="text-text-soft">Empty</span>
@@ -232,10 +212,13 @@ function FinalRoundCard({
   store,
   gameId,
   finalRound,
+  onChanged,
 }: {
   store: AutosaveStore;
   gameId: string;
   finalRound: Board["finalRound"];
+  /** A field was typed in: its text before and after, for the history. */
+  onChanged: (field: string, before: string, after: string) => void;
 }) {
   const heading = (
     <h2 id="final-round" className="font-display text-host-panel-heading font-normal tracking-[0.02em]">
@@ -261,7 +244,10 @@ function FinalRoundCard({
       value={values[name]}
       max={max}
       multiline={multiline}
-      onChange={(value) => store.edit(key, server, saveWith(updateFinalRoundAction, "gameId", gameId), name, value)}
+      onChange={(value) => {
+        store.edit(key, server, saveWith(updateFinalRoundAction, "gameId", gameId), name, value);
+        onChanged(name, values[name], value);
+      }}
       onBlur={flush}
     />
   );
@@ -283,17 +269,34 @@ function FinalRoundCard({
  * The board, editable. Typed text lives in the store above the grid and the
  * panel, so it is kept when a panel closes, including after a failed save.
  */
-export function BoardEditor({ board }: { board: Board }) {
+export function BoardEditor({
+  board,
+  historyRef,
+}: {
+  board: Board;
+  /** Filled with the undo and redo controls once the editor is showing. */
+  historyRef?: RefObject<BoardHistoryControls | null>;
+}) {
   const { game, rounds, finalRound } = board;
   const [store] = useState(() => createAutosaveStore());
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const [ai] = useState<AiStore>(() => createAiStore((form) => postSuggestion(game.id, form)));
   const requests = useSyncExternalStore(ai.subscribe, ai.getState, ai.getState);
+  const [history] = useState(() => createHistory());
+  useSyncExternalStore(history.subscribe, history.getVersion, history.getVersion);
+  /** Why the last undo or redo did not save, when the auto-save status can't say. */
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  /** The latest board, for steps that run after the page has changed. */
+  const [latest] = useState(() => {
+    let current = board;
+    return { get: () => current, set: (next: Board) => void (current = next) };
+  });
   const [selection, setSelection] = useState<Selection>(null);
   /** The tile or button that opened the panel, for focus to return to. */
   const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    latest.set(board);
     for (const round of board.rounds) {
       for (const category of round.categories) {
         if (!category) continue;
@@ -304,7 +307,7 @@ export function BoardEditor({ board }: { board: Board }) {
       }
     }
     if (board.finalRound) store.sync(finalKey(board.game.id), finalDraft(board.finalRound));
-  }, [store, board]);
+  }, [store, board, latest]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -320,24 +323,151 @@ export function BoardEditor({ board }: { board: Board }) {
     };
   }, [store]);
 
-  function select(next: Selection, trigger?: HTMLElement) {
+  function findClue(clueId: string): BoardClue | null {
+    for (const round of latest.get().rounds) {
+      for (const category of round.categories) {
+        const clue = category?.clues.find((c) => c?.id === clueId);
+        if (clue) return clue;
+      }
+    }
+    return null;
+  }
+
+  function findCategory(categoryId: string): BoardCategory | null {
+    for (const round of latest.get().rounds) {
+      for (const category of round.categories) if (category?.id === categoryId) return category;
+    }
+    return null;
+  }
+
+  const gone = (what: string) => {
+    setHistoryError(`${what} is no longer on the board.`);
+    return Promise.resolve(false);
+  };
+
+  /** Records an edit already made, as one step that puts its values back through the same save. */
+  function pushFields(
+    key: string,
+    before: Draft,
+    after: Draft,
+    put: (values: Draft) => Promise<boolean>,
+    coalesce = true,
+  ) {
+    if (Object.keys(after).every((field) => before[field] === after[field])) return;
+    setHistoryError(null);
+    history.push<Draft>({ key, before, after, apply: put, coalesce });
+  }
+
+  function putClue(clueId: string, values: Draft) {
+    const clue = findClue(clueId);
+    if (!clue) return gone("That clue");
+    return applyFields({
+      store,
+      key: clueKey(clueId),
+      server: clueDraft(clue),
+      save: saveWith(updateClueAction, "clueId", clueId),
+      values,
+    });
+  }
+
+  function putFinal(values: Draft) {
+    const final = latest.get().finalRound;
+    if (!final) return gone("The Final Round clue");
+    return applyFields({
+      store,
+      key: finalKey(game.id),
+      server: finalDraft(final),
+      save: saveWith(updateFinalRoundAction, "gameId", game.id),
+      values,
+    });
+  }
+
+  function putCategory(categoryId: string, text: CategoryText) {
+    const category = findCategory(categoryId);
+    if (!category) return gone("That column");
+    const keys = [categoryKey(categoryId), ...category.clues.flatMap((c) => (c ? [clueKey(c.id)] : []))];
+    return applyCategory({
+      text,
+      whenIdle: () => store.whenIdle(),
+      save: saveWith(replaceCategoryAction, "categoryId", categoryId),
+      onSaved: () => {
+        store.discard(keys);
+        ai.dismiss(...keys);
+      },
+      onFail: setHistoryError,
+    });
+  }
+
+  function putDoubleEureka(clueId: string, on: boolean) {
+    return applyDoubleEureka({
+      save: saveWith(setDoubleEurekaAction, "clueId", clueId),
+      on,
+      onFail: setHistoryError,
+    });
+  }
+
+  // What the last undo or redo did, for screen readers.
+  const [announcement, setAnnouncement] = useState("");
+  const move = useCallback(
+    async (direction: "undo" | "redo") => {
+      const name = stepName(direction === "undo" ? history.undoKey() : history.redoKey());
+      setHistoryError(null);
+      const ok = await (direction === "undo" ? history.undo() : history.redo());
+      if (ok) setAnnouncement(`${direction === "undo" ? "Undid" : "Redid"} ${name}`);
+    },
+    [history],
+  );
+
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z redoes, except while typing in a field.
+  useEffect(() => attachUndoKeys(window, (direction) => void move(direction)), [move]);
+
+  // Undo and redo are also offered to whatever holds historyRef; the editor keeps the history.
+  useEffect(() => {
+    if (!historyRef) return;
+    const run = (move: () => boolean | Promise<boolean>) => {
+      setHistoryError(null);
+      return move();
+    };
+    historyRef.current = { history, undo: () => run(() => history.undo()), redo: () => run(() => history.redo()) };
+    return () => {
+      historyRef.current = null;
+    };
+  }, [history, historyRef]);
+
+  /** True while the open category panel holds text that was not saved. */
+  const categoryDirty = useRef(false);
+  const markCategoryDirty = useCallback((dirty: boolean) => {
+    categoryDirty.current = dirty;
+  }, []);
+
+  function select(next: Selection, trigger?: HTMLElement): boolean {
+    const leaving = selection?.kind === "category" && !(next?.kind === "category" && next.id === selection.id);
+    if (leaving) {
+      if (!mayLeave(categoryDirty.current, (question) => window.confirm(question))) return false;
+      categoryDirty.current = false;
+    }
     store.flushAll();
     if (trigger) triggerRef.current = trigger;
     setSelection(next);
+    return true;
   }
 
   /** Closes the panel; focus goes back to what opened it unless the user moved on. */
   function closePanel(restoreFocus: boolean) {
     const trigger = triggerRef.current;
-    select(null);
+    // Declined "Discard changes?": the panel stays open and keeps focus.
+    if (!select(null)) return;
     if (restoreFocus && trigger?.isConnected) trigger.focus();
   }
 
-  function suggest(kind: "clue" | "category", id: string) {
-    const key = kind === "clue" ? clueKey(id) : categoryKey(id);
+  function suggest(clueId: string) {
     store.flushAll();
-    const fields: Record<string, string> = kind === "clue" ? { kind, clueId: id } : { kind, categoryId: id };
-    void ai.request(key, fields, () => store.whenIdle());
+    void ai.request(clueKey(clueId), { kind: "clue", clueId }, () => store.whenIdle());
+  }
+
+  function suggestFill(categoryId: string, hint: string) {
+    store.flushAll();
+    void ai.request(fillKey(categoryId), { kind: "category", categoryId, hint }, () => store.whenIdle());
   }
 
   /** Saved like typed text, so it can't be overtaken by an older auto-save. */
@@ -349,6 +479,8 @@ export function BoardEditor({ board }: { board: Board }) {
     if (!chosen) return;
     void ai.accept(key, async () => {
       const save = saveWith(updateClueAction, "clueId", clue.id);
+      const before = store.values(key, clueDraft(clue));
+      pushFields(`${key}:accept`, before, { clueText: chosen.clueText, answer: chosen.answer }, (values) => putClue(clue.id, values), false);
       store.edit(key, clueDraft(clue), save, "clueText", chosen.clueText);
       store.edit(key, clueDraft(clue), save, "answer", chosen.answer);
       // The panel's save status takes it from here, including "Try again".
@@ -357,60 +489,71 @@ export function BoardEditor({ board }: { board: Board }) {
     });
   }
 
-  function acceptCategory(category: BoardCategory) {
-    const key = categoryKey(category.id);
-    const entry = ai.getState()[key];
-    if (entry?.status !== "ready" || entry.suggestion.status !== "suggestion") return;
-    const { title, clues } = entry.suggestion;
-    const fields: Record<string, string> = { title };
-    // By row: a category's clues are in row order.
-    clues.forEach((clue, row) => {
-      fields[`clueText${row}`] = clue.clueText;
-      fields[`answer${row}`] = clue.answer;
-    });
-    const clueKeys = category.clues.flatMap((clue) => (clue ? [clueKey(clue.id)] : []));
-    void ai.accept(key, async () => {
-      // An auto-save still queued would otherwise land on top of the new column.
-      await store.whenIdle();
-      const outcome = await saveWith(replaceCategoryAction, "categoryId", category.id)(fields);
-      if (outcome.ok) {
-        store.discard([key, ...clueKeys]);
-        // Alternatives for the old clues no longer fit.
-        ai.dismiss(...clueKeys);
-      }
-      return outcome;
-    });
-  }
-
-  /** The panel content for replacing the selected category, and its name. */
-  function replacePanel() {
-    if (selection?.kind !== "replace") return null;
+  /** The panel content for the selected category: its title and five clues, saved together. */
+  function categoryPanel() {
+    if (selection?.kind !== "category") return null;
     for (const round of rounds) {
       for (const [position, category] of round.categories.entries()) {
         if (category?.id !== selection.id) continue;
         const key = categoryKey(category.id);
-        const title = `Replace ${columnName(store, round, position)}`;
+        const clueKeys = category.clues.flatMap((clue) => (clue ? [clueKey(clue.id)] : []));
+        const initial: CategoryText = {
+          title: store.values(key, categoryDraft(category)).title,
+          clues: ROWS.map((row) => {
+            const clue = category.clues[row];
+            return clue ? store.values(clueKey(clue.id), clueDraft(clue)) : { clueText: "", answer: "" };
+          }),
+        };
+        const label = columnName(store, round, position);
         return {
-          label: title,
+          label,
           content: (
-            <div key={key} className="space-y-4">
-              <h2 className="font-display text-host-category font-normal break-words">{title}</h2>
-              <p className="text-sm text-text-soft">
-                Accepting replaces the title and all five clues. Values and Double Eureka! cells stay.
-              </p>
-              <AiSuggestions
-                label="Suggest replacement category with AI"
-                request={requests[key]}
-                busy={isBusy(requests)}
-                values={category.clues.flatMap((clue) => (clue ? [clue.value] : []))}
-                onSuggest={() => suggest("category", category.id)}
-                onAccept={() => acceptCategory(category)}
-                onDismiss={() => ai.dismiss(key)}
-              />
-              <Button onClick={() => closePanel(true)} className="min-[901px]:hidden">
-                Done
-              </Button>
-            </div>
+            <CategoryPanel
+              key={category.id}
+              label={label}
+              roundLabel={`Round ${round.round}`}
+              initial={initial}
+              rows={ROWS.map((row) => ({
+                value: category.clues[row]?.value ?? null,
+                isDoubleEureka: category.clues[row]?.is_double_eureka ?? false,
+              }))}
+              onDirtyChange={markCategoryDirty}
+              ai={{
+                request: requests[fillKey(category.id)],
+                busy: isBusy(requests),
+                onFill: (idea) => suggestFill(category.id, idea),
+                onDismiss: () => ai.dismiss(fillKey(category.id)),
+              }}
+              onClose={() => closePanel(true)}
+              onSave={async (draft) => {
+                const outcome = await saveCategoryDraft({
+                  draft,
+                  whenIdle: () => store.whenIdle(),
+                  save: saveWith(replaceCategoryAction, "categoryId", category.id),
+                  onSaved: () => {
+                    store.discard([key, ...clueKeys]);
+                    // Alternatives for the old text no longer fit.
+                    ai.dismiss(key, ...clueKeys);
+                  },
+                });
+                if (outcome.ok) {
+                  // A column with an empty cell can't be put back by a save, so it gets no step.
+                  if (category.clues.every(Boolean)) {
+                    setHistoryError(null);
+                    history.push<CategoryText>({
+                      key,
+                      before: initial,
+                      after: draft,
+                      coalesce: false,
+                      apply: (text) => putCategory(category.id, text),
+                    });
+                  }
+                  categoryDirty.current = false;
+                  closePanel(true);
+                }
+                return outcome;
+              }}
+            />
           ),
         };
       }
@@ -443,9 +586,11 @@ export function BoardEditor({ board }: { board: Board }) {
               clueText={clueText}
               answer={answer}
               view={store.view(key)}
-              onChange={(field, value) =>
-                store.edit(key, server, saveWith(updateClueAction, "clueId", clue.id), field, value)
-              }
+              onChange={(field, value) => {
+                const before = store.values(key, server)[field];
+                store.edit(key, server, saveWith(updateClueAction, "clueId", clue.id), field, value);
+                pushFields(`${key}:${field}`, { [field]: before }, { [field]: value }, (values) => putClue(clue.id, values));
+              }}
               onFlush={() => store.flush(key)}
               onClose={() => closePanel(true)}
               doubleEureka={
@@ -454,6 +599,16 @@ export function BoardEditor({ board }: { board: Board }) {
                   isOn={clue.is_double_eureka}
                   roundFull={chosen >= limit}
                   cell={cell}
+                  onToggled={(on) => {
+                    setHistoryError(null);
+                    history.push<boolean>({
+                      key: `eureka:${clue.id}`,
+                      before: !on,
+                      after: on,
+                      coalesce: false,
+                      apply: (value) => putDoubleEureka(clue.id, value),
+                    });
+                  }}
                 />
               }
             >
@@ -461,7 +616,7 @@ export function BoardEditor({ board }: { board: Board }) {
                 label="Suggest alternatives with AI"
                 request={requests[key]}
                 busy={isBusy(requests)}
-                onSuggest={() => suggest("clue", clue.id)}
+                onSuggest={() => suggest(clue.id)}
                 onAccept={(index) => acceptClue(clue, index)}
                 onDismiss={() => ai.dismiss(key)}
               />
@@ -473,8 +628,19 @@ export function BoardEditor({ board }: { board: Board }) {
     return null;
   }
 
-  // One panel at a time: the clue editor now, the category panel (G10) in the same slot.
-  const panel = cluePanel() ?? replacePanel();
+  // One panel at a time: the clue or category editor takes the one slot.
+  const panel = cluePanel() ?? categoryPanel();
+
+  // One status for the header: an undo that failed, then the auto-save's own, with an undo under way as "Saving…".
+  const summary = store.summary();
+  const status: SaveView =
+    historyError !== null
+      ? { status: "error", error: historyError }
+      : summary.status === "error" || summary.status === "saving"
+        ? summary
+        : history.busy()
+          ? { status: "saving", error: null }
+          : summary;
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] items-start gap-7 px-6 py-6 sm:px-10">
@@ -482,7 +648,23 @@ export function BoardEditor({ board }: { board: Board }) {
       <div className="min-w-0 flex-1 space-y-6">
         <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 bg-regal-navy py-2">
           <h1 className="font-display text-host-panel-heading font-normal tracking-[0.02em]">Edit board</h1>
-          <SaveStatusLine view={store.summary()} onRetry={() => store.flushAll()} idle="Changes save automatically." />
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+            <SaveStatusLine
+              view={status}
+              onRetry={historyError === null ? () => store.flushAll() : undefined}
+              idle="Changes save automatically."
+            />
+            <UndoRedo
+              canUndo={history.canUndo()}
+              canRedo={history.canRedo()}
+              undoKey={history.undoKey()}
+              redoKey={history.redoKey()}
+              busy={history.busy()}
+              onUndo={() => void move("undo")}
+              onRedo={() => void move("redo")}
+              announcement={announcement}
+            />
+          </div>
         </div>
 
         {rounds.map((round) => (
@@ -492,14 +674,18 @@ export function BoardEditor({ board }: { board: Board }) {
             onSelect={select}
             round={round}
             selection={selection}
-            onReplace={(id, trigger) => {
-              select({ kind: "replace", id }, trigger);
-              // Asks straight away, unless an earlier answer is still waiting.
-              if (!ai.getState()[categoryKey(id)]) suggest("category", id);
-            }}
           />
         ))}
-        {game.final_round_enabled && <FinalRoundCard store={store} gameId={game.id} finalRound={finalRound} />}
+        {game.final_round_enabled && (
+          <FinalRoundCard
+            store={store}
+            gameId={game.id}
+            finalRound={finalRound}
+            onChanged={(field, before, after) =>
+              pushFields(`final:${game.id}:${field}`, { [field]: before }, { [field]: after }, putFinal)
+            }
+          />
+        )}
       </div>
 
       {panel && (

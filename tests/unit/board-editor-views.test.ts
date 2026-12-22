@@ -125,9 +125,16 @@ describe("the side panel", () => {
     expect(html).toContain("min-w-[56rem]");
   });
 
-  it("marks every clue tile and Suggest new button as a panel trigger", () => {
+  it("marks the category heading and every clue tile as a panel trigger", () => {
     const html = render(board(null, false));
-    expect(html.match(/data-panel-trigger/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(html.match(/data-panel-trigger/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("has no inline rename field and no replacement-category button in the grid", () => {
+    const html = render(board(null, false));
+    expect(html).not.toContain("Suggest new");
+    expect(html).not.toContain("Suggest replacement category");
+    expect(html).toContain("Rename category (");
   });
 
   it("shows the category chip, value and round on top of the open clue", () => {
@@ -154,5 +161,15 @@ describe("the side panel", () => {
     // The switch sits between the fields and the save status.
     expect(html.indexOf("switch slot")).toBeLessThan(html.indexOf("Saved"));
     expect(html.indexOf("Answer")).toBeLessThan(html.indexOf("switch slot"));
+  });
+});
+
+describe("BoardEditor undo and redo", () => {
+  it("shows Undo and Redo in the sticky top bar, off on a fresh board", () => {
+    const out = render(board(null, false));
+    const bar = out.slice(out.indexOf('class="sticky top-0'), out.indexOf("</h1>") + 2000);
+    expect(bar).toContain(">Undo</button>");
+    expect(bar).toContain(">Redo</button>");
+    expect(out.match(/aria-label="(Undo|Redo)"[^>]*disabled=""/g)).toHaveLength(2);
   });
 });

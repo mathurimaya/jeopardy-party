@@ -148,7 +148,6 @@ describe("on the phone", () => {
       createElement(PlayerShell, {
         sessionId: SESSION,
         playerId,
-        gameTitle: "Party",
         initialView: viewOf(state()),
       }),
     );

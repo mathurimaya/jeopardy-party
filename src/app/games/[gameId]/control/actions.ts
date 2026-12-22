@@ -26,7 +26,7 @@ export async function hostEventAction(
   }
 }
 
-/** Ends a finished session, so its join code stops working. */
+/** Ends a session from any phase, so its join code stops working. */
 export async function endSessionAction(sessionId: unknown, version: unknown): Promise<HostActionResult> {
   const host = await getSignedInHost();
   if (!host) return { ok: false, reason: "signed_out" };

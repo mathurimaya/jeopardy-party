@@ -8,7 +8,9 @@ import { signIn } from "./actions";
 
 const initialState: SignInState = { status: "idle" };
 
-export function SignInForm() {
+/** "card" is the /sign-in page; "home" is the inline, card-less form on the home page. */
+export function SignInForm({ variant = "card" }: { variant?: "card" | "home" }) {
+  const home = variant === "home";
   const [state, formAction, pending] = useActionState(signIn, initialState);
 
   if (state.status === "sent") {
@@ -23,33 +25,61 @@ export function SignInForm() {
     );
   }
 
+  const submitLabel = pending ? "Sending…" : "Email me a sign-in link";
+  const emailInput = (
+    <input
+      id="email"
+      name="email"
+      type="email"
+      inputMode="email"
+      autoComplete="email"
+      autoCapitalize="none"
+      spellCheck={false}
+      required
+      maxLength={320}
+      aria-invalid={state.status === "invalid"}
+      aria-describedby={state.status === "invalid" ? "email-error" : undefined}
+      className={home ? `${inputClass} h-[50px] sm:flex-1` : inputClass}
+      placeholder="you@example.com"
+    />
+  );
+  const error = state.status === "invalid" && (
+    <p id="email-error" role="alert" className="text-sm text-bright-amber">
+      Enter a valid email address.
+    </p>
+  );
+
+  if (home) {
+    // Home page: field and button side by side from the sm breakpoint, stacked on a phone.
+    return (
+      <form action={formAction} className="flex w-full flex-col gap-1.5 text-left" noValidate>
+        <p className="mb-2 text-center text-[1.0625rem] text-text-soft">
+          <b className="font-medium text-foreground">Are you a host?</b> Sign in with your email.
+        </p>
+        <label htmlFor="email" className="block text-sm leading-tight text-text-soft">
+          Email address
+        </label>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {emailInput}
+          <Button type="submit" disabled={pending} className="h-[50px] whitespace-nowrap py-0">
+            {submitLabel}
+          </Button>
+        </div>
+        {error}
+        <p className="mt-1 text-sm text-text-soft">We&apos;ll email you a link. No password needed.</p>
+      </form>
+    );
+  }
+
   return (
     <form action={formAction} className="space-y-4 text-left" noValidate>
       <label htmlFor="email" className="block text-sm text-text-soft">
         Email address
       </label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        autoCapitalize="none"
-        spellCheck={false}
-        required
-        maxLength={320}
-        aria-invalid={state.status === "invalid"}
-        aria-describedby={state.status === "invalid" ? "email-error" : undefined}
-        className={inputClass}
-        placeholder="you@example.com"
-      />
-      {state.status === "invalid" && (
-        <p id="email-error" role="alert" className="text-sm text-bright-amber">
-          Enter a valid email address.
-        </p>
-      )}
+      {emailInput}
+      {error}
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Sending…" : "Email me a sign-in link"}
+        {submitLabel}
       </Button>
     </form>
   );

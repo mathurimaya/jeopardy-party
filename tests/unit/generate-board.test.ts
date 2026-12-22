@@ -11,10 +11,12 @@ import {
   ROUND_VALUES,
 } from "@/lib/game/rules";
 import { STARTER_BANK } from "@/lib/starter-bank/categories";
+import { CHRISTMAS_BANK } from "@/lib/starter-bank/christmas";
 import type { StarterBank, StarterCategory } from "@/lib/starter-bank/types";
 
 const category = (n: number): StarterCategory => ({
   title: `Category ${n}`,
+  difficulty: "medium",
   clues: [1, 2, 3, 4, 5].map((row) => ({
     clue: `Clue ${n}.${row}`,
     answer: `Answer ${n}.${row}`,
@@ -182,5 +184,101 @@ describe("generateBoard", () => {
     lines.push(`Final: ${board.finalClue?.category}`);
     console.info(lines.join("\n"));
     expect(lines).toHaveLength(3);
+  });
+
+  describe("difficulty", () => {
+    type Level = StarterCategory["difficulty"];
+    /** A bank with the given number of categories at each level, titled "<level> n". */
+    function levelBank(counts: Record<Level, number>): StarterBank {
+      const categories = (Object.keys(counts) as Level[]).flatMap((level) =>
+        Array.from({ length: counts[level] }, (_, i) => ({ ...category(i + 1), title: `${level} ${i + 1}`, difficulty: level })),
+      );
+      return { categories, finalClues: bankOf(1).finalClues };
+    }
+    const levelsOf = (board: Board, bank: StarterBank) =>
+      titles(board).map((t) => bank.categories.find((c) => c.title === t)!.difficulty);
+    const format = (difficulty: "mixed" | Level, rounds: 1 | 2 = 2) => ({ rounds, finalRound: false, difficulty }) as const;
+
+    it("uses only matching categories when enough exist", () => {
+      for (const level of ["easy", "medium", "hard"] as const) {
+        const bank = levelBank({ easy: 14, medium: 14, hard: 14 });
+        for (let seed = 0; seed < 20; seed++) {
+          const board = generateBoard(format(level), createSeededRandom(seed), bank);
+          expect(new Set(levelsOf(board, bank))).toEqual(new Set([level]));
+          expect(new Set(titles(board)).size).toBe(12);
+        }
+      }
+    });
+
+    it("fills from the nearest level when too few match (Hard: hard, then medium, then easy)", () => {
+      const bank = levelBank({ easy: 5, medium: 6, hard: 3 });
+      for (let seed = 0; seed < 20; seed++) {
+        const board = generateBoard(format("hard"), createSeededRandom(seed), bank);
+        const levels = levelsOf(board, bank);
+        expect(levels.filter((l) => l === "hard")).toHaveLength(3);
+        expect(levels.filter((l) => l === "medium")).toHaveLength(6);
+        expect(levels.filter((l) => l === "easy")).toHaveLength(3);
+        // the harder categories come first, so Round 1 is the hardest
+        expect(levels.slice(0, 3)).toEqual(["hard", "hard", "hard"]);
+        expect(new Set(titles(board)).size).toBe(12);
+      }
+    });
+
+    it("Easy with too few easy categories uses medium before hard", () => {
+      const bank = levelBank({ easy: 2, medium: 10, hard: 10 });
+      const board = generateBoard(format("easy"), createSeededRandom(4), bank);
+      expect(levelsOf(board, bank).sort()).toEqual([...Array(2).fill("easy"), ...Array(10).fill("medium")]);
+    });
+
+    it("Medium takes easy and hard equally when medium runs out", () => {
+      const bank = levelBank({ easy: 10, medium: 4, hard: 10 });
+      const seen = new Set<string>();
+      for (let seed = 0; seed < 40; seed++) {
+        const levels = levelsOf(generateBoard(format("medium"), createSeededRandom(seed), bank), bank);
+        expect(levels.filter((l) => l === "medium")).toHaveLength(4);
+        for (const l of levels) seen.add(l);
+      }
+      expect(seen).toEqual(new Set(["easy", "medium", "hard"]));
+    });
+
+    it("never throws for a valid bank, whatever the difficulty (the real starter banks, both packs)", () => {
+      const banks = [STARTER_BANK, CHRISTMAS_BANK];
+      for (const bank of banks) {
+        for (const level of ["mixed", "easy", "medium", "hard"] as const) {
+          for (const rounds of [1, 2] as const) {
+            const board = generateBoard(format(level, rounds), createSeededRandom(9), bank);
+            expect(titles(board)).toHaveLength(rounds * 6);
+          }
+        }
+      }
+    });
+
+    it("Christmas + Hard (1 hard category) fills the rest from medium then easy", () => {
+      const board = generateBoard(format("hard"), createSeededRandom(2), CHRISTMAS_BANK);
+      const levels = levelsOf(board, CHRISTMAS_BANK);
+      expect(levels.filter((l) => l === "hard")).toHaveLength(CHRISTMAS_BANK.categories.filter((c) => c.difficulty === "hard").length);
+      expect(levels).toHaveLength(12);
+      expect(new Set(titles(board)).size).toBe(12);
+    });
+
+    it("mixed and a missing difficulty give the same board as before for a seed", () => {
+      const missing = generateBoard({ rounds: 2, finalRound: true }, createSeededRandom(5));
+      const mixed = generateBoard({ rounds: 2, finalRound: true, difficulty: "mixed" }, createSeededRandom(5));
+      expect(mixed).toEqual(missing);
+    });
+
+    it("is reproducible for the same seed", () => {
+      expect(generateBoard(format("easy"), createSeededRandom(3))).toEqual(generateBoard(format("easy"), createSeededRandom(3)));
+    });
+
+    it.each(["extreme", "Easy", "", "toString"])("rejects an unknown difficulty (%s)", (difficulty) => {
+      expect(() =>
+        generateBoard({ rounds: 2, finalRound: false, difficulty: difficulty as never }, createSeededRandom(1)),
+      ).toThrow(/Unknown difficulty/);
+    });
+
+    it("still throws when the bank is too small, whatever the difficulty", () => {
+      expect(() => generateBoard(format("hard"), createSeededRandom(1), bankOf(11))).toThrow(/needs at least 12/);
+    });
   });
 });

@@ -248,14 +248,28 @@ describe("ending the session", () => {
     expect(again).toEqual({ ok: false, reason: "ended" });
   });
 
-  it("refuses before the game is over, on a stale screen, or for a session it cannot see", async () => {
-    const early = end(locked("final_reveal"));
-    expect(await early.result).toMatchObject({ ok: false, reason: "rejected" });
+  it.each(["lobby", "buzzers_open", "final_clue", "final_reveal"] as const)(
+    "ends a session from the %s phase without touching the state",
+    async (phase) => {
+      const state = locked(phase);
+      const run = end(state);
+      expect(await run.result).toEqual({ ok: true, version: 4 });
+      expect(run.patches).toHaveLength(1);
+      expect(run.patches[0]).toMatchObject({ status: "ended", state });
+    },
+  );
+
+  it("refuses on a stale screen or for a session it cannot see", async () => {
     const stale = end(locked("game_over"), 2);
     expect(await stale.result).toEqual({ ok: false, reason: "stale" });
-    expect([...early.patches, ...stale.patches]).toEqual([]);
+    expect(stale.patches).toEqual([]);
     const hidden = await endSession(fakeClient(() => ({ data: null })).client, SESSION, 3);
     expect(hidden).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("refuses an invalid version or session id before reading anything", async () => {
+    expect(await endSession(fakeClient(() => ({})).client, SESSION, "3")).toEqual({ ok: false, reason: "invalid" });
+    expect(await endSession(fakeClient(() => ({})).client, 42, 3)).toEqual({ ok: false, reason: "not_found" });
   });
 
   it("writes ended_at with the status, on the open session only", async () => {

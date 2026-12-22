@@ -14,6 +14,7 @@ import type { StarterBank, StarterCategory, StarterFinalClue } from "./types";
 export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   {
     title: "Deck the Halls",
+    difficulty: "medium",
     clues: [
       { clue: "This evergreen is brought indoors and covered in lights and ornaments", answer: "Christmas tree" },
       { clue: "This ring of evergreen branches is often hung on a front door", answer: "Wreath" },
@@ -24,6 +25,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Santa's Workshop",
+    difficulty: "easy",
     clues: [
       { clue: "Santa and Mrs. Claus live at this snowy spot at the top of the world", answer: "North Pole" },
       { clue: "Santa's list sorts children into naughty and this", answer: "Nice" },
@@ -34,6 +36,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Reindeer Games",
+    difficulty: "medium",
     clues: [
       { clue: "Santa's reindeer pull this snow vehicle through the sky", answer: "Sleigh" },
       { clue: "The poem \"A Visit from St. Nicholas\" names this many reindeer", answer: "Eight" },
@@ -44,6 +47,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Christmas Treats",
+    difficulty: "easy",
     clues: [
       { clue: "Children leave milk and a plate of these out for Santa", answer: "Cookies" },
       { clue: "This red-and-white striped candy is shaped like a hook", answer: "Candy cane" },
@@ -54,6 +58,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Carol Corner",
+    difficulty: "medium",
     clues: [
       { clue: "\"Dashing through the snow\" is the opening line of this song", answer: "Jingle Bells" },
       { clue: "\"Deck the halls with boughs of\" this prickly plant", answer: "Holly" },
@@ -64,6 +69,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Snow Day",
+    difficulty: "easy",
     clues: [
       { clue: "You stack three big balls of snow to build this frosty figure", answer: "Snowman" },
       { clue: "This dome-shaped shelter is built from blocks of snow", answer: "Igloo" },
@@ -74,6 +80,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Holiday Movies",
+    difficulty: "medium",
     clues: [
       { clue: "This green grump who hates Christmas was created by Dr. Seuss", answer: "The Grinch" },
       { clue: "In this 1990 movie, 8-year-old Kevin is left behind when his family flies to Paris", answer: "Home Alone" },
@@ -84,6 +91,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "A Christmas Carol",
+    difficulty: "medium",
     clues: [
       { clue: "This grumpy miser is famous for saying \"Bah! Humbug!\"", answer: "Ebenezer Scrooge" },
       { clue: "This English author wrote \"A Christmas Carol\" in 1843", answer: "Charles Dickens" },
@@ -94,6 +102,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Christmas Around the World",
+    difficulty: "hard",
     clues: [
       { clue: "In Australia, Christmas comes during this season", answer: "Summer" },
       { clue: "At Mexican holiday parties, children break open this candy-filled figure", answer: "Piñata" },
@@ -104,6 +113,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Under the Wrapping",
+    difficulty: "medium",
     clues: [
       { clue: "This looped ribbon decoration often sits on top of a wrapped gift", answer: "Bow" },
       { clue: "Christmas stockings are traditionally hung by this", answer: "Fireplace" },
@@ -114,6 +124,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Christmas by the Numbers",
+    difficulty: "medium",
     clues: [
       { clue: "Christmas Day falls on this date in December", answer: "25" },
       { clue: "A typical Advent calendar has this many little doors", answer: "24" },
@@ -124,6 +135,7 @@ export const CHRISTMAS_CATEGORIES: readonly StarterCategory[] = [
   },
   {
     title: "Winter Wonderland",
+    difficulty: "medium",
     clues: [
       { clue: "This warm drink is often topped with marshmallows", answer: "Hot chocolate" },
       { clue: "This long knitted strip is wrapped around your neck to keep warm", answer: "Scarf" },

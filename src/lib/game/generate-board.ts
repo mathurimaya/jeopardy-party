@@ -4,13 +4,20 @@
  * argument, so the same seed always gives the same board.
  */
 import { STARTER_BANK } from "@/lib/starter-bank/categories";
-import type { StarterBank, StarterFinalClue } from "@/lib/starter-bank/types";
+import {
+  STARTER_DIFFICULTIES,
+  type StarterBank,
+  type StarterCategory,
+  type StarterFinalClue,
+} from "@/lib/starter-bank/types";
 import {
   CATEGORIES_PER_ROUND,
   CLUES_PER_ROUND_CATEGORY,
   DOUBLE_EUREKA_COUNTS,
   ROUND_NUMBERS,
   ROUND_VALUES,
+  isGameDifficulty,
+  type GameDifficulty,
   type GameFormat,
   type RoundNumber,
 } from "./rules";
@@ -83,12 +90,38 @@ function shuffle<T>(items: readonly T[], random: RandomSource): T[] {
 }
 
 /**
+ * Orders the categories for picking. "Mixed" is one plain shuffle. A level
+ * puts its own categories first, then the nearest levels, then the furthest
+ * (Hard goes Hard, Medium, Easy; Medium treats Easy and Hard as equally near),
+ * shuffling inside each group. So the first N always match as closely as the
+ * bank allows, and a level with too few categories is filled from its
+ * neighbours instead of failing.
+ */
+function orderByDifficulty(
+  categories: readonly StarterCategory[],
+  difficulty: GameDifficulty,
+  random: RandomSource,
+): StarterCategory[] {
+  if (difficulty === "mixed") return shuffle(categories, random);
+  const target = STARTER_DIFFICULTIES.indexOf(difficulty);
+  const distance = (category: StarterCategory) =>
+    Math.abs(STARTER_DIFFICULTIES.indexOf(category.difficulty) - target);
+  const groups = [0, 1, 2].map((d) => shuffle(categories.filter((c) => distance(c) === d), random));
+  return groups.flat();
+}
+
+/**
  * Generates a board for the given format.
  *
  * Each round gets 6 different categories from the bank, and no category is
  * used twice on one board. Values come from ROUND_VALUES, and the default
  * number of Double Eureka! clues from DOUBLE_EUREKA_COUNTS, placed in random
- * cells (never two in one cell). Throws if the bank cannot fill the board.
+ * cells (never two in one cell). Throws if the bank cannot fill the board, or
+ * if the difficulty is not one of mixed, easy, medium or hard.
+ *
+ * A difficulty other than "mixed" prefers categories of that level and falls
+ * back to the neighbouring levels when the bank has too few, so it never
+ * makes a board fail that "mixed" would have built.
  */
 export function generateBoard(
   format: GameFormat,
@@ -97,6 +130,11 @@ export function generateBoard(
 ): Board {
   if (!ROUND_NUMBERS.includes(format.rounds)) {
     throw new Error(`A game has 1 or 2 rounds, not ${format.rounds}`);
+  }
+
+  const difficulty = format.difficulty ?? "mixed";
+  if (!isGameDifficulty(difficulty)) {
+    throw new Error(`Unknown difficulty "${String(difficulty)}"; use mixed, easy, medium or hard`);
   }
 
   const roundNumbers = ROUND_NUMBERS.slice(0, format.rounds);
@@ -110,7 +148,7 @@ export function generateBoard(
     throw new Error("The bank has no Final Round clues; turn the Final Round off or add one");
   }
 
-  const chosen = shuffle(bank.categories, random).slice(0, categoriesNeeded);
+  const chosen = orderByDifficulty(bank.categories, difficulty, random).slice(0, categoriesNeeded);
   const cellsPerRound = CATEGORIES_PER_ROUND * CLUES_PER_ROUND_CATEGORY;
 
   const rounds = roundNumbers.map((round, roundIndex): BoardRound => {

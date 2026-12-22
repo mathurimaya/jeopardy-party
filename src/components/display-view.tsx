@@ -3,6 +3,7 @@ import { APP_NAME } from "@/lib/brand";
 import { isFinalPhase } from "@/lib/game/engine";
 import type { PublicView } from "@/lib/game/projection";
 import { NO_REVEAL, trackReveal } from "@/lib/game/reveal";
+import { useSoundEffects } from "@/lib/game/use-sound-effects";
 import { Board } from "./board";
 import { Logo } from "./logo";
 import { ClueReveal, DoubleEurekaSplash, type BuzzerState } from "./clue-reveal";
@@ -35,6 +36,7 @@ export function DisplayView({
   join: JoinInfo;
 }) {
   const title = gameName || APP_NAME;
+  useSoundEffects(view, resynced);
   // Remembers the view before this one, to tell a fresh pick from a reload.
   const [reveal, setReveal] = useState(() => trackReveal(NO_REVEAL, view));
   if (view !== reveal.view) setReveal(trackReveal(reveal, view, resynced));

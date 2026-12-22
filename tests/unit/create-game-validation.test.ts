@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createGame, GAME_NAME_MAX_LENGTH, isIsoDate, validateNewGame, type NewGameInput } from "@/lib/games/create-game";
 import { createSeededRandom } from "@/lib/game/generate-board";
 import { isPastDate } from "@/lib/games/get-game";
+import { getStarterBank } from "@/lib/starter-bank/packs";
 import { CHRISTMAS_CATEGORIES } from "@/lib/starter-bank/christmas";
 
 const REQUEST_ID = "3f2b8c1e-4a5d-4e6f-9a7b-1c2d3e4f5a6b";
@@ -18,12 +19,29 @@ describe("validateNewGame", () => {
   it("accepts a complete form", () => {
     expect(validateNewGame(form(valid))).toEqual({
       ok: true,
-      input: { name: "Test Night", scheduledDate: "2026-12-28", rounds: 2, finalRound: true, pack: "regular", requestId: REQUEST_ID },
+      input: { name: "Test Night", scheduledDate: "2026-12-28", rounds: 2, finalRound: true, pack: "regular", difficulty: "mixed", requestId: REQUEST_ID },
     });
   });
 
   it.each(["regular", "christmas", "mixed"])("accepts the %s clue pack", (pack) => {
     expect(validateNewGame(form({ ...valid, pack }))).toMatchObject({ ok: true, input: { pack } });
+  });
+
+  it("defaults the difficulty to mixed", () => {
+    expect(validateNewGame(form(valid))).toMatchObject({ ok: true, input: { difficulty: "mixed" } });
+  });
+
+  it.each(["mixed", "easy", "medium", "hard"])("accepts the %s difficulty", (difficulty) => {
+    expect(validateNewGame(form({ ...valid, difficulty }))).toMatchObject({ ok: true, input: { difficulty } });
+  });
+
+  it.each(["extreme", "Easy", "toString", "__proto__", "constructor"])("rejects an unknown difficulty (%s)", (difficulty) => {
+    const result = validateNewGame(form({ ...valid, difficulty }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.difficulty).toBe("Choose how hard the categories should be.");
+      expect(result.values.difficulty).toBe(difficulty);
+    }
   });
 
   it.each(["holiday", "Christmas", "toString"])("rejects an unknown clue pack (%s)", (pack) => {
@@ -105,14 +123,14 @@ describe("validateNewGame", () => {
         date: "Choose a date for the game.",
         rounds: "Choose 1 or 2 rounds.",
       },
-      values: { name: "", date: "", rounds: "3", finalRound: false, pack: "regular" },
+      values: { name: "", date: "", rounds: "3", finalRound: false, pack: "regular", difficulty: "mixed" },
     });
   });
 
   it("ignores any owner sent with the form", () => {
     const result = validateNewGame(form({ ...valid, host_id: "someone-else", hostId: "someone-else" }));
     expect(result.ok).toBe(true);
-    if (result.ok) expect(Object.keys(result.input).sort()).toEqual(["finalRound", "name", "pack", "requestId", "rounds", "scheduledDate"]);
+    if (result.ok) expect(Object.keys(result.input).sort()).toEqual(["difficulty", "finalRound", "name", "pack", "requestId", "rounds", "scheduledDate"]);
   });
 });
 
@@ -131,6 +149,7 @@ describe("createGame", () => {
     rounds: 2,
     finalRound: true,
     pack: "regular",
+    difficulty: "mixed",
     requestId: REQUEST_ID,
   };
 
@@ -142,6 +161,20 @@ describe("createGame", () => {
     const used = board.rounds.flatMap((r) => r.categories.map((c) => c.title));
     expect(used).toHaveLength(12);
     expect(used.every((title) => titles.has(title))).toBe(true);
+  });
+
+  it("passes the chosen difficulty to the board: an Easy game uses every easy category first", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: "game-3", error: null });
+    await createGame({ rpc } as never, { ...input, difficulty: "easy" }, createSeededRandom(7));
+    const board = rpc.mock.calls[0][1].p_board as { rounds: { categories: { title: string }[] }[] };
+    const used = board.rounds.flatMap((r) => r.categories.map((c) => c.title));
+    expect(used).toHaveLength(12);
+    // The default (regular) pack is the starter bank plus the wordplay categories.
+    const easy = getStarterBank("regular")
+      .categories.filter((c) => c.difficulty === "easy")
+      .map((c) => c.title);
+    // Easy categories fill the board first: all of them when there are 12 or fewer, else every slot.
+    expect(used.filter((title) => easy.includes(title))).toHaveLength(Math.min(easy.length, 12));
   });
 
   it("saves the game and its generated board in one database call, with no owner argument", async () => {

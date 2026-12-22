@@ -6,7 +6,7 @@ import { HostTopBar } from "@/components/host/host-top-bar";
 import { MyGamesView } from "@/components/host/my-games-view";
 import { getSignedInHost } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/brand";
-import { listGames, type GameListItem } from "@/lib/games/queries";
+import { listGames, type GameListEntry } from "@/lib/games/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: pageTitle("My Games") };
@@ -15,7 +15,7 @@ async function MyGames() {
   const host = await getSignedInHost();
   if (!host) redirect("/sign-in");
 
-  let games: GameListItem[] | null;
+  let games: GameListEntry[] | null;
   try {
     games = await listGames(await createClient());
   } catch (error) {

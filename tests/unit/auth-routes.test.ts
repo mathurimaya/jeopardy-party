@@ -134,6 +134,12 @@ describe("proxy", () => {
     expect(res.headers.get("location")).toBe(`${SITE}/games`);
   });
 
+  it("sends signed-in hosts from the home page to My Games", async () => {
+    signedIn();
+    const res = await proxy(req("/"));
+    expect(res.headers.get("location")).toBe(`${SITE}/games`);
+  });
+
   it("leaves public pages alone for signed-out visitors", async () => {
     for (const path of ["/", "/sign-in", "/auth/callback"]) {
       expect((await proxy(req(path))).headers.get("location")).toBeNull();

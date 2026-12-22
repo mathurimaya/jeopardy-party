@@ -11,6 +11,7 @@ export function DoubleEurekaToggle({
   isOn,
   roundFull,
   cell,
+  onToggled,
 }: {
   clueId: string;
   isOn: boolean;
@@ -18,8 +19,17 @@ export function DoubleEurekaToggle({
   roundFull: boolean;
   /** Which cell this is, so each button has its own name for screen readers. */
   cell: string;
+  /** Called once a mark or unmark has saved, with whether the cell is now on. */
+  onToggled?: (on: boolean) => void;
 }) {
-  const [state, formAction, pending] = useActionState(setDoubleEurekaAction, initialState);
+  const [state, formAction, pending] = useActionState(
+    async (previous: BoardEditState, formData: FormData) => {
+      const next = await setDoubleEurekaAction(previous, formData);
+      if (next.status === "saved") onToggled?.(formData.get("on") === "true");
+      return next;
+    },
+    initialState,
+  );
   const action = isOn ? "Unmark Double Eureka!" : "Mark Double Eureka!";
   // A "round is full" message is out of date once a cell there has been unmarked.
   const error =

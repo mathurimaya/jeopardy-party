@@ -21,7 +21,7 @@ export function PhoneFrame({ children, className = "" }: { children: ReactNode; 
 export function PhoneTopBar({ children }: { children?: ReactNode }) {
   return (
     <header data-phone-top-bar className="flex items-center justify-between gap-3">
-      <Logo size="phone-bar" />
+      <Logo size="phone-bar" className="shrink-0" />
       {children}
     </header>
   );

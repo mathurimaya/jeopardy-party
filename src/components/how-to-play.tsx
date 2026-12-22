@@ -21,7 +21,7 @@ const SIZES = {
     number: "h-[3.33vw] w-[3.33vw] text-[1.98vw]",
   },
   phone: {
-    section: "w-full gap-4",
+    section: "mt-7 w-full gap-4",
     panel: "rounded-card px-5 pt-9 pb-5",
     title: "px-6 py-2 text-3xl",
     list: "gap-3",

@@ -148,7 +148,8 @@ export async function runHostEvent(
 }
 
 /**
- * Ends a finished session, which frees its join code. Only from "game_over".
+ * Ends a session from any phase, which frees its join code. Scores are not kept
+ * and the board is untouched. Nothing else runs, so no Final Round wager locking.
  * As with every host step, row-level security limits the write to the owner.
  */
 export async function endSession(
@@ -164,9 +165,6 @@ export async function endSession(
   if (!session) return { ok: false, reason: "not_found" };
   if (session.status === "ended") return { ok: false, reason: "ended" };
   if (session.version !== version) return { ok: false, reason: "stale" };
-  if (session.state.phase !== "game_over") {
-    return rejected("wrong_phase", "Finish the game before ending the session.");
-  }
 
   const patch = {
     state: session.state,

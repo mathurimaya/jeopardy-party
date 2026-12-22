@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generateBoard, createSeededRandom } from "@/lib/game/generate-board";
 import { STARTER_BANK } from "@/lib/starter-bank/categories";
 import { CHRISTMAS_BANK, CHRISTMAS_CATEGORIES, CHRISTMAS_FINAL_CLUES } from "@/lib/starter-bank/christmas";
+import { WORDPLAY_CATEGORIES } from "@/lib/starter-bank/wordplay";
 import { CLUE_PACKS, getStarterBank, isCluePack } from "@/lib/starter-bank/packs";
 import { MIN_FINAL_CLUES, validateStarterBank } from "@/lib/starter-bank/validate";
 
@@ -19,7 +20,7 @@ describe("Christmas pack", () => {
   it("passes the validator when mixed with the regular bank (no repeated titles)", () => {
     expect(validateStarterBank(getStarterBank("mixed"))).toEqual([]);
     expect(getStarterBank("mixed").categories).toHaveLength(
-      STARTER_BANK.categories.length + CHRISTMAS_CATEGORIES.length,
+      getStarterBank("regular").categories.length + CHRISTMAS_CATEGORIES.length,
     );
   });
 
@@ -41,7 +42,8 @@ describe("Christmas pack", () => {
 
 describe("clue packs", () => {
   it("maps each pack to its bank", () => {
-    expect(getStarterBank("regular")).toBe(STARTER_BANK);
+    expect(getStarterBank("regular").categories).toEqual([...STARTER_BANK.categories, ...WORDPLAY_CATEGORIES]);
+    expect(getStarterBank("regular").finalClues).toBe(STARTER_BANK.finalClues);
     expect(getStarterBank("christmas")).toBe(CHRISTMAS_BANK);
   });
 

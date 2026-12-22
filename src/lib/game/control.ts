@@ -42,7 +42,7 @@ export function enabledControls(state: GameState): Controls {
 }
 
 /** How long after a new clue shows on Control before its buzzers open, so the TV's zoom (650ms) can finish. */
-export const AUTO_OPEN_DELAY_MS = 1200;
+export const AUTO_OPEN_DELAY_MS = 700;
 
 /**
  * What to do about the clue this tab selected and hasn't opened buzzers for yet.

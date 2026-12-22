@@ -114,7 +114,7 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
   }, [view, pending]);
 
   function endSession() {
-    if (window.confirm("End the session? The join code will stop working.")) {
+    if (window.confirm("End the game? Scores will be lost and the join code will stop working. This can't be undone.")) {
       void run(() => endSessionAction(sessionId, view.version));
     }
   }
@@ -226,18 +226,6 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           <h2 className={heading}>Game over</h2>
           <p className="font-display text-host-category font-normal tracking-[0.02em] [overflow-wrap:anywhere]">{winnerLine(players)}</p>
           <Scoreboard players={players} />
-          {view.ended ? (
-            <p role="status">
-              Session ended. The join code no longer works.{" "}
-              <Link href="/games" className="text-bright-amber underline">
-                Back to My Games
-              </Link>
-            </p>
-          ) : (
-            <Button disabled={pending} onClick={endSession}>
-              End session
-            </Button>
-          )}
         </section>
       )}
 
@@ -258,6 +246,21 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
           </Button>
         </section>
       )}
+
+      <section aria-label="End game" className="flex flex-wrap items-center gap-3">
+        {view.ended ? (
+          <p role="status">
+            Session ended. The join code no longer works.{" "}
+            <Link href="/games" className="text-bright-amber underline">
+              Back to My Games
+            </Link>
+          </p>
+        ) : (
+          <Button variant="danger" size="sm" disabled={pending} onClick={endSession}>
+            End game
+          </Button>
+        )}
+      </section>
     </>
   );
 

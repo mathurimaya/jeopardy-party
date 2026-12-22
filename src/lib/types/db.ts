@@ -308,6 +308,15 @@ export type Database = {
         };
         Returns: string;
       };
+      /** supabase/migrations/0008_replace_category_content_fn.sql: a category's title and five clues, atomically. */
+      replace_category_content: {
+        Args: {
+          p_category_id: string;
+          p_title: string;
+          p_clues: Json;
+        };
+        Returns: undefined;
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

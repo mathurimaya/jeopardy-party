@@ -195,7 +195,7 @@ test("a phone plays a whole game without ever being shown an answer", async ({
   let signedIn = false;
   try {
     const host = await hostContext.newPage();
-    // "End round early" and "End session" ask first.
+    // "End round early" and "End game" ask first.
     host.on("dialog", (dialog) => void dialog.accept());
     const other = await otherContext.newPage();
     const views: object[] = [];
@@ -212,7 +212,9 @@ test("a phone plays a whole game without ever being shown an answer", async ({
     await host.getByLabel("Date", { exact: true }).fill(new Date().toISOString().slice(0, 10));
     await host.getByLabel("1 round").check();
     await host.getByRole("button", { name: "Create game" }).click();
-    await host.waitForURL(/\/games\/(?!new$)[\w-]+$/);
+    // New games open straight in the editor; read the board from the preview page.
+    await host.waitForURL(/\/games\/[\w-]+\/edit$/);
+    await host.goto(host.url().replace(/\/edit$/, ""));
 
     // Read the answers and pick the clues from the host's preview of the board.
     const answerSpans = host.locator("p", { hasText: /^Answer: / }).locator("span");
@@ -337,7 +339,7 @@ test("a phone plays a whole game without ever being shown an answer", async ({
     await expect(scoreOf(other, "Final score")).toHaveText("$0");
     await noAnswers();
 
-    await click("End session");
+    await click("End game");
     await expect(host.getByText("Session ended. The join code no longer works.")).toBeVisible();
 
     // Guards against the check above passing because nothing was collected.

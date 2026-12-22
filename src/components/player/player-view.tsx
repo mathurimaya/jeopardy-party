@@ -1,6 +1,7 @@
 /** What a joined player's phone shows for each phase. No hooks: PlayerShell feeds it. */
 import type { ReactNode } from "react";
 import { HowToPlay } from "@/components/how-to-play";
+import { PhoneTopBar } from "@/components/player/phone-frame";
 import { Pill, type PillTone } from "@/components/ui/button";
 import { isFinalPhase, type Phase } from "@/lib/game/engine";
 import type { PublicView } from "@/lib/game/projection";
@@ -106,13 +107,11 @@ function Score({ score, rank, label }: { score: number; rank: string; label: str
 export function PlayerView({
   view,
   playerId,
-  gameTitle,
   buzzer,
   finalEntry,
 }: {
   view: PublicView;
   playerId: string;
-  gameTitle: string;
   /** Slot for the buzzer during a round. */
   buzzer?: ReactNode;
   /** Slot for the wager and answer forms during the Final Round. */
@@ -125,29 +124,48 @@ export function PlayerView({
   const screen = mine && playerScreen(view.phase, eligible);
   const pill = screen === "round" ? buzzPill(view, playerId) : null;
 
+  const bar = (
+    <PhoneTopBar>
+      {mine && (
+        <span
+          data-player-name
+          className="min-w-0 truncate text-right font-display text-[1.625rem] leading-[1.1] tracking-[0.02em]"
+        >
+          {mine.name}
+        </span>
+      )}
+    </PhoneTopBar>
+  );
+
+  // Waiting, how to play, sitting out, results and removed stay centred in the
+  // space under the bar; the round and Final Round screens sit at the top so the
+  // buzzer stays in one place.
   return (
-    <div className="space-y-4 rounded-card bg-regal-navy p-6">
-      {gameTitle && <p className="break-words text-text-soft">{gameTitle}</p>}
+    <div className="flex flex-1 flex-col gap-5">
+      {bar}
       {!mine ? (
-        <div role="status" className="space-y-2">
+        <div role="status" className="my-auto space-y-2">
           <h1 className="font-display text-[2rem]">The host removed you from this game.</h1>
           <p className="text-phone-body">Thanks for playing. Talk to the host if that was a mistake.</p>
         </div>
       ) : (
         <>
-          <p className="break-words text-phone-body text-text-soft">{mine.name}</p>
           {screen === "waiting" && (
-            <div role="status" className="space-y-2">
+            <div role="status" className="my-auto space-y-2">
               <h1 className="font-display text-phone-heading text-bright-amber">You&apos;re in!</h1>
               <p className="text-phone-body">Waiting for host…</p>
             </div>
           )}
-          {screen === "how_to_play" && <HowToPlay size="phone" />}
+          {screen === "how_to_play" && (
+            <div className="my-auto">
+              <HowToPlay size="phone" />
+            </div>
+          )}
           {(screen === "round" || screen === "final") && (
             <>
               <Score label="Score" score={mine.score} rank={describeRank(table, mine)} />
               {pill ? (
-                <div role="status" className="flex justify-center">
+                <div role="status" className="mt-7 flex justify-center">
                   <Pill tone={pill.tone} size="phone">
                     {pill.label}
                   </Pill>
@@ -157,11 +175,11 @@ export function PlayerView({
                   {PHASE_MESSAGES[view.phase]}
                 </p>
               )}
-              {screen === "round" ? buzzer : finalEntry}
+              {screen === "round" ? <div className="mt-2">{buzzer}</div> : finalEntry}
             </>
           )}
           {screen === "sitting_out" && (
-            <>
+            <div className="my-auto flex flex-col gap-5">
               <div role="status" className="space-y-2">
                 <h1 className="font-display text-[2.75rem] leading-tight">You&apos;re sitting out this round</h1>
                 <p className="text-phone-body">
@@ -169,10 +187,10 @@ export function PlayerView({
                 </p>
               </div>
               <Score label="Score" score={mine.score} rank={describeRank(table, mine)} />
-            </>
+            </div>
           )}
           {screen === "results" && (
-            <>
+            <div className="my-auto flex flex-col gap-5">
               <div
                 role="status"
                 className={mine.winner ? "rounded-card bg-celebration px-5 py-7 text-center" : ""}
@@ -189,7 +207,7 @@ export function PlayerView({
               </div>
               <Score label="Final score" score={mine.score} rank={describeRank(table, mine)} />
               <p className="text-phone-body">Thanks for playing!</p>
-            </>
+            </div>
           )}
         </>
       )}

@@ -29,15 +29,32 @@ export function isGameId(value: string): boolean {
 
 export type GameListItem = Pick<GameRow, "id" | "name" | "scheduled_date" | "round_count" | "final_round_enabled">;
 
-/** The signed-in host's games, soonest date first. Throws if the query fails. */
-export async function listGames(supabase: SupabaseClient<Database>): Promise<GameListItem[]> {
+/** A row on My Games: the game plus whether it has a session that has not ended. */
+export type GameListEntry = GameListItem & { live: boolean };
+
+/**
+ * The signed-in host's games, soonest date first, each flagged `live` when it
+ * has a session with no ended_at. Two queries for the whole list (no N+1), and
+ * the session query reads only game_id, never the state column (it holds
+ * answers). Throws if either query fails.
+ */
+export async function listGames(supabase: SupabaseClient<Database>): Promise<GameListEntry[]> {
   const { data, error } = await supabase
     .from("games")
     .select("id, name, scheduled_date, round_count, final_round_enabled")
     .order("scheduled_date", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not load games: ${error.message}`);
-  return data ?? [];
+  const games = data ?? [];
+  if (games.length === 0) return [];
+
+  const { data: sessions, error: sessionsError } = await supabase
+    .from("live_sessions")
+    .select("game_id")
+    .is("ended_at", null);
+  if (sessionsError) throw new Error(`Could not load live sessions: ${sessionsError.message}`);
+  const liveIds = new Set((sessions ?? []).map((session) => session.game_id));
+  return games.map((game) => ({ ...game, live: liveIds.has(game.id) }));
 }
 
 export type BoardClueView = Pick<GameClueRow, "row" | "value" | "clue_text" | "answer" | "is_double_eureka">;

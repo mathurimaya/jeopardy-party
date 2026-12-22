@@ -16,6 +16,7 @@ import { Scoreboard } from "@/components/scoreboard";
 import { BuzzerButton } from "@/components/player/buzzer";
 import { LockedWagerText } from "@/components/player/double-eureka";
 import { FinalRound } from "@/components/player/final-round";
+import { PhoneFrame } from "@/components/player/phone-frame";
 import { PlayerView } from "@/components/player/player-view";
 import { WagerFields } from "@/components/player/wager-form";
 import type { DoubleEurekaStep } from "@/lib/game/control";
@@ -57,9 +58,9 @@ function Tv({ view, join, players }: { view: PublicView | null; join: JoinInfo; 
 
 function Phone({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-6 text-center">
-      <Inert>{children}</Inert>
-    </main>
+    <PhoneFrame>
+      <Inert className="flex flex-1 flex-col">{children}</Inert>
+    </PhoneFrame>
   );
 }
 
@@ -73,7 +74,7 @@ function Host({ children, wide = false }: { children: ReactNode; wide?: boolean 
 
 const ME = "p1";
 const player = (view: PublicView, id = ME) => (
-  <PlayerView view={view} playerId={id} gameTitle="Mathuri's Holiday Party" />
+  <PlayerView view={view} playerId={id} />
 );
 const withClue = (phase: PublicView["phase"], over: Partial<PublicView> = {}) =>
   makeView({ phase, currentClue: CLUE, ...over });
@@ -172,22 +173,41 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
   "phone-round": () => <Phone>{player(makeView())}</Phone>,
   "phone-buzzer-locked": () => (
     <Phone>
-      <PlayerView view={withClue("clue")} playerId={ME} gameTitle="Mathuri's Holiday Party" buzzer={<BuzzerButton state="locked" />} />
+      <PlayerView view={withClue("clue")} playerId={ME} buzzer={<BuzzerButton state="locked" />} />
     </Phone>
   ),
   "phone-buzzer-open": () => (
     <Phone>
-      <PlayerView view={withClue("buzzers_open")} playerId={ME} gameTitle="Mathuri's Holiday Party" buzzer={<BuzzerButton state="open" onBuzz={noop} />} />
+      <PlayerView view={withClue("buzzers_open")} playerId={ME} buzzer={<BuzzerButton state="open" onBuzz={noop} />} />
+    </Phone>
+  ),
+  "phone-buzzer-open-long-name": () => (
+    <Phone>
+      <PlayerView
+        view={withClue("buzzers_open", { players: [{ id: ME, name: "W".repeat(40), score: 400 }, { id: "p2", name: "Bo", score: 200 }] })}
+        playerId={ME}
+        buzzer={<BuzzerButton state="open" onBuzz={noop} />}
+      />
     </Phone>
   ),
   "phone-buzzer-won": () => (
     <Phone>
-      <PlayerView view={withClue("buzz_won", { buzz: { playerId: ME, name: "Captain Quizzy" } })} playerId={ME} gameTitle="Mathuri's Holiday Party" buzzer={<BuzzerButton state="won" />} />
+      <PlayerView view={withClue("buzz_won", { buzz: { playerId: ME, name: "Captain Quizzy" } })} playerId={ME} buzzer={<BuzzerButton state="won" />} />
     </Phone>
   ),
   "phone-buzzer-lost": () => (
     <Phone>
-      <PlayerView view={withClue("buzz_won", { buzz: { playerId: "p2", name: "Professor Pickle" } })} playerId={ME} gameTitle="Mathuri's Holiday Party" buzzer={<BuzzerButton state="lost" winnerName="Professor Pickle" />} />
+      <PlayerView view={withClue("buzz_won", { buzz: { playerId: "p2", name: "Professor Pickle" } })} playerId={ME} buzzer={<BuzzerButton state="lost" winnerName="Professor Pickle" />} />
+    </Phone>
+  ),
+  "phone-buzzer-lost-long-name": () => (
+    <Phone>
+      <PlayerView view={withClue("buzz_won", { buzz: { playerId: "p2", name: "W".repeat(40) } })} playerId={ME} buzzer={<BuzzerButton state="lost" winnerName={"W".repeat(40)} />} />
+    </Phone>
+  ),
+  "phone-buzzer-sending": () => (
+    <Phone>
+      <PlayerView view={withClue("buzzers_open")} playerId={ME} buzzer={<BuzzerButton state="open" sending />} />
     </Phone>
   ),
   "phone-double-eureka-wager": () => (
@@ -195,7 +215,6 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
       <PlayerView
         view={makeView({ phase: "double_eureka_wager", doubleEureka: { playerId: ME, maxWager: 2400 } })}
         playerId={ME}
-        gameTitle="Mathuri's Holiday Party"
         buzzer={<WagerFields min="$5" max="$2,400" />}
       />
     </Phone>
@@ -205,7 +224,6 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
       <PlayerView
         view={withClue("double_eureka_clue", { doubleEureka: { playerId: ME, maxWager: null } })}
         playerId={ME}
-        gameTitle="Mathuri's Holiday Party"
         buzzer={<LockedWagerText amount={1000} />}
       />
     </Phone>
@@ -215,7 +233,6 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
       <PlayerView
         view={finalView("final_wagers")}
         playerId={ME}
-        gameTitle="Mathuri's Holiday Party"
         finalEntry={<WagerFields min="$0" max="$2,400" />}
       />
     </Phone>
@@ -225,7 +242,6 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
       <PlayerView
         view={finalView("final_wagers_locked")}
         playerId={ME}
-        gameTitle="Mathuri's Holiday Party"
         finalEntry={<p role="status" className="text-2xl font-bold">Your wager is locked.</p>}
       />
     </Phone>
@@ -239,7 +255,7 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
     });
     return (
       <Phone>
-        <PlayerView view={view} playerId={ME} gameTitle="Mathuri's Holiday Party" finalEntry={<FinalRound view={view} playerId={ME} />} />
+        <PlayerView view={view} playerId={ME} finalEntry={<FinalRound view={view} playerId={ME} />} />
       </Phone>
     );
   },
@@ -247,7 +263,7 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
     const view = finalView("final_answers_locked");
     return (
       <Phone>
-        <PlayerView view={view} playerId={ME} gameTitle="Mathuri's Holiday Party" finalEntry={<FinalRound view={view} playerId={ME} />} />
+        <PlayerView view={view} playerId={ME} finalEntry={<FinalRound view={view} playerId={ME} />} />
       </Phone>
     );
   },

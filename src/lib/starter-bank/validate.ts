@@ -1,3 +1,4 @@
+import { STARTER_DIFFICULTIES, STARTER_FORMATS } from "./types";
 import type { StarterClue, StarterFinalClue } from "./types";
 
 /** Clues in every category: one per board row. */
@@ -16,6 +17,8 @@ export const MIN_FINAL_CLUES = 5;
 export type BankToValidate = {
   readonly categories: readonly {
     readonly title: string;
+    readonly difficulty?: string;
+    readonly format?: string;
     readonly clues: readonly StarterClue[];
   }[];
   readonly finalClues: readonly StarterFinalClue[];
@@ -57,6 +60,22 @@ export function validateStarterBank(bank: BankToValidate): string[] {
       errors.push(`${name} has the same title as "${earlier}"`);
     } else if (key !== "") {
       seenTitles.set(key, category.title);
+    }
+
+    const known: readonly string[] = STARTER_DIFFICULTIES;
+    if (category.difficulty === undefined || category.difficulty === "") {
+      errors.push(`${name} has no difficulty; use one of: ${STARTER_DIFFICULTIES.join(", ")}`);
+    } else if (!known.includes(category.difficulty)) {
+      errors.push(
+        `${name} has an unknown difficulty "${category.difficulty}"; use one of: ${STARTER_DIFFICULTIES.join(", ")}`,
+      );
+    }
+
+    const knownFormats: readonly string[] = STARTER_FORMATS;
+    if (category.format !== undefined && !knownFormats.includes(category.format)) {
+      errors.push(
+        `${name} has an unknown format "${category.format}"; use one of: ${STARTER_FORMATS.join(", ")}`,
+      );
     }
 
     if (category.clues.length !== CLUES_PER_CATEGORY) {

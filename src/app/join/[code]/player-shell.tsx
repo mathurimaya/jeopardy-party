@@ -17,12 +17,10 @@ import { rememberName } from "./remembered-name";
 export function PlayerShell({
   sessionId,
   playerId,
-  gameTitle,
   initialView,
 }: {
   sessionId: string;
   playerId: string;
-  gameTitle: string;
   initialView: PublicView;
 }) {
   const view = useLiveSession(sessionId) ?? initialView;
@@ -35,7 +33,6 @@ export function PlayerShell({
     <PlayerView
       view={view}
       playerId={playerId}
-      gameTitle={gameTitle}
       finalEntry={<FinalRound view={view} playerId={playerId} />}
       buzzer={
         view.doubleEureka?.playerId === playerId ? (

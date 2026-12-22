@@ -47,7 +47,6 @@ const show = (current: PublicView, playerId = "p1") =>
     createElement(PlayerView, {
       view: current,
       playerId,
-      gameTitle: "Party",
       buzzer: "BUZZER-SLOT",
       finalEntry: "FINAL-SLOT",
     }),
@@ -119,6 +118,48 @@ describe("buzzPill", () => {
 });
 
 describe("PlayerView", () => {
+  const LONG = "W".repeat(40);
+
+  it("player-view: top bar renders player name and no game name", () => {
+    const html = show(view({ phase: "buzzers_open" }));
+    expect(html).toContain("data-phone-top-bar");
+    expect(html).toContain('data-logo="phone-bar"');
+    expect(html).toMatch(/<span[^>]*data-player-name[^>]*>Ada<\/span>/);
+    expect(html).not.toContain("Party");
+  });
+
+  it("player-view: long name renders with truncate class", () => {
+    const html = show(
+      view({ players: [{ id: "p1", name: LONG, score: 0 }, { id: "p2", name: "Bo", score: 0 }] }),
+    );
+    const span = /<span[^>]*data-player-name[^>]*class="([^"]*)"[^>]*>([^<]*)<\/span>/.exec(html) ?? /<span[^>]*class="([^"]*)"[^>]*data-player-name[^>]*>([^<]*)<\/span>/.exec(html);
+    expect(span?.[2]).toBe(LONG);
+    expect(span?.[1]).toContain("truncate");
+    expect(span?.[1]).toContain("min-w-0");
+  });
+
+  it("player-view: no hero logo on round screens", () => {
+    const phases: Phase[] = ["board", "buzzers_open", "buzz_won", "double_eureka_wager", "final_wagers", "game_over", "lobby", "how_to_play"];
+    for (const phase of phases) {
+      const html = show(view({ phase, final: phase === "final_wagers" ? finalOf(["p1"]) : null }));
+      expect(html).not.toContain('data-logo="phone-join"');
+      expect(html.match(/data-logo="phone-bar"/g)).toHaveLength(1);
+    }
+  });
+
+  it("keeps the bar and drops the name for a removed player", () => {
+    const html = show(view(), "nobody");
+    expect(html).toContain("data-phone-top-bar");
+    expect(html).not.toContain("data-player-name");
+    expect(html).toContain("The host removed you");
+  });
+
+  it("puts 28px between the status pill and the buzzer", () => {
+    // 20px column gap + 8px slot margin; the pill's own 28px top margin spaces it from the score
+    const html = show(view({ phase: "buzzers_open" }));
+    expect(html).toContain('<div class="mt-2">BUZZER-SLOT</div>');
+  });
+
   it("shows the buzzer status pill on round screens only", () => {
     expect(show(view({ phase: "buzzers_open" }))).toContain("Buzzers open");
     expect(show(view({ phase: "buzzers_open" }))).not.toContain("Buzzers are open.");

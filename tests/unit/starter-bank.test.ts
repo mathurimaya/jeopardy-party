@@ -6,6 +6,7 @@ import {
   STARTER_CATEGORIES,
   STARTER_FINAL_CLUES,
 } from "@/lib/starter-bank/categories";
+import { getStarterBank } from "@/lib/starter-bank/packs";
 import type { StarterClue, StarterFinalClue } from "@/lib/starter-bank/types";
 import {
   CLUES_PER_CATEGORY,
@@ -25,12 +26,13 @@ const finalClue = (n: number): StarterFinalClue => ({
 
 /** A small valid bank: 12 categories of 5 clues and 5 Final Round clues. */
 function validBank(): {
-  categories: { title: string; clues: StarterClue[] }[];
+  categories: { title: string; difficulty?: string; format?: string; clues: StarterClue[] }[];
   finalClues: StarterFinalClue[];
 } {
   return {
     categories: Array.from({ length: MIN_CATEGORIES }, (_, i) => ({
       title: `Category ${i + 1}`,
+      difficulty: "medium",
       clues: fiveClues(),
     })),
     finalClues: Array.from({ length: MIN_FINAL_CLUES }, (_, i) => finalClue(i + 1)),
@@ -40,6 +42,40 @@ function validBank(): {
 describe("validateStarterBank", () => {
   it("accepts a valid bank", () => {
     expect(validateStarterBank(validBank())).toEqual([]);
+  });
+
+  it("reports an unknown difficulty in plain words", () => {
+    const bank = validBank();
+    bank.categories[0].difficulty = "impossible";
+    expect(validateStarterBank(bank)).toEqual([
+      'Category 1 ("Category 1") has an unknown difficulty "impossible"; use one of: easy, medium, hard',
+    ]);
+  });
+
+  it("reports a missing difficulty on untyped data", () => {
+    const bank = validBank();
+    delete bank.categories[1].difficulty;
+    expect(validateStarterBank(bank)).toEqual([
+      'Category 2 ("Category 2") has no difficulty; use one of: easy, medium, hard',
+    ]);
+  });
+
+  it("reports an unknown format in plain words", () => {
+    const bank = validBank();
+    bank.categories[0].format = "pig-latin";
+    expect(validateStarterBank(bank)).toEqual([
+      'Category 1 ("Category 1") has an unknown format "pig-latin"; use one of: ends-with-y, before-and-after, rhyme-time, hidden-words, starts-with-letter',
+    ]);
+  });
+
+  it("accepts every known format", () => {
+    const bank = validBank();
+    ["ends-with-y", "before-and-after", "rhyme-time", "hidden-words", "starts-with-letter"].forEach(
+      (f, i) => {
+        bank.categories[i].format = f;
+      },
+    );
+    expect(validateStarterBank(bank)).toEqual([]);
   });
 
   it.each([4, 6])("rejects a category with %i clues", (count) => {
@@ -140,10 +176,19 @@ describe("the real starter bank", () => {
     expect(validateStarterBank(STARTER_BANK)).toEqual([]);
   });
 
-  it("has about 30 categories and at least 5 Final Round clues", () => {
-    expect(STARTER_CATEGORIES.length).toBeGreaterThanOrEqual(28);
-    expect(STARTER_CATEGORIES.length).toBeLessThanOrEqual(32);
+  it("has at least 30 categories and at least 10 Final Round clues", () => {
+    expect(STARTER_CATEGORIES.length).toBeGreaterThanOrEqual(30);
     expect(STARTER_FINAL_CLUES.length).toBeGreaterThanOrEqual(MIN_FINAL_CLUES);
+    expect(STARTER_FINAL_CLUES.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("has at least 12 regular-pack categories at every difficulty", () => {
+    const regular = getStarterBank("regular");
+    expect(validateStarterBank(regular)).toEqual([]);
+    for (const level of ["easy", "medium", "hard"] as const) {
+      const count = regular.categories.filter((c) => c.difficulty === level).length;
+      expect(count, level).toBeGreaterThanOrEqual(MIN_CATEGORIES);
+    }
   });
 
   it("never uses the TV show's trademarked names", () => {

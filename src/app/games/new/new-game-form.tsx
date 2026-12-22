@@ -4,8 +4,16 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/input";
 import { GAME_NAME_MAX_LENGTH } from "@/lib/games/limits";
+import { DEFAULT_GAME_DIFFICULTY, GAME_DIFFICULTIES, type GameDifficulty } from "@/lib/game/rules";
 import { CLUE_PACKS, DEFAULT_CLUE_PACK } from "@/lib/starter-bank/packs";
 import { createGameAction, type NewGameState } from "./actions";
+
+const DIFFICULTY_LABELS: Readonly<Record<GameDifficulty, string>> = {
+  mixed: "Mixed",
+  easy: "Easy",
+  medium: "Medium",
+  hard: "Hard",
+};
 
 const initialState: NewGameState = { status: "idle" };
 
@@ -121,6 +129,35 @@ export function NewGameForm({ requestId }: { requestId: string }) {
         {errors.pack && (
           <p id="pack-error" role="alert" className="text-sm text-bright-amber">
             {errors.pack}
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="space-y-2" aria-describedby={errors.difficulty ? "difficulty-error" : "difficulty-hint"}>
+        <legend className="text-sm text-text-soft">Difficulty</legend>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {GAME_DIFFICULTIES.map((difficulty) => (
+            <label
+              key={difficulty}
+              className="flex cursor-pointer items-center gap-2 rounded-card bg-blue-card px-4 py-3 text-lg font-medium outline-2 outline-transparent has-checked:outline-bright-amber has-focus-visible:outline-offset-2 has-focus-visible:outline-bright-amber"
+            >
+              <input
+                type="radio"
+                name="difficulty"
+                className="accent-bright-amber"
+                value={difficulty}
+                defaultChecked={(values?.difficulty ?? DEFAULT_GAME_DIFFICULTY) === difficulty}
+              />
+              {DIFFICULTY_LABELS[difficulty]}
+            </label>
+          ))}
+        </div>
+        <p id="difficulty-hint" className="text-sm text-text-soft">
+          Categories match this level when there are enough; otherwise the nearest levels fill in.
+        </p>
+        {errors.difficulty && (
+          <p id="difficulty-error" role="alert" className="text-sm text-bright-amber">
+            {errors.difficulty}
           </p>
         )}
       </fieldset>

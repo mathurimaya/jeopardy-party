@@ -30,6 +30,7 @@ const HOST_A = "00000000-0000-4000-8000-00000000000a";
 const HOST_B = "00000000-0000-4000-8000-00000000000b";
 
 let db: PGlite;
+const rpcCalls: [name: string, args: Record<string, unknown>][] = [];
 
 /**
  * Just enough of the Supabase client for these functions, running real SQL
@@ -72,7 +73,22 @@ function client(): SupabaseClient<Database> {
     };
     return query;
   };
-  return { from } as unknown as SupabaseClient<Database>;
+  /** Calls a database function as the same user, shaping errors like PostgREST (message and SQLSTATE code). */
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    rpcCalls.push([name, args]);
+    try {
+      const { rows } = await db.query(`select public.${name}($1::uuid, $2, $3::jsonb)`, [
+        args.p_category_id,
+        args.p_title,
+        JSON.stringify(args.p_clues),
+      ]);
+      return { data: rows, error: null };
+    } catch (error) {
+      const { message, code } = error as { message: string; code?: string };
+      return { data: null, error: { message, code } };
+    }
+  };
+  return { from, rpc } as unknown as SupabaseClient<Database>;
 }
 
 type ClueRow = { id: string; category_id: string; row: number; value: number; clue_text: string; answer: string };
@@ -122,6 +138,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  rpcCalls.length = 0;
   getSignedInHost.mockResolvedValue({ id: HOST_A, email: null });
   await actAsOwner(db);
   await db.exec("truncate games cascade");
@@ -228,6 +245,51 @@ describe("saving as the owner", () => {
     expect(after.categories).toEqual(
       before.categories.map((c) => (c.id === game.categoryId ? { ...c, title: "Replaced" } : c)),
     );
+  });
+
+  it("saves a column with exactly one database call", async () => {
+    await actAs(db, HOST_A);
+    expect(await replaceCategory(client(), game.categoryId, { title: " Replaced ", clues: fiveClues })).toEqual({
+      ok: true,
+    });
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0][0]).toBe("replace_category_content");
+    expect(rpcCalls[0][1]).toEqual({
+      p_category_id: game.categoryId,
+      p_title: "Replaced",
+      p_clues: fiveClues.map((_, row) => ({ clue_text: `New clue ${row}`, answer: `New ${row}` })),
+    });
+  });
+
+  it("makes no database call for invalid input or an id that is not a UUID", async () => {
+    await actAs(db, HOST_A);
+    const tooLong = { title: "x".repeat(CATEGORY_TITLE_MAX_LENGTH + 1), clues: fiveClues };
+    expect(await replaceCategory(client(), game.categoryId, tooLong)).toMatchObject({ reason: "invalid" });
+    expect(await replaceCategory(client(), game.categoryId, { title: "T", clues: fiveClues.slice(1) })).toMatchObject({
+      reason: "invalid",
+    });
+    expect(await replaceCategory(client(), "not-a-uuid", { title: "T", clues: fiveClues })).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  it("leaves the whole column unchanged when the save fails part-way", async () => {
+    const before = await snapshot();
+    await actAsOwner(db);
+    await db.exec("revoke update on game_clues from authenticated");
+    try {
+      await actAs(db, HOST_A);
+      expect(await replaceCategory(client(), game.categoryId, { title: "Replaced", clues: fiveClues })).toEqual({
+        ok: false,
+        reason: "failed",
+      });
+      expect(await snapshot()).toEqual(before);
+    } finally {
+      await actAsOwner(db);
+      await db.exec("grant update on game_clues to authenticated");
+    }
   });
 
   it("changes the Final Round", async () => {

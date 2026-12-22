@@ -2,9 +2,9 @@ import Link from "next/link";
 import { LaunchButton } from "@/app/games/[gameId]/launch-button";
 import { GameActions } from "@/app/games/game-actions";
 import { HostTopBar } from "@/components/host/host-top-bar";
-import { buttonClass } from "@/components/ui/button";
+import { buttonClass, Pill } from "@/components/ui/button";
 import { describeFormat, formatShortDate } from "@/lib/games/format";
-import type { GameListItem } from "@/lib/games/queries";
+import type { GameListEntry } from "@/lib/games/queries";
 
 /**
  * The My Games page from plain props (host-my-games.png). `games` is null when
@@ -16,7 +16,7 @@ export function MyGamesView({
   signOutAction,
 }: {
   email: string | null;
-  games: GameListItem[] | null;
+  games: GameListEntry[] | null;
   signOutAction?: () => Promise<void>;
 }) {
   return (
@@ -35,7 +35,7 @@ export function MyGamesView({
   );
 }
 
-function GameList({ games }: { games: GameListItem[] | null }) {
+function GameList({ games }: { games: GameListEntry[] | null }) {
   if (games === null) {
     return (
       <p role="alert" className="text-bright-amber">
@@ -73,6 +73,7 @@ function GameList({ games }: { games: GameListItem[] | null }) {
             </span>
           </Link>
           <div className="flex flex-wrap items-center gap-3">
+            {game.live && <Pill tone="live">Live</Pill>}
             <LaunchButton gameId={game.id} gameName={game.name} />
             <Link
               href={`/games/${game.id}/edit`}
@@ -81,6 +82,7 @@ function GameList({ games }: { games: GameListItem[] | null }) {
             >
               Edit board
             </Link>
+            {game.live && <span className="text-[1.0625rem] text-text-soft">End the game to edit it</span>}
             <GameActions gameId={game.id} gameName={game.name} />
           </div>
         </li>

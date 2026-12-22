@@ -6,7 +6,8 @@ import { createRequestClient } from "@/lib/supabase/request";
  * Runs before each page request:
  * - refreshes the host's Supabase session cookie when it's about to expire;
  * - sends signed-out visitors away from host pages (/games and below) to sign-in;
- * - sends already signed-in hosts from /sign-in straight to My Games.
+ * - sends already signed-in hosts from / and /sign-in straight to My Games
+ *   (the home page has no link to My Games of its own).
  * This is a first line of defence only: host pages and Server Functions check
  * the session again themselves.
  */
@@ -35,7 +36,7 @@ export async function proxy(request: NextRequest) {
   if (hostRoute && !signedIn) {
     return applyTo(NextResponse.redirect(new URL("/sign-in", request.url)));
   }
-  if (pathname === "/sign-in" && signedIn) {
+  if ((pathname === "/sign-in" || pathname === "/") && signedIn) {
     return applyTo(NextResponse.redirect(new URL(DEFAULT_AFTER_SIGN_IN, request.url)));
   }
   // Pass the refreshed cookies on to the page being rendered and to the browser.

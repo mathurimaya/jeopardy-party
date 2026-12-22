@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { playCountdownMusic } from "@/lib/final-music";
+import { startCountdownMusic } from "@/lib/final-music-file";
 import { secondsLeft, useServerNow } from "@/lib/game/countdown";
 import type { Phase } from "@/lib/game/engine";
 import type { PublicReveal } from "@/lib/game/projection";
@@ -38,7 +38,7 @@ function useCountdownMusic(deadline: number, serverNow: number) {
       const remaining = (deadline - (Date.now() + offset)) / 1000;
       if (!context || remaining <= 0) return;
       stop?.();
-      stop = playCountdownMusic(context, Math.min(FINAL_ANSWER_SECONDS, remaining));
+      stop = startCountdownMusic(context, Math.min(FINAL_ANSWER_SECONDS, remaining));
     };
     start();
     // After a reload the music waits for the "Enable sound" click.

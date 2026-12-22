@@ -15,12 +15,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canSetDoubleEureka, DOUBLE_EUREKA_LIMIT_CONSTRAINT, doubleEurekaLimitMessage } from "@/lib/board/double-eureka";
 import type { RoundNumber } from "@/lib/game/rules";
 import { isGameId } from "@/lib/games/queries";
-import type { Database, GameClueRow } from "@/lib/types/db";
+import type { Database } from "@/lib/types/db";
 
 // These match the length checks in the database.
 export const CATEGORY_TITLE_MAX_LENGTH = 100;
 export const CLUE_TEXT_MAX_LENGTH = 500;
 export const ANSWER_MAX_LENGTH = 200;
+/** The longest idea a host can type for an AI-filled category. */
+export const CATEGORY_HINT_MAX_LENGTH = 200;
 /** Clues in one category, rows 0 (easiest) to 4. */
 export const CLUES_PER_CATEGORY = 5;
 
@@ -148,9 +150,9 @@ export type ClueTextInput = { clueText: unknown; answer: unknown };
 
 /**
  * Replaces a column's title and the text of its five clues (`clues` is indexed
- * by row). Everything is validated, and the column checked, before the first
- * write. The writes are separate requests rather than one transaction, so a
- * "failed" result can leave the column partly replaced; saving again fixes it.
+ * by row). Everything is validated here, before the database is called. The
+ * save is then one database function call (replace_category_content, migration
+ * 0008), so it is all or nothing: a "failed" result leaves the column as it was.
  */
 export async function replaceCategory(
   supabase: SupabaseClient<Database>,
@@ -174,21 +176,22 @@ export async function replaceCategory(
   }
   if (!isId(categoryId)) return NOT_FOUND;
 
-  // Another host's column shows no clues here, so nothing is written for it.
-  const found = await touched(() => supabase.from("game_clues").select("id").eq("category_id", categoryId));
-  if (!found.ok) return found;
-
-  for (const [row, clue] of clues.entries()) {
-    const saved = await touched(() =>
-      supabase.from("game_clues").update(clue).eq("category_id", categoryId).eq("row", row as GameClueRow["row"]).select("id"),
-    );
-    // The column exists, so a missing row is a half-saved column, not "not found".
-    if (!saved.ok) return FAILED;
+  // The function runs as the signed-in host, so another host's column matches
+  // no row and it raises "not found" (SQLSTATE P0002), changing nothing.
+  try {
+    const { error } = await supabase.rpc("replace_category_content", {
+      p_category_id: categoryId,
+      p_title: title.values.title,
+      p_clues: clues,
+    });
+    if (!error) return { ok: true };
+    if (error.code === "P0002") return NOT_FOUND;
+    console.error("[board-edits]", error.message);
+    return FAILED;
+  } catch (error) {
+    console.error("[board-edits]", error instanceof Error ? error.message : error);
+    return FAILED;
   }
-  const saved = await touched(() =>
-    supabase.from("game_categories").update({ title: title.values.title }).eq("id", categoryId).select("id"),
-  );
-  return saved.ok ? saved : FAILED;
 }
 
 export type DoubleEurekaResult = EditResult | { ok: false; reason: "limit"; message: string };

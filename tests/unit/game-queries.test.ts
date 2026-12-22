@@ -15,7 +15,7 @@ function fakeClient(results: Record<string, Result>) {
   const from = (table: string) => {
     const result = results[table] ?? { data: null, error: null };
     const builder: Record<string, unknown> = {};
-    for (const method of ["select", "eq", "in", "order"]) {
+    for (const method of ["select", "eq", "in", "order", "is"]) {
       builder[method] = (...args: unknown[]) => {
         calls.push({ table, method, args });
         return builder;
@@ -107,16 +107,50 @@ describe("assembleBoard", () => {
 describe("listGames", () => {
   it("returns the games soonest first, through RLS (no host filter needed)", async () => {
     const { client, calls } = fakeClient({ games: { data: [game], error: null } });
-    expect(await listGames(client)).toEqual([game]);
+    expect(await listGames(client)).toEqual([{ ...game, live: false }]);
     expect(calls.filter((c) => c.method === "order").map((c) => c.args)).toEqual([
       ["scheduled_date", { ascending: true }],
       ["created_at", { ascending: true }],
     ]);
   });
 
-  it("returns an empty list for a host with no games", async () => {
-    const { client } = fakeClient({ games: { data: [], error: null } });
+  it("returns an empty list for a host with no games, without querying sessions", async () => {
+    const { client, calls } = fakeClient({ games: { data: [], error: null } });
     expect(await listGames(client)).toEqual([]);
+    expect(calls.some((c) => c.table === "live_sessions")).toBe(false);
+  });
+
+  it("marks a game live when it has a session that has not ended, and only that game", async () => {
+    const other = { ...game, id: "6d2f3e4a-5b6c-4d7e-8f90-a1b2c3d4e5f6", name: "Quiet Night" };
+    const { client, calls } = fakeClient({
+      games: { data: [game, other], error: null },
+      live_sessions: { data: [{ game_id: GAME_ID }], error: null },
+    });
+    const list = await listGames(client);
+    expect(list.map((g) => [g.id, g.live])).toEqual([
+      [GAME_ID, true],
+      [other.id, false],
+    ]);
+    const sessionCalls = calls.filter((c) => c.table === "live_sessions");
+    expect(sessionCalls).toContainEqual({ table: "live_sessions", method: "is", args: ["ended_at", null] });
+  });
+
+  it("asks for one sessions query for the whole list and never reads the state column", async () => {
+    const { client, calls } = fakeClient({
+      games: { data: [game, { ...game, id: "6d2f3e4a-5b6c-4d7e-8f90-a1b2c3d4e5f6" }], error: null },
+      live_sessions: { data: [], error: null },
+    });
+    await listGames(client);
+    const selects = calls.filter((c) => c.table === "live_sessions" && c.method === "select");
+    expect(selects).toEqual([{ table: "live_sessions", method: "select", args: ["game_id"] }]);
+  });
+
+  it("throws when the sessions query fails", async () => {
+    const { client } = fakeClient({
+      games: { data: [game], error: null },
+      live_sessions: { data: null, error: { message: "nope" } },
+    });
+    await expect(listGames(client)).rejects.toThrow("nope");
   });
 
   it("throws when the query fails, so the page can show an error", async () => {

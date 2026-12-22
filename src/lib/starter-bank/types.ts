@@ -11,6 +11,20 @@ export type StarterClue = {
   readonly answer: string;
 };
 
+/** How hard a whole category is to play. */
+export const STARTER_DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type StarterDifficulty = (typeof STARTER_DIFFICULTIES)[number];
+
+/** The word-game formats a category can follow. */
+export const STARTER_FORMATS = [
+  "ends-with-y",
+  "before-and-after",
+  "rhyme-time",
+  "hidden-words",
+  "starts-with-letter",
+] as const;
+export type StarterFormat = (typeof STARTER_FORMATS)[number];
+
 /**
  * A category of exactly five clues, ordered easiest to hardest.
  * The array index is the board row (0-4), so the dollar values are worked
@@ -18,6 +32,8 @@ export type StarterClue = {
  */
 export type StarterCategory = {
   readonly title: string;
+  readonly difficulty: StarterDifficulty;
+  readonly format?: StarterFormat;
   readonly clues: readonly [StarterClue, StarterClue, StarterClue, StarterClue, StarterClue];
 };
 

@@ -1,7 +1,7 @@
 /** Fake data for the dev preview. No real people, emails or keys. */
 import type { Board, BoardCategory, BoardClue, BoardRound } from "@/lib/board/load";
 import type { PublicCategory, PublicView } from "@/lib/game/projection";
-import type { GameListItem } from "@/lib/games/queries";
+import type { GameListEntry } from "@/lib/games/queries";
 
 export const NAMES = [
   "Captain Quizzy", "Professor Pickle", "Sir Buzzalot", "Lady Lightning", "Quiz Khalifa",
@@ -99,16 +99,17 @@ export const REVEAL = {
 } as const;
 
 /** Fake games for the My Games preview: one scheduled, one with a past date, one with a very long name. */
-export function makeGames(): GameListItem[] {
+export function makeGames(): GameListEntry[] {
   return [
-    { id: "g1", name: "Holiday Trivia Night", scheduled_date: "2026-12-24", round_count: 2, final_round_enabled: true },
-    { id: "g2", name: "Priya’s Birthday Quiz", scheduled_date: "2026-12-01", round_count: 1, final_round_enabled: true },
+    { id: "g1", name: "Holiday Trivia Night", scheduled_date: "2026-12-24", round_count: 2, final_round_enabled: true, live: true },
+    { id: "g2", name: "Priya’s Birthday Quiz", scheduled_date: "2026-12-01", round_count: 1, final_round_enabled: true, live: false },
     {
       id: "g3",
       name: "The Extremely Long Annual Office Winter Celebration Trivia Showdown With Prizes",
       scheduled_date: "2027-01-10",
       round_count: 1,
       final_round_enabled: false,
+      live: false,
     },
   ];
 }

@@ -5,6 +5,7 @@
 import { STARTER_BANK } from "./categories";
 import { CHRISTMAS_BANK } from "./christmas";
 import type { StarterBank } from "./types";
+import { WORDPLAY_CATEGORIES } from "./wordplay";
 
 export type CluePack = "regular" | "christmas" | "mixed";
 
@@ -17,13 +18,19 @@ export const CLUE_PACKS: readonly { readonly id: CluePack; readonly label: strin
 
 export const DEFAULT_CLUE_PACK: CluePack = "regular";
 
+/** The regular pack: the starter bank plus the wordplay categories. */
+const REGULAR_BANK: StarterBank = {
+  categories: [...STARTER_BANK.categories, ...WORDPLAY_CATEGORIES],
+  finalClues: STARTER_BANK.finalClues,
+};
+
 const MIXED_BANK: StarterBank = {
-  categories: [...STARTER_BANK.categories, ...CHRISTMAS_BANK.categories],
-  finalClues: [...STARTER_BANK.finalClues, ...CHRISTMAS_BANK.finalClues],
+  categories: [...REGULAR_BANK.categories, ...CHRISTMAS_BANK.categories],
+  finalClues: [...REGULAR_BANK.finalClues, ...CHRISTMAS_BANK.finalClues],
 };
 
 const BANKS: Readonly<Record<CluePack, StarterBank>> = {
-  regular: STARTER_BANK,
+  regular: REGULAR_BANK,
   christmas: CHRISTMAS_BANK,
   mixed: MIXED_BANK,
 };

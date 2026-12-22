@@ -87,10 +87,41 @@ describe("BuzzerButton", () => {
     ["locked", "Locked", true],
     ["open", "BUZZ", false],
     ["won", "You buzzed first!", true],
-    ["lost", "Someone else got it: Ada", true],
+    ["lost", "Ada", true],
   ])("shows the %s state", (state, label, disabled) => {
-    expect(html(state)).toContain(`>${label}</button>`);
+    expect(html(state)).toContain(`${label}</span></span></button>`);
     expect(html(state).includes('disabled=""')).toBe(disabled);
+  });
+
+  it("shows the lost state as a small line above the winner's name", () => {
+    const lost = html("lost");
+    expect(lost).toMatch(/<small[^>]*>Someone else got it<\/small>/);
+    expect(lost.indexOf("Someone else got it")).toBeLessThan(lost.indexOf("Ada"));
+    expect(lost).toContain('aria-label="Someone else got it: Ada"');
+    expect(html("open")).not.toContain("aria-label");
+  });
+
+  it("keeps a 40-character name whole and as React text", () => {
+    const name = "W".repeat(40);
+    const lost = renderToStaticMarkup(createElement(BuzzerButton, { state: "lost", winnerName: name }));
+    expect(lost).toContain(`${name}</span>`);
+    expect(renderToStaticMarkup(createElement(BuzzerButton, { state: "lost", winnerName: "<b>x</b>" }))).toContain(
+      "&lt;b&gt;x&lt;/b&gt;",
+    );
+  });
+
+  it("renders an emoji name as one whole piece of text", () => {
+    const lost = renderToStaticMarkup(createElement(BuzzerButton, { state: "lost", winnerName: "Ada 🎉" }));
+    expect(lost).toContain("Ada 🎉</span>");
+    expect(lost).toContain('aria-label="Someone else got it: Ada 🎉"');
+  });
+
+  it.each<BuzzerState>(["locked", "open", "won", "lost"])("never breaks or hyphenates words in the %s state", (state) => {
+    const out = html(state);
+    expect(out).toContain("[hyphens:none]");
+    expect(out).toContain("[overflow-wrap:normal]");
+    expect(out).not.toContain("break-words");
+    expect(out).not.toContain("hyphens-auto");
   });
 
   it("shows a tap at once, without claiming a win", () => {

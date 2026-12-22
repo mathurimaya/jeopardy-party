@@ -4,9 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { HostTopBar } from "@/components/host/host-top-bar";
+import { LiveEditNotice } from "@/components/host/live-edit-notice";
 import { getSignedInHost } from "@/lib/auth/session";
 import { loadBoard, type Board } from "@/lib/board/load";
 import { pageTitle } from "@/lib/brand";
+import { findActiveSession } from "@/lib/game/launch-game";
+import { createClient } from "@/lib/supabase/server";
 import { BoardEditor } from "./board-editor";
 
 export const metadata: Metadata = { title: pageTitle("Edit board") };
@@ -57,8 +60,11 @@ async function EditableBoard({ params }: { params: Promise<{ gameId: string }> }
 
   const { gameId } = await params;
   let board: Board | null;
+  let live = false;
   try {
     board = await loadBoard(gameId);
+    // RLS-scoped client: another host's session is never revealed.
+    if (board) live = (await findActiveSession(await createClient(), gameId)) !== null;
   } catch (error) {
     console.error("[board-editor]", error instanceof Error ? error.message : error);
     return (
@@ -71,6 +77,14 @@ async function EditableBoard({ params }: { params: Promise<{ gameId: string }> }
   }
   // notFound() and redirect() throw, so they stay outside the try/catch.
   if (!board) notFound();
+
+  if (live) {
+    return (
+      <EditorShell email={host.email} game={board.game}>
+        <LiveEditNotice gameId={gameId} />
+      </EditorShell>
+    );
+  }
 
   return (
     <EditorShell email={host.email} game={board.game}>

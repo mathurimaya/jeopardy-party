@@ -88,7 +88,7 @@ const html = (view: PublicView, playerId = ADA) =>
 
 const phone = (view: PublicView, playerId: string) =>
   renderToStaticMarkup(
-    createElement(PlayerShell, { sessionId: SESSION, playerId, gameTitle: "Party", initialView: view }),
+    createElement(PlayerShell, { sessionId: SESSION, playerId, initialView: view }),
   );
 
 describe("the finalist's screens", () => {

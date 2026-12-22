@@ -3,7 +3,7 @@
 New games are filled at random from this starter bank, and the Dec 14 test has no clue editing, so this is what testers will play. **Mathuri needs to approve it before Dec 14.**
 
 - The bank lives in [`src/lib/starter-bank/categories.ts`](../src/lib/starter-bank/categories.ts), and the Christmas pack in [`src/lib/starter-bank/christmas.ts`](../src/lib/starter-bank/christmas.ts). This page lists the same content in a readable form.
-- Bank version: **2**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
+- Bank version: **3**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
 - Clue values are not stored in the bank. The game works them out from the row: Round 1 is $200 to $1,000 and Round 2 is $400 to $2,000.
 
 ## Review checklist
@@ -16,7 +16,7 @@ Tick each line, or write the change you want next to it.
 - [ ] **Original:** no TV-show catchphrases or copied clue text. The game says "Final Round" and "Double Eureka!", never the show's names.
 - [ ] **Still true on Dec 28:** no clue depends on a recent event, a current record or today's date.
 - [ ] **Names of films and books:** the "At the Movies" and "Bookshelf" answers are titles of real works. Keep them, or ask for a swap.
-- [ ] **Enough content:** there are 30 categories (a game uses 6 per round) and 6 Final Round clues.
+- [ ] **Enough content:** there are 39 categories (a game uses 6 per round) and 11 Final Round clues.
 
 **Decision:** approved / changes needed (list them below) — date: ____
 
@@ -24,9 +24,9 @@ Changes requested:
 
 -
 
-## The 30 categories
+## The 39 categories
 
-Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**.
+Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. Categories 31 to 39 are new (6 hard, 3 easy) and show their difficulty; the older ones are mostly medium. The regular pack also includes the 20 wordplay categories at the end of this page.
 
 ### 1. Animal Kingdom
 
@@ -418,7 +418,142 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**.
 5. This is another name for a seesaw  
    **Teeter-totter**
 
-## Final Round clues (6)
+### 31. Famous Scientists
+
+_Difficulty: hard._
+
+1. This physicist developed the theory of relativity  
+   **Albert Einstein**
+2. This Polish-born scientist won Nobel Prizes in both physics and chemistry  
+   **Marie Curie**
+3. This English scientist described the law of gravity, and a falling apple is the famous story about it  
+   **Isaac Newton**
+4. This naturalist wrote On the Origin of Species in 1859  
+   **Charles Darwin**
+5. This Italian astronomer was put on trial in 1633 for supporting a Sun-centered solar system  
+   **Galileo Galilei**
+
+### 32. Rivers and Lakes
+
+_Difficulty: hard._
+
+1. This river carved the Grand Canyon over millions of years  
+   **Colorado River**
+2. This South American river carries more water than any other river on Earth  
+   **Amazon**
+3. This is the largest of the five Great Lakes by area  
+   **Lake Superior**
+4. Not the Thames: this river flows through the middle of Paris  
+   **Seine**
+5. Lake Baikal, the deepest lake in the world, is in this country  
+   **Russia**
+
+### 33. Big Inventions
+
+_Difficulty: hard._
+
+1. These two brothers made the first powered airplane flight in 1903  
+   **The Wright brothers**
+2. He was awarded the first patent for the telephone in 1876  
+   **Alexander Graham Bell**
+3. Not Edison: this Serbian-American engineer pioneered alternating-current electricity systems  
+   **Nikola Tesla**
+4. This German printer brought movable-type printing to Europe in the 1400s  
+   **Johannes Gutenberg**
+5. This Swiss engineer invented Velcro after burrs stuck to his dog's fur  
+   **George de Mestral**
+
+### 34. Math Whiz
+
+_Difficulty: hard._
+
+1. A shape with eight sides is called this  
+   **Octagon**
+2. This number, about 3.14, is the circumference of a circle divided by its diameter  
+   **Pi**
+3. The longest side of a right triangle is called this  
+   **Hypotenuse**
+4. A number with exactly two factors, 1 and itself, is called this  
+   **Prime number**
+5. This ancient Greek is known as the father of geometry  
+   **Euclid**
+
+### 35. Famous Landmarks
+
+_Difficulty: hard._
+
+1. This statue in New York Harbor was a gift from France  
+   **Statue of Liberty**
+2. The Colosseum, an ancient arena, stands in this Italian city  
+   **Rome**
+3. This white marble tomb in Agra, India, was built for an emperor's wife  
+   **Taj Mahal**
+4. This ancient Incan city sits high in the Andes mountains of Peru  
+   **Machu Picchu**
+5. The rock-carved city of Petra, with its famous Treasury building, is in this country  
+   **Jordan**
+
+### 36. Classical Composers
+
+_Difficulty: hard._
+
+1. This Austrian child prodigy composed The Magic Flute  
+   **Mozart**
+2. This Russian composer wrote the music for the ballet The Nutcracker  
+   **Tchaikovsky**
+3. This German composer kept writing music after he went deaf, including the Ninth Symphony  
+   **Beethoven**
+4. Not Bach: this Italian composer wrote The Four Seasons  
+   **Vivaldi**
+5. This German-born composer wrote the oratorio Messiah, with its Hallelujah Chorus  
+   **George Frideric Handel**
+
+### 37. Farm Life
+
+_Difficulty: easy._
+
+1. This fluffy farm animal gives us wool  
+   **Sheep**
+2. Hens lay these, which we can scramble for breakfast  
+   **Eggs**
+3. This male chicken crows at sunrise  
+   **Rooster**
+4. A baby pig is called this  
+   **Piglet**
+5. Farmers store grain in this tall, round tower  
+   **Silo**
+
+### 38. Around the House
+
+_Difficulty: easy._
+
+1. You brush your teeth with this  
+   **Toothbrush**
+2. This kitchen appliance keeps your food cold  
+   **Refrigerator**
+3. This kitchen appliance heats leftovers in a minute or two  
+   **Microwave**
+4. This machine sucks up dust and crumbs from the floor  
+   **Vacuum cleaner**
+5. This wall device lets you set the temperature of your home  
+   **Thermostat**
+
+### 39. Calendar Fun
+
+_Difficulty: easy._
+
+1. This is the day after Friday  
+   **Saturday**
+2. This is the day after Sunday  
+   **Monday**
+3. This is the first month of the year  
+   **January**
+4. Halloween falls in this month  
+   **October**
+5. In a leap year, February has this many days  
+   **29**
+
+## Final Round clues (11)
 
 1. *Wonders of the World:* It is the only one of the original Seven Wonders of the Ancient World still standing  
    **The Great Pyramid of Giza**
@@ -432,6 +567,16 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**.
    **Antarctica**
 6. *Animals:* The only mammals that lay eggs are echidnas and this duck-billed animal  
    **Platypus**
+7. *Geography:* It is the smallest country in the world by area  
+   **Vatican City**
+8. *Mountains:* It is the highest mountain on Earth above sea level  
+   **Mount Everest**
+9. *The Human Body:* It is the longest bone in the human body  
+   **Femur**
+10. *Elements:* This metal, chemical symbol Fe, is the main ingredient in steel  
+   **Iron**
+11. *Light and Sound:* Sound cannot travel through this, which is why space is silent  
+   **A vacuum**
 
 ## Christmas pack: 12 categories
 
@@ -610,3 +755,307 @@ Christmas checklist:
    **World War I**
 5. *Reindeer:* Unlike almost all other deer, female reindeer grow these too  
    **Antlers**
+
+## Wordplay categories: 20 (regular pack)
+
+Every answer follows a word rule: the Y Not? categories end in Y, the "Is for" categories start with the letter in the title, Before & After answers join two phrases on the word they share, Rhyme Time answers are two rhyming words, and Hidden in the Quote answers are spelled out inside the quoted phrase (spaces and punctuation ignored). Each is tagged with a difficulty and format.
+
+### W1. Y Not? Animals
+
+_Difficulty: easy._
+
+1. This playful primate swings through trees and loves bananas  
+   **Monkey**
+2. This large bird is the traditional main dish at a Thanksgiving dinner  
+   **Turkey**
+3. A baby dog is called this  
+   **Puppy**
+4. This gray, long-eared relative of the horse says "hee-haw"  
+   **Donkey**
+5. This small yellow songbird shares its name with a group of islands off the coast of Africa  
+   **Canary**
+
+### W2. Y Not? Tasty Words
+
+_Difficulty: medium._
+
+1. Bees make this sweet, golden syrup  
+   **Honey**
+2. Lollipops and gummy bears are both this kind of sweet treat  
+   **Candy**
+3. This small red fruit sits on top of an ice cream sundae  
+   **Cherry**
+4. This brown sauce is poured over mashed potatoes and turkey  
+   **Gravy**
+5. This sweet-and-spicy condiment from India is often made with mango  
+   **Chutney**
+
+### W3. Y Not? Countries
+
+_Difficulty: medium._
+
+1. This country shaped like a boot is famous for pizza and pasta  
+   **Italy**
+2. This Scandinavian country is known for its fjords and its capital, Oslo  
+   **Norway**
+3. This European country is famous for Oktoberfest and the Black Forest  
+   **Germany**
+4. The capital of this European country is Budapest  
+   **Hungary**
+5. This South American country has Montevideo as its capital and borders Argentina and Brazil  
+   **Uruguay**
+
+### W4. Y Not? Around the House
+
+_Difficulty: medium._
+
+1. You can borrow books for free from this public building  
+   **Library**
+2. This small platform with a railing sticks out from an upstairs wall  
+   **Balcony**
+3. This brick or stone structure carries smoke up and out of a fireplace  
+   **Chimney**
+4. This small kitchen closet stores dry foods like pasta and cereal  
+   **Pantry**
+5. This is the name for a room set up for a baby  
+   **Nursery**
+
+### W5. B Is for... Anything
+
+_Difficulty: easy._
+
+1. This long yellow fruit is peeled before you eat it  
+   **Banana**
+2. This buzzing, striped insect makes honey  
+   **Bee**
+3. A teddy is a toy version of this furry animal  
+   **Bear**
+4. This flying mammal hangs upside down to sleep  
+   **Bat**
+5. A famous wall once divided this German capital in two  
+   **Berlin**
+
+### W6. S Is for... Anything
+
+_Difficulty: medium._
+
+1. This star at the center of our solar system warms the Earth  
+   **Sun**
+2. This long reptile has no legs and slithers along the ground  
+   **Snake**
+3. Madrid is the capital of this European country  
+   **Spain**
+4. This planet, famous for its rings, is sixth from the Sun  
+   **Saturn**
+5. This Italian island is the largest island in the Mediterranean Sea  
+   **Sicily**
+
+### W7. M Is for... Anything
+
+_Difficulty: medium._
+
+1. In cartoons, this small squeaky rodent loves cheese  
+   **Mouse**
+2. This rusty-red planet is fourth from the Sun  
+   **Mars**
+3. This South Dakota mountain has the faces of four U.S. presidents carved into it  
+   **Mount Rushmore**
+4. Lemurs live on this large island country off the southeast coast of Africa  
+   **Madagascar**
+5. This long river flows from Minnesota down to the Gulf of Mexico  
+   **Mississippi River**
+
+### W8. T Is for... Anything
+
+_Difficulty: easy._
+
+1. This big cat has orange fur with black stripes  
+   **Tiger**
+2. This red fruit is often mistaken for a vegetable and is the base of ketchup  
+   **Tomato**
+3. This city is the capital of Japan  
+   **Tokyo**
+4. In Aesop's fable, the hare loses a race to this slow animal with a shell  
+   **Tortoise**
+5. This colorful spring flower is strongly linked with the Netherlands  
+   **Tulip**
+
+### W9. Before & After: Snack Attack
+
+_Difficulty: easy._
+
+1. A spread made from ground nuts meets a colorful insect with big wings  
+   **Peanut Butterfly**
+2. A ballpark food served in a bun meets the little house where a pet pooch sleeps  
+   **Hot Doghouse**
+3. A frozen dessert scooped into a cone meets the soft spread for a bagel  
+   **Ice Cream Cheese**
+4. A classic dessert with a lattice crust meets a circle graph split into slices  
+   **Apple Pie Chart**
+5. A small frosted treat baked in a paper liner meets a party game where you walk around numbered squares to win a dessert  
+   **Cupcake Walk**
+
+### W10. Before & After: Around Town
+
+_Difficulty: medium._
+
+1. Where you wait for a city bus meets the red, eight-sided sign at a corner  
+   **Bus Stop Sign**
+2. Where you mail letters meets a desk seat that swivels  
+   **Post Office Chair**
+3. A red emergency vehicle with a ladder meets a highway rest area for big rigs  
+   **Fire Truck Stop**
+4. A place to swim laps in summer meets the felt-topped table where you play billiards  
+   **Swimming Pool Table**
+5. The red, yellow and green signal at an intersection meets a coastal tower that guides ships  
+   **Traffic Lighthouse**
+
+### W11. Before & After: Animal Mashups
+
+_Difficulty: medium._
+
+1. This white Arctic animal meets a big, squeezing embrace  
+   **Polar Bear Hug**
+2. A whiskered fish of rivers and lakes meets breaded frozen fingers of seafood  
+   **Catfish Sticks**
+3. A wrinkly, flat-faced dog breed meets a vehicle pulled across the snow by huskies  
+   **Bulldog Sled**
+4. The national bird of the United States meets the highest rank a Scout can earn  
+   **Bald Eagle Scout**
+5. A tiny fish whose father carries the babies meets the U-shaped iron nailed to a hoof  
+   **Seahorseshoe**
+
+### W12. Before & After: Famous Names
+
+_Difficulty: hard._
+
+1. The copper lady in New York Harbor meets the cracked bell in Philadelphia  
+   **Statue of Liberty Bell**
+2. The explorer who sailed for Spain in 1492 meets the October holiday named after him  
+   **Christopher Columbus Day**
+3. The 16th U.S. president meets the Washington, D.C. monument with his huge seated statue  
+   **Abraham Lincoln Memorial**
+4. The Italian artist who painted The Last Supper meets Dan Brown's 2003 mystery novel  
+   **Leonardo da Vinci Code**
+5. San Francisco's famous red suspension bridge meets a 1970 hit by Simon & Garfunkel  
+   **Golden Gate Bridge Over Troubled Water**
+
+### W13. Rhyme Time: Starter Rhymes
+
+_Difficulty: easy._
+
+1. A large pink farm animal that oinks  
+   **Big Pig**
+2. A chubby kitty  
+   **Fat Cat**
+3. A happy father  
+   **Glad Dad**
+4. A soaking-wet goldfish or puppy  
+   **Wet Pet**
+5. A place to sleep with crimson sheets  
+   **Red Bed**
+
+### W14. Rhyme Time: Silly Pairs
+
+_Difficulty: medium._
+
+1. A comical rabbit  
+   **Funny Bunny**
+2. A celebrity's automobile  
+   **Star Car**
+3. The strength of blossoms  
+   **Flower Power**
+4. Odd-looking whiskers on a chin  
+   **Weird Beard**
+5. A robber who steals only steaks  
+   **Beef Thief**
+
+### W15. Rhyme Time: Animal Rhymes
+
+_Difficulty: medium._
+
+1. A ship for a billy or a nanny  
+   **Goat Boat**
+2. Where a rodent lives  
+   **Mouse House**
+3. Dinner for a flipper-footed animal that barks  
+   **Seal Meal**
+4. Letters delivered by a slow creature with a shell  
+   **Snail Mail**
+5. A big fuss made by a woolly animal from the Andes  
+   **Llama Drama**
+
+### W16. Rhyme Time: Brain Benders
+
+_Difficulty: hard._
+
+1. A spirit who throws the party  
+   **Ghost Host**
+2. A fake small horse  
+   **Phony Pony**
+3. A courtroom official's chocolate candy  
+   **Judge Fudge**
+4. A relaxed string instrument that's bigger than a viola  
+   **Mellow Cello**
+5. A feeling that comes from the sea  
+   **Ocean Emotion**
+
+### W17. Hidden Animal in the Quote
+
+_Difficulty: easy._
+
+1. A pet that purrs hides in "Look in the magic attic"  
+   **Cat**
+2. A pet that barks hides in "My hairdo got wet"  
+   **Dog**
+3. A farm animal that moos hides in "We love taco Wednesday"  
+   **Cow**
+4. A farm animal that oinks hides in "Stop! I got it!"  
+   **Pig**
+5. A flying animal that sleeps upside down hides in "The crab attacked my toe"  
+   **Bat**
+
+### W18. Hidden Fruit in the Quote
+
+_Difficulty: medium._
+
+1. A green or yellow fruit shaped like a bell hides in "I hope Ariel wins"  
+   **Pear**
+2. A sour green citrus fruit hides in "Will I meet you there?"  
+   **Lime**
+3. A fuzzy brown fruit with green insides hides in "Let's ski with Grandma"  
+   **Kiwi**
+4. A sweet, sticky fruit from a palm tree hides in "Fred ate early"  
+   **Date**
+5. A soft purple fruit often eaten dried hides in "What if I go first?"  
+   **Fig**
+
+### W19. Hidden Color in the Quote
+
+_Difficulty: medium._
+
+1. The color of a ripe tomato hides in "Sand the bar edges"  
+   **Red**
+2. The color of a light suntan hides in "We pet animals at the farm"  
+   **Tan**
+3. The color of a flamingo hides in "Hop in, Kim!"  
+   **Pink**
+4. The color of storm clouds hides in "We saw a big ray at the aquarium"  
+   **Gray**
+5. The color of a first-place medal hides in "They live in a big old house"  
+   **Gold**
+
+### W20. Hidden Body Part in the Quote
+
+_Difficulty: hard._
+
+1. You walk on two of these, hidden in "a pale gray coat"  
+   **Leg**
+2. This joins your shoulder to your hand, hidden in "Call a car mechanic"  
+   **Arm**
+3. This sits below your mouth, hidden in "a beach in summer"  
+   **Chin**
+4. You smell with this, hidden in "Take the piano seat"  
+   **Nose**
+5. The back of your foot, hidden in "Look, the elk ran off"  
+   **Heel**

@@ -43,8 +43,8 @@ describe("createGameAction", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("creates the game and redirects to its page", async () => {
-    await expect(createGameAction(idle, form(valid))).rejects.toThrow("NEXT_REDIRECT /games/game-1");
+  it("creates the game and redirects to its board editor", async () => {
+    await expect(createGameAction(idle, form(valid))).rejects.toThrow("NEXT_REDIRECT /games/game-1/edit");
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
@@ -62,7 +62,7 @@ describe("createGameAction", () => {
     expect(state).toEqual({
       status: "invalid",
       errors: { form: expect.stringMatching(/Nothing was created/) },
-      values: { name: "Test Night", date: "2026-12-28", rounds: "2", finalRound: true, pack: "regular" },
+      values: { name: "Test Night", date: "2026-12-28", rounds: "2", finalRound: true, pack: "regular", difficulty: "mixed" },
     });
     expect(redirect).not.toHaveBeenCalled();
     spy.mockRestore();
