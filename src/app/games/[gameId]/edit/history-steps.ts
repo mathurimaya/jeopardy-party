@@ -7,6 +7,7 @@
  * Plain functions with their dependencies passed in, so they run without React.
  */
 import type { AutosaveStore, Draft, Save, SaveOutcome } from "@/lib/board/autosave";
+import type { HistoryStep } from "@/lib/board/history";
 import { saveCategoryDraft, type CategoryText } from "./category-panel";
 
 type Store = Pick<AutosaveStore, "whenIdle" | "edit" | "flush" | "view">;
@@ -67,4 +68,27 @@ export async function applyDoubleEureka(deps: {
   }
   if (!outcome.ok) deps.onFail(outcome.message);
   return outcome.ok;
+}
+
+/**
+ * The undo step for one press of a cell's switch. When turning it on moved the
+ * mark from `movedFrom`, undoing marks that cell again, which moves it back
+ * (turning this one off would leave the round with none).
+ */
+export function doubleEurekaStep({
+  clueId,
+  on,
+  movedFrom,
+  put,
+}: {
+  clueId: string;
+  on: boolean;
+  movedFrom?: string;
+  put: (clueId: string, on: boolean) => boolean | Promise<boolean>;
+}): HistoryStep<boolean> | HistoryStep<string> {
+  const step = { key: `eureka:${clueId}`, coalesce: false };
+  if (on && movedFrom) {
+    return { ...step, before: movedFrom, after: clueId, apply: (holder: string) => put(holder, true) };
+  }
+  return { ...step, before: !on, after: on, apply: (value: boolean) => put(clueId, value) };
 }

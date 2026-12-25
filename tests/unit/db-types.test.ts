@@ -23,6 +23,10 @@ const game = {
   round_count: 2,
   final_round_enabled: true,
   create_request_id: null,
+  pack: "christmas",
+  theme_text: null,
+  difficulty: "mixed",
+  mix_classic: false,
   ...timestamps,
 } satisfies GameRow;
 

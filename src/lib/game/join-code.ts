@@ -7,6 +7,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { renderSVG } from "uqr";
+import type { JoinInfo } from "@/components/display-lobby";
 import { getSiteUrl } from "@/lib/site-url";
 
 /** Upper-case letters and digits without the look-alikes 0/O and 1/I/L. */
@@ -28,6 +29,12 @@ export function buildJoinUrl(joinCode: string): string {
 /** An SVG QR code of the text, with the quiet border scanners need. */
 export function qrSvg(text: string): string {
   return renderSVG(text, { ecc: "M", border: 4 });
+}
+
+/** Everything a screen shows to let a player in: the link, the code and the QR of the link. */
+export function joinInfo(code: string): JoinInfo {
+  const url = buildJoinUrl(code);
+  return { url, code, qr: qrSvg(url) };
 }
 
 /** What a player typed, trimmed and upper-cased, or null if it cannot be a join code. */

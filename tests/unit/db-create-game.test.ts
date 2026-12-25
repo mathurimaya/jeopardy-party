@@ -187,3 +187,34 @@ describe("create_game", () => {
     expect(await count("games")).toBe(0);
   });
 });
+
+describe("create_game settings (0013)", () => {
+  const read = async (id: string) => {
+    await actAsOwner(db);
+    const result = await db.query("select pack, theme_text, difficulty, mix_classic from games where id = $1", [id]);
+    return result.rows[0];
+  };
+
+  it("saves the pack, typed theme, difficulty and mix flag", async () => {
+    await actAs(db, HOST_A);
+    const settings = { pack: "custom", themeText: "Harry Potter night", difficulty: "hard", mixClassic: true };
+    const id = await createGame(1, false, { boardJson: { ...board(1, false), settings } });
+    expect(await read(id)).toEqual({ pack: "custom", theme_text: "Harry Potter night", difficulty: "hard", mix_classic: true });
+  });
+
+  it("uses the defaults for a board sent without settings", async () => {
+    await actAs(db, HOST_A);
+    const id = await createGame(1, false);
+    expect(await read(id)).toEqual({ pack: "regular", theme_text: null, difficulty: "mixed", mix_classic: false });
+  });
+
+  it("refuses an over-long theme and saves nothing", async () => {
+    await actAs(db, HOST_A);
+    const settings = { pack: "custom", themeText: "t".repeat(201), difficulty: "mixed", mixClassic: false };
+    await expect(createGame(1, false, { boardJson: { ...board(1, false), settings } })).rejects.toThrow(
+      /games_theme_text_length/,
+    );
+    expect(await count("games")).toBe(0);
+    expect(await count("game_categories")).toBe(0);
+  });
+});

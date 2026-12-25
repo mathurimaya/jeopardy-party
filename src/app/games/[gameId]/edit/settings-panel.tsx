@@ -5,8 +5,14 @@ import { saveWith, type Draft, type Save, type SaveView } from "@/lib/board/auto
 import { Button } from "@/components/ui/button";
 import { GAME_NAME_MAX_LENGTH } from "@/lib/games/limits";
 import { gameDateError, gameNameError } from "@/lib/games/validate";
+import { GAME_DIFFICULTIES } from "@/lib/game/rules";
+import type { GameSettings } from "@/lib/games/settings";
+import { isCluePack, THEMES } from "@/lib/starter-bank/packs";
+import { CUSTOM_THEME_LABEL, DIFFICULTY_LABELS } from "@/app/games/new/board-choices";
+import { CUSTOM_THEME } from "@/app/games/new/theme-choice";
 import { updateGameSettingsAction } from "./actions";
 import { Field, SaveStatusLine } from "./clue-panel";
+import { NEW_BOARD_WARNING, type BoardField } from "./new-board-dialog";
 
 /** What the Settings panel edits, as the text the save action reads. */
 export type SettingsDraft = { name: string; date: string; finalRound: "true" | "false" };
@@ -41,9 +47,49 @@ export function saveSettings(gameId: string, action: Parameters<typeof saveWith>
 const INPUT =
   "w-full rounded-tile-editor bg-regal-navy px-4 py-3 text-[1.0625rem] leading-[1.4] font-medium text-foreground shadow-[inset_0_0_0_2px_var(--french-blue)] focus:outline-2 focus:outline-offset-0 focus:outline-bright-amber";
 
+/** One of the choices the board is built from. Picking a value only asks; the parent confirms it. */
+function BoardSelect({
+  label,
+  field,
+  value,
+  options,
+  onBoardChange,
+}: {
+  label: string;
+  field: BoardField;
+  /** "" when the stored value is not one of the options. */
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onBoardChange?: (field: BoardField, value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm text-text-soft">
+        {label}
+      </label>
+      <select
+        id={id}
+        data-settings-field={field}
+        value={value}
+        disabled={!onBoardChange}
+        onChange={(event) => onBoardChange?.(field, event.target.value)}
+        className={`${INPUT} cursor-pointer disabled:cursor-default disabled:opacity-60`}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value} disabled={option.value === ""}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /**
  * What goes inside the editor's side panel for Settings. The panel's box, Esc,
- * outside click and focus are EditorSidePanel. Changes save automatically.
+ * outside click and focus are EditorSidePanel. Changes save automatically, except
+ * the Board choices, which rebuild the board and are confirmed first.
  */
 export function SettingsPanel({
   values,
@@ -52,7 +98,8 @@ export function SettingsPanel({
   onChange,
   onFlush,
   onClose,
-  onNewBoard,
+  settings,
+  onBoardChange,
 }: {
   values: SettingsDraft;
   roundCount: number;
@@ -61,12 +108,17 @@ export function SettingsPanel({
   onChange: (field: keyof SettingsDraft, value: string) => void;
   onFlush: () => void;
   onClose: () => void;
-  /** Opens New board. Not offered yet when absent. */
-  onNewBoard?: () => void;
+  /** What the board was built from. Null or absent when it is not known. */
+  settings?: GameSettings | null;
+  /** A Board choice was picked. The choices are read-only when absent. */
+  onBoardChange?: (field: BoardField, value: string) => void;
 }) {
   const dateId = useId();
   const errors = settingsErrors(values);
   const on = values.finalRound === "true";
+  // A typed theme, or nothing saved, is shown as its own option; "Type your own" writes a new one.
+  const theme = isCluePack(settings?.pack) ? settings.pack : "";
+  const difficulty = settings?.difficulty ?? "";
   return (
     <>
       <h2 className="font-display text-host-panel-heading font-normal tracking-[0.02em]">Settings</h2>
@@ -128,14 +180,38 @@ export function SettingsPanel({
       </div>
       <SaveStatusLine view={view} onRetry={onFlush} />
       <h3 className="mt-1.5 font-display text-xl leading-none font-normal tracking-[0.02em] text-text-soft">Board</h3>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-base">
-        <dt className="text-text-soft">Rounds</dt>
-        <dd data-settings-rounds>{roundCount}</dd>
-      </dl>
-      <p className="text-sm leading-[1.4] text-text-soft">Changing these builds a new board and replaces your edits.</p>
-      <Button variant="tertiary" size="sm" disabled={!onNewBoard} onClick={onNewBoard} className="self-start">
-        New board…
-      </Button>
+      <BoardSelect
+        label="Rounds"
+        field="rounds"
+        value={String(roundCount)}
+        options={[
+          { value: "1", label: "1 round" },
+          { value: "2", label: "2 rounds" },
+        ]}
+        onBoardChange={onBoardChange}
+      />
+      <BoardSelect
+        label="Theme"
+        field="pack"
+        value={theme}
+        options={[
+          ...(theme ? [] : [{ value: "", label: settings?.themeText || "Not saved" }]),
+          ...THEMES.map((option) => ({ value: option.id, label: option.label })),
+          { value: CUSTOM_THEME, label: CUSTOM_THEME_LABEL },
+        ]}
+        onBoardChange={onBoardChange}
+      />
+      <BoardSelect
+        label="Difficulty"
+        field="difficulty"
+        value={difficulty}
+        options={[
+          ...(difficulty ? [] : [{ value: "", label: "Not saved" }]),
+          ...GAME_DIFFICULTIES.map((option) => ({ value: option, label: DIFFICULTY_LABELS[option] })),
+        ]}
+        onBoardChange={onBoardChange}
+      />
+      <p className="text-sm leading-[1.4] text-text-soft">{NEW_BOARD_WARNING}</p>
       {/* Under 900px the panel covers the board, so there is no "outside" to press. */}
       <Button onClick={onClose} className="min-[901px]:hidden">
         Done

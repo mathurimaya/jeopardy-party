@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardEditState } from "@/app/games/[gameId]/edit/actions";
+import { canMoveDoubleEureka, doubleEurekaMoveNote } from "@/lib/board/double-eureka";
 import type { Board, BoardClue } from "@/lib/board/load";
 
 /** What the toggle's last save returned. */
@@ -60,11 +61,36 @@ describe("DoubleEurekaToggle", () => {
     expect(toggle(false, false)).not.toContain("Unmark one first.");
   });
 
+  it("says where the mark is when turning on would move it, with the switch still usable", () => {
+    const note = "Round 1's Double Eureka! is on Films $400. Turn this on to move it here.";
+    expect(doubleEurekaMoveNote(1, "Films", "$400")).toBe(note);
+    const html = renderToStaticMarkup(
+      createElement(DoubleEurekaToggle, {
+        clueId: "clue-1",
+        isOn: false,
+        roundFull: true,
+        cell: "Round 1, Films, 200",
+        moveNote: note,
+      }),
+    ).replaceAll("&#x27;", "'");
+    expect(html).toContain(note);
+    expect(html).toContain("aria-describedby=");
+    expect(html).not.toContain('disabled=""');
+    expect(html).not.toContain('role="alert"');
+    expect(toggle(false, true)).not.toContain("to move it here");
+  });
+
   it("shows other errors, and asks a signed-out host to sign in", () => {
     lastResult = { status: "error", reason: "failed", message: "Please try again." };
     expect(toggle(false)).toContain("Please try again.");
     lastResult = { status: "signed_out" };
     expect(toggle(false)).toContain("Sign in again");
+  });
+});
+
+describe("canMoveDoubleEureka", () => {
+  it("moves only where the round has one", () => {
+    expect([canMoveDoubleEureka(1), canMoveDoubleEureka(2)]).toEqual([true, false]);
   });
 });
 

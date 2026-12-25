@@ -241,3 +241,44 @@ describe("deleteGame", () => {
     expect(await deleteGame(client(), "not-a-uuid", HOST_A)).toEqual({ ok: false, reason: "not_found" });
   });
 });
+
+describe("duplicateGame settings (0013)", () => {
+  const read = async (id: string) =>
+    (await db.query("select pack, theme_text, difficulty, mix_classic from games where id = $1", [id])).rows[0];
+
+  it("copies the source game's theme and difficulty", async () => {
+    const sourceId = await seedGame(1, false);
+    await db.query(
+      "update games set pack = 'custom', theme_text = 'Space', difficulty = 'hard', mix_classic = true where id = $1",
+      [sourceId],
+    );
+    const copyId = await duplicate(sourceId);
+    expect(await read(copyId)).toEqual({ pack: "custom", theme_text: "Space", difficulty: "hard", mix_classic: true });
+  });
+
+  it("still copies, with the defaults, when the columns can't be read (before 0013)", async () => {
+    const sourceId = await seedGame(1, false);
+    await db.query("update games set pack = 'christmas' where id = $1", [sourceId]);
+    const real = client();
+    const before = {
+      rpc: real.rpc,
+      from: (table: "games") => {
+        const query = real.from(table);
+        const select = query.select.bind(query);
+        query.select = ((columns: string) => {
+          if (!columns.startsWith("pack")) return select(columns);
+          // supabase-js resolves with an error for a missing column; it does not throw.
+          const failed = {
+            eq: () => failed,
+            maybeSingle: async () => ({ data: null, error: { code: "42703", message: "column games.pack does not exist" } }),
+          };
+          return failed;
+        }) as typeof query.select;
+        return query;
+      },
+    } as unknown as SupabaseClient<Database>;
+    const result = await duplicateGame(before, sourceId);
+    if (!result.ok) throw new Error(result.reason);
+    expect((await read(result.gameId)) as { pack: string }).toMatchObject({ pack: "regular" });
+  });
+});

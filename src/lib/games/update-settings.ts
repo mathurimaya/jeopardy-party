@@ -72,7 +72,7 @@ export async function updateGameSettings(
         .maybeSingle();
       if (finalReadError) throw new Error(finalReadError.message);
       if (!existing) {
-        // The pack a game was built from isn't stored, so the regular clues are used.
+        // The stored pack is not read here, so the regular clues are used.
         const clues = getStarterBank(DEFAULT_CLUE_PACK).finalClues;
         const clue = clues[Math.min(clues.length - 1, Math.floor(random() * clues.length))];
         const { error: insertError } = await supabase

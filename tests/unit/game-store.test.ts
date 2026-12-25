@@ -263,6 +263,32 @@ describe("host events", () => {
 
   const wrong = { type: "judge", correct: false };
 
+  it("refuses Start when every player has been removed, without saving", async () => {
+    const repo = memoryRepo(
+      play(lobby(), { type: "player_removed", playerId: PLAYER }, { type: "player_removed", playerId: RIVAL }),
+      "lobby",
+    );
+    const event = { type: "show_how_to_play" };
+    expect(await runHostEvent(client, SESSION, event, 5, { repo, publish })).toMatchObject({
+      ok: false,
+      reason: "rejected",
+      code: "no_eligible_players",
+    });
+    expect(repo.saves).toBe(0);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("takes Back to the lobby once, keeping the players", async () => {
+    const repo = memoryRepo(play(lobby(), { type: "show_how_to_play" }), "in_progress");
+    const players = repo.session.state.players;
+    const event = { type: "back_to_lobby" };
+    expect(await runHostEvent(client, SESSION, event, 5, { repo, publish })).toEqual({ ok: true, version: 6 });
+    expect(repo.session.state).toMatchObject({ phase: "lobby", players });
+    expect(repo.session.status).toBe("lobby");
+    expect(await runHostEvent(client, SESSION, event, 5, { repo, publish })).toEqual({ ok: false, reason: "stale" });
+    expect(publish).toHaveBeenCalledExactlyOnceWith(SESSION);
+  });
+
   it("broadcasts after a change", async () => {
     const repo = memoryRepo(play(buzzersOpen(), { type: "buzz", playerId: PLAYER, at: 1 }));
     expect(await runHostEvent(client, SESSION, wrong, 5, { repo, publish })).toEqual({

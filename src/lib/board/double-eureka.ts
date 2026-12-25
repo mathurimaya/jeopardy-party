@@ -30,6 +30,20 @@ export function doubleEurekaLimitMessage(round: RoundNumber): string {
   return `Round ${round} already has ${limit} Double Eureka! ${limit === 1 ? "cell" : "cells"}. Unmark one first.`;
 }
 
+/**
+ * Whether marking another cell in a full round moves the mark there instead of
+ * being refused. Only where the round has one, so there is no choice to make
+ * about which cell gives it up.
+ */
+export function canMoveDoubleEureka(round: RoundNumber): boolean {
+  return DOUBLE_EUREKA_COUNTS[round] === 1;
+}
+
+/** Said under the switch of another cell. `value` is formatted, such as "$200". */
+export function doubleEurekaMoveNote(round: RoundNumber, category: string, value: string): string {
+  return `Round ${round}'s Double Eureka! is on ${category} ${value}. Turn this on to move it here.`;
+}
+
 /** How many cells of a loaded round are marked. */
 export function countDoubleEureka(round: BoardRound): number {
   return round.categories.flatMap((category) => category?.clues ?? []).filter((clue) => clue?.is_double_eureka).length;

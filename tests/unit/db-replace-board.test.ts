@@ -145,3 +145,28 @@ describe("replace_board", () => {
     expect(fn.rows[0].proconfig).toContain('search_path=""');
   });
 });
+
+describe("replace_board settings (0013)", () => {
+  const read = async () => {
+    await actAsOwner(db);
+    const result = await db.query("select pack, theme_text, difficulty, mix_classic from games where id = $1", [gameId]);
+    return result.rows[0];
+  };
+  const replace = async (settings?: object) => {
+    await actAs(db, HOST_A);
+    await db.query(REPLACE, [gameId, 1, JSON.stringify({ ...board(1, 11), settings })]);
+  };
+
+  it("saves the new choice, and a listed theme clears the typed one", async () => {
+    await replace({ pack: "custom", themeText: "Space", difficulty: "easy", mixClassic: false });
+    expect(await read()).toEqual({ pack: "custom", theme_text: "Space", difficulty: "easy", mix_classic: false });
+    await replace({ pack: "christmas", themeText: null, difficulty: "hard", mixClassic: true });
+    expect(await read()).toEqual({ pack: "christmas", theme_text: null, difficulty: "hard", mix_classic: true });
+  });
+
+  it("keeps the stored settings when none are sent", async () => {
+    await replace({ pack: "baby-shower", themeText: null, difficulty: "easy", mixClassic: false });
+    await replace();
+    expect(await read()).toEqual({ pack: "baby-shower", theme_text: null, difficulty: "easy", mix_classic: false });
+  });
+});

@@ -302,3 +302,14 @@ describe("fullscreen key", () => {
     expect(unhandled).not.toHaveBeenCalled();
   });
 });
+
+describe("Back to the lobby on the TV", () => {
+  it("shows the join code and players again after How to play", () => {
+    const players = [player(1), player(2)];
+    expect(visible(show(view({ phase: "how_to_play", players })))).not.toContain(join.code);
+    const lobby = visible(show(view({ version: 3, phase: "lobby", players })));
+    expect(lobby).toContain(join.code);
+    expect(lobby).toContain("Player 1");
+    expect(lobby).toContain("Player 2");
+  });
+});

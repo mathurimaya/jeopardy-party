@@ -303,7 +303,7 @@ describe("starting the Final Round", () => {
   });
 
   it("goes straight to game over with no players", () => {
-    expect(play(onBoard([]), advance).phase).toBe("game_over");
+    expect(play(onBoard(["ann"]), { type: "player_removed", playerId: "ann" }, advance).phase).toBe("game_over");
   });
 });
 

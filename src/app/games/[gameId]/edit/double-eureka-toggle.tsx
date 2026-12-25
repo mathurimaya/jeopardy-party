@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { setDoubleEurekaAction, type BoardEditState } from "./actions";
 
 const initialState: BoardEditState = { status: "idle" };
@@ -11,6 +11,7 @@ export function DoubleEurekaToggle({
   isOn,
   roundFull,
   cell,
+  moveNote,
   onToggled,
 }: {
   clueId: string;
@@ -19,6 +20,8 @@ export function DoubleEurekaToggle({
   roundFull: boolean;
   /** Which cell this is, so each button has its own name for screen readers. */
   cell: string;
+  /** Where the round's mark is now, when turning this on would move it here. */
+  moveNote?: string;
   /** Called once a mark or unmark has saved, with whether the cell is now on. */
   onToggled?: (on: boolean) => void;
 }) {
@@ -30,6 +33,7 @@ export function DoubleEurekaToggle({
     },
     initialState,
   );
+  const noteId = useId();
   const action = isOn ? "Unmark Double Eureka!" : "Mark Double Eureka!";
   // A "round is full" message is out of date once a cell there has been unmarked.
   const error =
@@ -53,6 +57,7 @@ export function DoubleEurekaToggle({
           disabled={pending}
           aria-label={`${action} (${cell})`}
           title={pending ? "Saving…" : action}
+          aria-describedby={moveNote ? noteId : undefined}
           className={`relative h-[26px] w-[46px] shrink-0 cursor-pointer rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bright-amber disabled:opacity-60 ${isOn ? "bg-cayenne-red" : "bg-french-blue"}`}
         >
           <span
@@ -61,6 +66,11 @@ export function DoubleEurekaToggle({
           />
         </button>
       </div>
+      {moveNote && (
+        <p id={noteId} className="text-sm text-text-soft">
+          {moveNote}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-bright-amber">
           {error}

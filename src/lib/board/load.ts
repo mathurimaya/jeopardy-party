@@ -9,6 +9,7 @@
 import { readBoardRows, isGameId, type BoardRows, type FinalRoundView, type GameListItem } from "@/lib/games/queries";
 import type { RoundNumber } from "@/lib/game/rules";
 import { CLUE_MEDIA_BUCKET, CLUE_VIDEO_BUCKET } from "@/lib/board/media";
+import { readGameSettings, type GameSettings } from "@/lib/games/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { GameCategoryRow, GameClueRow } from "@/lib/types/db";
 
@@ -39,6 +40,8 @@ export type Board = {
   rounds: BoardRound[];
   /** Null when the Final Round is off, or on but not written yet. */
   finalRound: FinalRoundView | null;
+  /** The theme and difficulty the board was built from. Null when they can't be read. */
+  settings?: GameSettings | null;
 };
 
 /**
@@ -87,7 +90,11 @@ export async function loadBoard(gameId: string): Promise<Board | null> {
   if (!rows) return null;
   const { game, categories, clues, finalRound } = rows;
   const rounds = groupBoard(game.round_count, categories, clues);
-  return { game, rounds: await withPreviewLinks(rounds, clues, supabase), finalRound };
+  const [linked, settings] = await Promise.all([
+    withPreviewLinks(rounds, clues, supabase),
+    readGameSettings(supabase, gameId),
+  ]);
+  return { game, rounds: linked, finalRound, settings };
 }
 
 /** How long a preview link works. The page asks again after every picture change. */

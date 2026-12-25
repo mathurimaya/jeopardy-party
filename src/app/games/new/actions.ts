@@ -90,7 +90,7 @@ export async function createThemedGameAction(_previous: NewGameState, formData: 
         ? { status: "invalid", errors: { theme: generated.message }, values }
         : fail(`${generated.message.replace(/[.!]$/, "")}. Nothing was created.`);
     }
-    const result = await createGame(supabase, input, Math.random, {
+    const result = await createGame(supabase, { ...input, themeText: theme }, Math.random, {
       categories: generated.categories,
       finalClues: generated.finalClues,
     });

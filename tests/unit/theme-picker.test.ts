@@ -7,36 +7,54 @@ import { THEMES } from "@/lib/starter-bank/packs";
 const render = (props: Parameters<typeof BoardChoices>[0] = {}) =>
   renderToStaticMarkup(createElement(BoardChoices, props));
 
-const checkedPack = (markup: string) => markup.match(/name="pack" checked="" value="([^"]+)"/)?.[1];
+const selectedPack = (markup: string) => markup.match(/<option value="([^"]+)" selected="">/)?.[1];
 
-describe("the New game theme picker", () => {
-  it("renders a card with label and description for every registry theme", () => {
+describe("the theme dropdown", () => {
+  it("lists every registry theme in one dropdown named pack", () => {
     const markup = render();
-    expect(markup).toContain("<legend");
-    expect(markup).toContain(">Theme</legend>");
+    expect(markup.match(/<select[^>]*name="pack"/g)).toHaveLength(1);
+    expect(markup).toMatch(/<label for="pack"[^>]*>Theme<\/label>/);
     for (const theme of THEMES) {
-      expect(markup).toContain(`value="${theme.id}"`);
-      expect(markup).toContain(theme.label);
-      expect(markup).toContain(theme.description);
+      expect(markup).toContain(`<option value="${theme.id}"`);
+      expect(markup).toContain(`>${theme.label}</option>`);
     }
-    expect(markup.match(/name="pack"/g)).toHaveLength(THEMES.length);
+    expect(markup.match(/<option /g)).toHaveLength(THEMES.length);
+    expect(markup).not.toContain('type="radio" name="pack"');
   });
 
-  it("uses real radio inputs so the cards work from the keyboard", () => {
+  it("selects the default theme first and shows its description under the dropdown", () => {
     const markup = render();
-    expect(markup.match(/<input type="radio"[^>]*name="pack"/g)).toHaveLength(THEMES.length);
+    expect(selectedPack(markup)).toBe("regular");
+    const regular = THEMES.find((theme) => theme.id === "regular")!;
+    expect(markup).toMatch(new RegExp(`<p id="pack-hint"[^>]*>${regular.description}</p>`));
+    expect(markup).toMatch(/aria-describedby="pack-hint"/);
   });
 
-  it("selects the default theme first", () => {
-    expect(checkedPack(render())).toBe("regular");
+  it("shows the chosen theme's description, not the others'", () => {
+    const markup = render({ values: { pack: "christmas" } });
+    const christmas = THEMES.find((theme) => theme.id === "christmas")!;
+    expect(markup).toContain(christmas.description);
+    for (const theme of THEMES.filter((t) => t.id !== "christmas")) expect(markup).not.toContain(theme.description);
   });
 
   it("keeps the chosen theme and shows the error when the form comes back with one", () => {
     const markup = render({ values: { pack: "christmas" }, errors: { pack: "Choose a theme." } });
-    expect(checkedPack(markup)).toBe("christmas");
+    expect(selectedPack(markup)).toBe("christmas");
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("Choose a theme.");
-    expect(markup).toContain('aria-describedby="pack-error"');
+    expect(markup).toContain('aria-describedby="pack-error pack-hint"');
+    expect(markup).toContain('aria-invalid="true"');
+  });
+
+  it("offers Type your own last only where allowed, and it reveals the theme field", () => {
+    expect(render()).not.toContain('value="custom"');
+    const offered = render({ allowCustomTheme: true });
+    expect(offered).toMatch(/<option value="custom">Type your own…<\/option><\/select>/);
+    expect(offered).not.toContain('name="theme"');
+    const picked = render({ allowCustomTheme: true, values: { pack: "custom", theme: "Pirates" } });
+    expect(selectedPack(picked)).toBe("custom");
+    expect(picked).toContain('name="theme"');
+    expect(picked).toContain('value="Pirates"');
   });
 });
 

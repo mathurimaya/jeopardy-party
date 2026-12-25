@@ -33,7 +33,7 @@ import {
 const noop = () => {};
 const noopAsync = async () => true;
 const CONTROLS = {
-  start: false, beginRound: false, selectClue: false, openBuzzers: true, closeBuzzers: true,
+  start: false, beginRound: false, backToLobby: false, selectClue: false, openBuzzers: true, closeBuzzers: true,
   judge: true, skip: true, showScoreboard: false, hideScoreboard: false,
 };
 

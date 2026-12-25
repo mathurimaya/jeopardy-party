@@ -14,6 +14,12 @@ export type GameRow = {
   final_round_enabled: boolean;
   /** One-time id from the New game form (double-submit guard); null for older rows. */
   create_request_id: string | null;
+  /** Which clues filled the board; "custom" for a typed theme (0013). */
+  pack: string;
+  /** The typed theme of a custom board, otherwise null. */
+  theme_text: string | null;
+  difficulty: "mixed" | "easy" | "medium" | "hard";
+  mix_classic: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -121,7 +127,7 @@ type Insert<Row, Required extends keyof Row, Optional extends keyof Row> = Pick<
 export type GameInsert = Insert<
   GameRow,
   "name" | "scheduled_date",
-  "id" | "host_id" | "round_count" | "final_round_enabled" | "create_request_id" | "created_at" | "updated_at"
+  "id" | "host_id" | "round_count" | "final_round_enabled" | "create_request_id" | "pack" | "theme_text" | "difficulty" | "mix_classic" | "created_at" | "updated_at"
 >;
 export type GameCategoryInsert = Insert<
   GameCategoryRow,
@@ -300,7 +306,7 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
-      /** supabase/migrations/0003_create_game_fn.sql: the game and its whole board, atomically. */
+      /** supabase/migrations/0003_create_game_fn.sql (settings added in 0013): the game and its whole board, atomically. */
       create_game: {
         Args: {
           p_name: string;
@@ -321,7 +327,7 @@ export type Database = {
         };
         Returns: undefined;
       };
-      /** supabase/migrations/0009_replace_board_fn.sql: a game's whole board and Final Round clue, atomically. */
+      /** supabase/migrations/0009_replace_board_fn.sql (settings added in 0013): a game's whole board and Final Round clue, atomically. */
       replace_board: {
         Args: {
           p_game_id: string;

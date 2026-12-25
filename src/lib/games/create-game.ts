@@ -20,6 +20,7 @@ import { DEFAULT_CLUE_PACK, getStarterBank, isCluePack, type CluePack } from "@/
 import type { StarterBank } from "@/lib/starter-bank/types";
 import type { Database } from "@/lib/types/db";
 import { GAME_NAME_MAX_LENGTH, GAME_THEME_MAX_LENGTH } from "./limits";
+import { CUSTOM_PACK, type GameSettings } from "./settings";
 import { gameDateError, gameNameError, isIsoDate } from "./validate";
 
 export { GAME_NAME_MAX_LENGTH, isIsoDate };
@@ -35,6 +36,8 @@ export type NewGameInput = {
   pack: CluePack;
   /** How hard the categories should be; "mixed" means any. */
   difficulty: GameDifficulty;
+  /** The typed theme, when the board was written from one. */
+  themeText?: string;
   /** One-time id from the form, so a double submit creates one game. */
   requestId: string;
 };
@@ -179,7 +182,15 @@ export async function createGame(
       p_round_count: input.rounds,
       p_final_round_enabled: input.finalRound,
       p_request_id: input.requestId,
-      p_board: board,
+      p_board: {
+        ...board,
+        settings: {
+          pack: input.themeText ? CUSTOM_PACK : input.pack,
+          themeText: input.themeText ?? null,
+          difficulty: input.difficulty,
+          mixClassic: false,
+        } satisfies GameSettings,
+      },
     });
     if (error || typeof data !== "string") {
       console.error("[create-game]", error?.message ?? "no game id returned");

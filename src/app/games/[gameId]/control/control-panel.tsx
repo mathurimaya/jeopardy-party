@@ -8,6 +8,8 @@ import { ControlLayout } from "@/components/control-layout";
 import { ControlCluePanel } from "@/components/control-clue-panel";
 import { ControlFinalPanel } from "@/components/control-final-panel";
 import { ControlScoresPanel } from "@/components/control-scores-panel";
+import type { JoinInfo } from "@/components/display-lobby";
+import { JoinQr } from "@/components/host/join-qr";
 import { PendingRejoins } from "@/components/host/pending-rejoins";
 import { Scoreboard } from "@/components/scoreboard";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ import { useLiveSession } from "@/lib/game/use-live-session";
 import { endSessionAction, hostEventAction, hostViewAction } from "./actions";
 
 /** HOST ONLY: the view holds every answer. */
-export function ControlPanel({ initialView }: { initialView: HostView }) {
+export function ControlPanel({ initialView, join }: { initialView: HostView; join: JoinInfo }) {
   const router = useRouter();
   const { sessionId } = initialView;
   const [view, setView] = useState(initialView);
@@ -149,12 +151,19 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
 
       {!view.ended && <PendingRejoins sessionId={sessionId} />}
 
+      {!view.ended && state.phase !== "game_over" && (
+        <div className="flex justify-end">
+          <JoinQr join={join} />
+        </div>
+      )}
+
       {state.phase === "lobby" && (
         <section className={card}>
           <h2 className={heading}>Lobby</h2>
           <Button disabled={pending || !controls.start} onClick={() => send({ type: "show_how_to_play" })}>
             Start
           </Button>
+          {!view.ended && players.length === 0 && <p className="text-text-soft">Waiting for players to join</p>}
         </section>
       )}
 
@@ -162,9 +171,19 @@ export function ControlPanel({ initialView }: { initialView: HostView }) {
         <section className={card}>
           <h2 className={heading}>How to play</h2>
           <p className="text-text-soft">Explain the rules, then begin.</p>
-          <Button disabled={pending || !controls.beginRound} onClick={() => send({ type: "begin_round" })}>
-            Begin round
-          </Button>
+          {/* Back sits beside Begin round, so a second click can't land on the lobby's Start. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button disabled={pending || !controls.beginRound} onClick={() => send({ type: "begin_round" })}>
+              Begin round
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={pending || !controls.backToLobby}
+              onClick={() => send({ type: "back_to_lobby" })}
+            >
+              Back to lobby
+            </Button>
+          </div>
         </section>
       )}
 

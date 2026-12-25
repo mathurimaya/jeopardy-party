@@ -16,6 +16,7 @@ import { doubleEurekaWagerCap, isFinalEligible, MAX_SCORE } from "./rules";
 export type Controls = {
   start: boolean;
   beginRound: boolean;
+  backToLobby: boolean;
   selectClue: boolean;
   openBuzzers: boolean;
   closeBuzzers: boolean;
@@ -29,8 +30,9 @@ export type Controls = {
 export function enabledControls(state: GameState): Controls {
   const { phase } = state;
   return {
-    start: phase === "lobby",
+    start: phase === "lobby" && eligiblePlayers(state).length > 0,
     beginRound: phase === "how_to_play",
+    backToLobby: phase === "how_to_play",
     selectClue: phase === "board",
     openBuzzers: phase === "clue" && eligiblePlayers(state).length > 0,
     closeBuzzers: phase === "buzzers_open",

@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { canSetDoubleEureka, countDoubleEureka, doubleEurekaLimitMessage } from "@/lib/board/double-eureka";
 import type { BoardRound } from "@/lib/board/load";
+import { createHistory, type HistoryStep } from "@/lib/board/history";
+import { doubleEurekaStep } from "@/app/games/[gameId]/edit/history-steps";
 import { setDoubleEureka } from "@/lib/board/edits";
 import type { Database } from "@/lib/types/db";
 import { actAs, actAsAnon, actAsOwner, approveEmail, createTestDb, createUser } from "../db/pglite";
@@ -240,16 +242,8 @@ describe("the database limit", () => {
 });
 
 describe("setDoubleEureka", () => {
-  it("marks a cell, refuses one too many without moving the flag, and unmarks", async () => {
+  it("marks a cell, and unmarks it", async () => {
     expect(await setDoubleEureka(client(), game.clues[1][0], true)).toEqual({ ok: true });
-    expect(await setDoubleEureka(client(), game.clues[1][2], true)).toEqual({
-      ok: false,
-      reason: "limit",
-      message: doubleEurekaLimitMessage(1),
-    });
-    await actAsOwner(db);
-    expect(await marked()).toEqual([game.clues[1][0]]);
-    await actAs(db, HOST_A);
     expect(await setDoubleEureka(client(), game.clues[1][0], false)).toEqual({ ok: true });
     expect(await marked()).toEqual([]);
   });
@@ -257,7 +251,75 @@ describe("setDoubleEureka", () => {
   it("allows two in Round 2", async () => {
     expect(await setDoubleEureka(client(), game.clues[2][0], true)).toEqual({ ok: true });
     expect(await setDoubleEureka(client(), game.clues[2][1], true)).toEqual({ ok: true });
-    expect(await setDoubleEureka(client(), game.clues[2][2], true)).toMatchObject({ reason: "limit" });
+    expect(await setDoubleEureka(client(), game.clues[2][2], true)).toEqual({
+      ok: false,
+      reason: "limit",
+      message: doubleEurekaLimitMessage(2),
+    });
+    expect(await marked()).toEqual([game.clues[2][0], game.clues[2][1]].sort());
+  });
+
+  it("moves Round 1's mark to another cell, leaving exactly one and Round 2 alone", async () => {
+    await flag(game.clues[2][0]);
+    await flag(game.clues[1][0]);
+    expect(await setDoubleEureka(client(), game.clues[1][2], true)).toEqual({ ok: true });
+    expect(await marked()).toEqual([game.clues[1][2], game.clues[2][0]].sort());
+    // Moving it back, as Undo does.
+    await actAs(db, HOST_A);
+    expect(await setDoubleEureka(client(), game.clues[1][0], true)).toEqual({ ok: true });
+    expect(await marked()).toEqual([game.clues[1][0], game.clues[2][0]].sort());
+  });
+
+  it("undoes and redoes a move through the editor's undo step", async () => {
+    await flag(game.clues[1][0]);
+    const put = async (clueId: string, on: boolean) => (await setDoubleEureka(client(), clueId, on)).ok;
+    const history = createHistory();
+    await put(game.clues[1][2], true);
+    history.push(
+      doubleEurekaStep({ clueId: game.clues[1][2], on: true, movedFrom: game.clues[1][0], put }) as HistoryStep,
+    );
+    expect(await history.undo()).toBe(true);
+    expect(await marked()).toEqual([game.clues[1][0]]);
+    await actAs(db, HOST_A);
+    expect(await history.redo()).toBe(true);
+    expect(await marked()).toEqual([game.clues[1][2]]);
+  });
+
+  it("undoes a plain mark by unmarking it", async () => {
+    const put = async (clueId: string, on: boolean) => (await setDoubleEureka(client(), clueId, on)).ok;
+    const history = createHistory();
+    await put(game.clues[1][0], true);
+    history.push(doubleEurekaStep({ clueId: game.clues[1][0], on: true, put }) as HistoryStep);
+    expect(await history.undo()).toBe(true);
+    expect(await marked()).toEqual([]);
+  });
+
+  it("never marks two cells while moving, and puts the mark back if the new one can't be saved", async () => {
+    await flag(game.clues[1][0]);
+    let updates = 0;
+    const seen: number[] = [];
+    beforeUpdate = async () => {
+      const { rows } = await db.query("select id from game_clues where is_double_eureka");
+      seen.push(rows.length);
+      // The second update is the one that marks the new cell.
+      if (++updates === 2) throw new Error("connection lost");
+    };
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    expect(await setDoubleEureka(client(), game.clues[1][2], true)).toEqual({ ok: false, reason: "failed" });
+    expect(seen).toEqual([1, 0, 0]);
+    expect(await marked()).toEqual([game.clues[1][0]]);
+  });
+
+  it("keeps one mark when another tab takes the slot during a move", async () => {
+    await flag(game.clues[1][0]);
+    let updates = 0;
+    beforeUpdate = async () => {
+      if (++updates !== 2) return;
+      beforeUpdate = null;
+      await flag(game.clues[1][1]);
+    };
+    expect(await setDoubleEureka(client(), game.clues[1][2], true)).toMatchObject({ ok: false, reason: "limit" });
+    expect(await marked()).toEqual([game.clues[1][1]]);
   });
 
   it("gives the same message when another tab fills the round first", async () => {
@@ -273,11 +335,12 @@ describe("setDoubleEureka", () => {
     expect(await marked()).toEqual([game.clues[1][1]]);
   });
 
-  it("can't touch another host's cell", async () => {
+  it("can't touch another host's cell, or move their mark", async () => {
+    await flag(game.clues[1][1]);
     await actAs(db, HOST_B);
     expect(await setDoubleEureka(client(), game.clues[1][0], true)).toEqual({ ok: false, reason: "not_found" });
     expect(await setDoubleEureka(client(), game.clues[1][0], false)).toEqual({ ok: false, reason: "not_found" });
-    expect(await marked()).toEqual([]);
+    expect(await marked()).toEqual([game.clues[1][1]]);
   });
 
   it("rejects a bad id or a value that isn't true or false", async () => {
@@ -290,15 +353,17 @@ describe("setDoubleEurekaAction", () => {
   const submit = (clueId: string, on: string) => setDoubleEurekaAction({ status: "idle" }, form({ clueId, on }));
 
   it("saves, then reports the limit and refreshes the editor", async () => {
-    expect(await submit(game.clues[1][0], "true")).toEqual({ status: "saved" });
+    expect(await submit(game.clues[2][0], "true")).toEqual({ status: "saved" });
+    expect(await submit(game.clues[2][1], "true")).toEqual({ status: "saved" });
     revalidatePath.mockClear();
-    expect(await submit(game.clues[1][1], "true")).toEqual({
+    expect(await submit(game.clues[2][2], "true")).toEqual({
       status: "error",
       reason: "limit",
-      message: doubleEurekaLimitMessage(1),
+      message: doubleEurekaLimitMessage(2),
     });
     expect(revalidatePath).toHaveBeenCalledWith("/games/[gameId]/edit", "page");
-    expect(await submit(game.clues[1][0], "false")).toEqual({ status: "saved" });
+    expect(await submit(game.clues[2][0], "false")).toEqual({ status: "saved" });
+    expect(await submit(game.clues[2][1], "false")).toEqual({ status: "saved" });
     expect(await marked()).toEqual([]);
   });
 

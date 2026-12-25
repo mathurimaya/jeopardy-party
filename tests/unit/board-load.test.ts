@@ -97,6 +97,26 @@ describe("loadBoard", () => {
     expect(queries.map((q) => q.table)).not.toContain("game_final_rounds");
   });
 
+  it("returns the stored theme and difficulty", async () => {
+    use({
+      games: { data: { ...game, pack: "christmas", theme_text: null, difficulty: "hard", mix_classic: false } },
+      game_categories: { data: [] },
+    });
+    expect((await loadBoard(GAME_ID))?.settings).toEqual({ pack: "christmas", themeText: null, difficulty: "hard", mixClassic: false });
+  });
+
+  it("still loads the board when the settings columns can't be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fake = fakeClient((query: Query) => {
+      if (query.table !== "games") return { data: [] };
+      return JSON.stringify(query).includes("difficulty") ? { error: { message: "column does not exist" } } : { data: game };
+    });
+    vi.mocked(createClient).mockResolvedValue(fake.client);
+    const board = await loadBoard(GAME_ID);
+    expect(board?.game).toEqual(game);
+    expect(board?.settings).toBeNull();
+  });
+
   it("returns null and reads no board for a game the host can't see", async () => {
     const { queries } = use({ games: { data: null } });
     expect(await loadBoard(GAME_ID)).toBeNull();

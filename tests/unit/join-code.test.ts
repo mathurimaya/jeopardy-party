@@ -7,7 +7,7 @@ vi.mock("@/lib/auth/session", () => ({ getSignedInHost }));
 let client: unknown;
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => client }));
 
-const { JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH, generateJoinCode, buildJoinUrl, qrSvg } = await import(
+const { JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH, generateJoinCode, buildJoinUrl, qrSvg, joinInfo } = await import(
   "@/lib/game/join-code"
 );
 const { launchGame } = await import("@/lib/game/launch-game");
@@ -120,6 +120,14 @@ describe("join codes", () => {
     const svg = qrSvg("https://eureka.example/join?code=ABCDE");
     expect(svg).toMatch(/^<svg[\s\S]*<\/svg>$/);
     expect(svg).not.toBe(qrSvg("https://eureka.example/join?code=ABCDF"));
+  });
+});
+
+describe("joinInfo", () => {
+  it("links to buildJoinUrl and draws the QR of that same link", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://eureka.example/");
+    const url = buildJoinUrl("ABCDE");
+    expect(joinInfo("ABCDE")).toEqual({ url, code: "ABCDE", qr: qrSvg(url) });
   });
 });
 

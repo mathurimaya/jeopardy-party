@@ -1,6 +1,6 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Board } from "@/lib/board/load";
 
 vi.mock("@/app/games/[gameId]/edit/actions", () => ({
@@ -15,9 +15,21 @@ vi.mock("@/app/games/[gameId]/edit/actions", () => ({
   removeClueImageAction: vi.fn(),
 }));
 
-const { BoardEditor } = await import("@/app/games/[gameId]/edit/board-editor");
+/** The Edit switch, on unless a test turns it off. */
+let editing = true;
+vi.mock("@/app/games/[gameId]/edit/edit-mode", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/games/[gameId]/edit/edit-mode")>()),
+  useEditMode: () => [editing, () => {}] as const,
+}));
+
+const { BoardEditor, CategoryHeading, ClueCell } = await import("@/app/games/[gameId]/edit/board-editor");
 const { CluePanel, SaveStatusLine } = await import("@/app/games/[gameId]/edit/clue-panel");
+const { createAutosaveStore } = await import("@/lib/board/autosave");
 const { CluePhoto, photoError } = await import("@/app/games/[gameId]/edit/clue-photo");
+
+beforeEach(() => {
+  editing = true;
+});
 
 const HOSTILE = '<img src=x onerror="alert(1)">';
 
@@ -279,3 +291,78 @@ describe("clue pictures", () => {
     expect(render(board(null, false))).not.toContain("data-clue-image");
   });
 });
+
+describe("BoardEditor Edit switch", () => {
+  const final = { category: "Space", clue_text: "Final clue", answer: "Final answer" };
+  const toggle = (html: string) => html.match(/<button[^>]*role="switch"[^>]*>Edit/)?.[0] ?? "";
+
+  it("off: cells are not buttons and carry no edit cues, but still show the board", () => {
+    editing = false;
+    const html = render(board(final, true));
+    for (const gone of ["data-clue-id", "data-edit-cue", "Edit clue", "Rename category", "aria-expanded"]) {
+      expect(html).not.toContain(gone);
+    }
+    expect(html).toContain("A clue");
+    expect(html).toContain("An answer");
+    expect(html).toContain("&lt;img");
+  });
+
+  it("on: cells show a pencil cue", () => {
+    expect(render(board(null, false)).match(/data-edit-cue/g)).toHaveLength(2);
+  });
+
+  it("makes the Final Round fields read-only only while off", () => {
+    expect(render(board(final, true))).not.toMatch(/readonly/i);
+    editing = false;
+    expect(render(board(final, true)).match(/readonly=""/gi)).toHaveLength(3);
+  });
+
+  it("is a switch named Edit with its pressed state", () => {
+    expect(toggle(render(board(null, false)))).toContain('aria-checked="true"');
+    editing = false;
+    expect(toggle(render(board(null, false)))).toContain('aria-checked="false"');
+  });
+
+  it("sits before Settings, and off leaves Undo, Redo and Settings in place", () => {
+    editing = false;
+    const html = renderToStaticMarkup(
+      createElement(BoardEditor, { board: board(null, false), header: { title: "Party", settings: true } }),
+    );
+    expect(html.indexOf('role="switch"')).toBeGreaterThan(html.indexOf(">Redo<"));
+    expect(html.indexOf('role="switch"')).toBeLessThan(html.indexOf(">Settings<"));
+    expect(html).toContain(">Undo<");
+  });
+});
+
+describe("clicking a cell", () => {
+  type Node = { props?: { onClick?: (event: unknown) => void; children?: unknown } };
+  /** Every click handler in an element tree (no DOM in this environment). */
+  const handlers = (node: unknown): ((event: unknown) => void)[] => {
+    if (Array.isArray(node)) return node.flatMap(handlers);
+    const props = (node as Node | null)?.props;
+    if (!props) return [];
+    return [...(props.onClick ? [props.onClick] : []), ...handlers(props.children)];
+  };
+  const category = board(null, false).rounds[0]!.categories[0]!;
+  const cells = (on: boolean, onSelect: () => void) => {
+    const store = createAutosaveStore();
+    return [
+      ClueCell({ store, onSelect, editing: on, clue: category.clues[0]!, selected: false }),
+      CategoryHeading({ store, onSelect, editing: on, category, place: "here" }),
+    ];
+  };
+
+  it("opens the panel for a clue or category when Edit is on", () => {
+    const onSelect = vi.fn();
+    for (const click of handlers(cells(true, onSelect))) click({ currentTarget: "button" });
+    expect(onSelect.mock.calls).toEqual([
+      [{ kind: "clue", id: "a" }, "button"],
+      [{ kind: "category", id: "cat" }, "button"],
+    ]);
+  });
+
+  it("does nothing when Edit is off: there is nothing to click", () => {
+    expect(handlers(cells(false, vi.fn()))).toEqual([]);
+  });
+});
+

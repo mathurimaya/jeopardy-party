@@ -183,10 +183,45 @@ describe("players", () => {
   });
 
   it("works with zero players: clues can be shown and skipped, not buzzed", () => {
-    const state = play(onBoard([]), select("cat-1-0-0"));
+    const state = play(onBoard(["ann"]), { type: "player_removed", playerId: "ann" }, select("cat-1-0-0"));
     expectError(state, open, "no_eligible_players");
-    expectError(state, buzz("ann"), "unknown_player");
+    expectError(state, buzz("bo"), "unknown_player");
     expect(isPlayed(play(state, skip), "cat-1-0-0")).toBe(true);
+  });
+});
+
+describe("leaving the lobby", () => {
+  const start = { type: "show_how_to_play" } as const;
+  const lobbyState = () => unwrap(createInitialState(input(1, false)));
+
+  it("is refused with no players, including when the only one was removed", () => {
+    expectError(lobbyState(), start, "no_eligible_players");
+    expectError(play(lobbyState(), join("ann"), { type: "player_removed", playerId: "ann" }), start, "no_eligible_players");
+  });
+
+  it("works with one player", () => {
+    expect(play(lobbyState(), join("ann"), start).phase).toBe("how_to_play");
+  });
+
+  const back = { type: "back_to_lobby" } as const;
+
+  it("goes back from how to play with the players kept, and can start again", () => {
+    const started = play(lobbyState(), join("ann"), join("bo"), start);
+    const returned = play(started, back);
+    expect(returned).toEqual({ ...started, phase: "lobby" });
+    expect(play(returned, start).phase).toBe("how_to_play");
+  });
+
+  it("goes back even if every player was removed meanwhile", () => {
+    const state = play(lobbyState(), join("ann"), start, { type: "player_removed", playerId: "ann" });
+    expect(play(state, back).phase).toBe("lobby");
+  });
+
+  it("refuses Back from every other phase, including a second Back", () => {
+    expectError(play(lobbyState(), join("ann")), back, "wrong_phase");
+    expectError(play(lobbyState(), join("ann"), start, back), back, "wrong_phase");
+    expectError(onBoard(["ann"]), back, "wrong_phase");
+    expectError(play(onBoard(["ann"]), select("cat-1-0-0")), back, "wrong_phase");
   });
 });
 
@@ -350,7 +385,7 @@ describe("rounds and phases", () => {
     ]) {
       expectError(lobby, event, "wrong_phase");
     }
-    expectError(onBoard([]), { type: "show_how_to_play" }, "wrong_phase");
+    expectError(onBoard(["ann"]), { type: "show_how_to_play" }, "wrong_phase");
     expectError(lobby, { type: "reveal_everything" }, "invalid_event");
     expectError(lobby, null, "invalid_event");
   });

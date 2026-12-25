@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { SoundGate } from "@/components/sound-gate";
 import { getSignedInHost } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/brand";
-import { buildJoinUrl, qrSvg } from "@/lib/game/join-code";
+import { joinInfo } from "@/lib/game/join-code";
 import { findActiveSession } from "@/lib/game/launch-game";
 import { createClient } from "@/lib/supabase/server";
 import { DisplayScreen } from "./display-screen";
@@ -39,13 +39,12 @@ async function Session({ params }: { params: Promise<{ gameId: string }> }) {
   // notFound() throws, so it stays outside the try/catch.
   if (!session) notFound();
 
-  const url = buildJoinUrl(session.join_code);
   return (
     <DisplayScreen
       key={session.id}
       sessionId={session.id}
       gameName={gameName}
-      join={{ url, code: session.join_code, qr: qrSvg(url) }}
+      join={joinInfo(session.join_code)}
     />
   );
 }

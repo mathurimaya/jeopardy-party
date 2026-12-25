@@ -7,20 +7,26 @@ import { CUSTOM_THEME } from "./theme-choice";
 import { DEFAULT_GAME_DIFFICULTY, GAME_DIFFICULTIES, type GameDifficulty } from "@/lib/game/rules";
 import { DEFAULT_CLUE_PACK, THEMES } from "@/lib/starter-bank/packs";
 
-const DIFFICULTY_LABELS: Readonly<Record<GameDifficulty, string>> = {
+export const DIFFICULTY_LABELS: Readonly<Record<GameDifficulty, string>> = {
   mixed: "Mixed",
   easy: "Easy",
   medium: "Medium",
   hard: "Hard",
 };
 
+/** The dropdown's last option, which reveals the theme field. */
+export const CUSTOM_THEME_LABEL = "Type your own…";
+const CUSTOM_THEME_HINT = "AI writes a whole board for it.";
+const CUSTOM_DIFFICULTY_HINT = "Difficulty doesn’t apply to a typed theme.";
+
 export type BoardChoiceValues = { rounds?: string; pack?: string; difficulty?: string; theme?: string };
 export type BoardChoiceErrors = { rounds?: string; pack?: string; difficulty?: string; theme?: string };
 
 /**
  * The Rounds, Theme and Difficulty choices that decide which board is
- * generated. Shared by the New game form and the "New board..." dialog. The
- * radios are uncontrolled and submit as `rounds`, `pack` and `difficulty`.
+ * generated. Shared by the New game form and the editor's rebuild dialog. They
+ * submit as `rounds`, `pack` and `difficulty`; the theme is one dropdown whose
+ * chosen theme's description shows under it.
  * `idPrefix` keeps the error and hint ids unique when two forms are on a page.
  */
 export function BoardChoices({
@@ -32,7 +38,7 @@ export function BoardChoices({
   values?: BoardChoiceValues;
   errors?: BoardChoiceErrors;
   idPrefix?: string;
-  /** Offer "Type any theme" (New game only; New board keeps the listed themes). */
+  /** Offer "Type your own..." (AI writes the board). */
   allowCustomTheme?: boolean;
 }) {
   const [pack, setPack] = useState(values?.pack ?? DEFAULT_CLUE_PACK);
@@ -41,6 +47,7 @@ export function BoardChoices({
   const themeHint = `${idPrefix}theme-hint`;
   const roundsError = `${idPrefix}rounds-error`;
   const packError = `${idPrefix}pack-error`;
+  const packHint = `${idPrefix}pack-hint`;
   const difficultyError = `${idPrefix}difficulty-error`;
   const difficultyHint = `${idPrefix}difficulty-hint`;
   return (
@@ -62,51 +69,30 @@ export function BoardChoices({
         )}
       </fieldset>
 
-      <fieldset
-        className="space-y-2"
-        aria-describedby={errors.pack ? packError : undefined}
-        onChange={(event) => {
-          const target = event.target as unknown as HTMLInputElement;
-          if (target.name === "pack") setPack(target.value);
-        }}
-      >
-        <legend className="text-sm text-text-soft">Theme</legend>
-        {/* One card per registry theme. "Type any theme" (Future 2.0) joins this list as a last card. */}
-        <div className="grid gap-3 sm:grid-cols-3">
+      <div className="space-y-2">
+        <label htmlFor={`${idPrefix}pack`} className="block text-sm text-text-soft">
+          Theme
+        </label>
+        {/* One option per registry theme, then "Type your own..." where allowed. */}
+        <select
+          id={`${idPrefix}pack`}
+          name="pack"
+          value={pack}
+          onChange={(event) => setPack(event.target.value)}
+          aria-invalid={Boolean(errors.pack)}
+          aria-describedby={errors.pack ? `${packError} ${packHint}` : packHint}
+          className={`${inputClass} cursor-pointer`}
+        >
           {THEMES.map((theme) => (
-            <label
-              key={theme.id}
-              className="flex cursor-pointer items-start gap-3 rounded-card bg-blue-card px-4 py-3 outline-2 outline-transparent has-checked:outline-bright-amber has-focus-visible:outline-offset-2 has-focus-visible:outline-bright-amber"
-            >
-              <input
-                type="radio"
-                name="pack"
-                className="mt-1.5 accent-bright-amber"
-                value={theme.id}
-                defaultChecked={(values?.pack ?? DEFAULT_CLUE_PACK) === theme.id}
-              />
-              <span className="flex flex-col gap-1">
-                <span className="font-display text-xl tracking-[0.02em]">{theme.label}</span>
-                <span className="text-sm font-medium text-text-soft">{theme.description}</span>
-              </span>
-            </label>
+            <option key={theme.id} value={theme.id}>
+              {theme.label}
+            </option>
           ))}
-          {allowCustomTheme && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-card bg-blue-card px-4 py-3 outline-2 outline-transparent has-checked:outline-bright-amber has-focus-visible:outline-offset-2 has-focus-visible:outline-bright-amber">
-              <input
-                type="radio"
-                name="pack"
-                className="mt-1.5 accent-bright-amber"
-                value={CUSTOM_THEME}
-                defaultChecked={values?.pack === CUSTOM_THEME}
-              />
-              <span className="flex flex-col gap-1">
-                <span className="font-display text-xl tracking-[0.02em]">Type any theme</span>
-                <span className="text-sm font-medium text-text-soft">AI writes a whole board for it.</span>
-              </span>
-            </label>
-          )}
-        </div>
+          {allowCustomTheme && <option value={CUSTOM_THEME}>{CUSTOM_THEME_LABEL}</option>}
+        </select>
+        <p id={packHint} className="text-sm font-medium text-text-soft">
+          {custom ? CUSTOM_THEME_HINT : (THEMES.find((theme) => theme.id === pack)?.description ?? "")}
+        </p>
         {custom && (
           <div className="space-y-2">
             <label htmlFor={`${idPrefix}theme`} className="block text-sm text-text-soft">
@@ -140,7 +126,7 @@ export function BoardChoices({
             {errors.pack}
           </p>
         )}
-      </fieldset>
+      </div>
 
       <fieldset className="space-y-2" aria-describedby={errors.difficulty ? difficultyError : difficultyHint}>
         <legend className="text-sm text-text-soft">Difficulty</legend>
@@ -162,7 +148,7 @@ export function BoardChoices({
           ))}
         </div>
         <p id={difficultyHint} className="text-sm text-text-soft">
-          Categories match this level when there are enough; otherwise the nearest levels fill in.
+          {custom ? CUSTOM_DIFFICULTY_HINT : "Categories match this level when there are enough; otherwise the nearest levels fill in."}
         </p>
         {errors.difficulty && (
           <p id={difficultyError} role="alert" className="text-sm text-bright-amber">

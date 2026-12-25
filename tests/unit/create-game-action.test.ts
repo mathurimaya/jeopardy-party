@@ -132,6 +132,12 @@ describe("createThemedGameAction", () => {
     expect(args.p_request_id).toBe(REQUEST_ID);
     expect(args.p_board.rounds).toHaveLength(2);
     expect(JSON.stringify(args.p_board)).toContain("Cat ");
+    expect(args.p_board.settings).toEqual({
+      pack: "custom",
+      themeText: "Harry Potter night",
+      difficulty: "mixed",
+      mixClassic: false,
+    });
   });
 
   it("returns a friendly message and creates nothing when the AI fails", async () => {

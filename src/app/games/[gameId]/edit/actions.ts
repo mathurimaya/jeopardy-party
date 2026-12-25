@@ -23,8 +23,9 @@ export type BoardEditState =
   /**
    * `field` is the form field that was wrong, when `reason` is "invalid".
    * "limit" means the round already has all its Double Eureka! cells.
+   * "ai" means a typed theme's board wasn't written.
    */
-  | { status: "error"; reason: "invalid" | "not_found" | "failed" | "limit" | "live"; message: string; field?: string };
+  | { status: "error"; reason: "invalid" | "not_found" | "failed" | "limit" | "live" | "ai"; message: string; field?: string };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -36,7 +37,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 async function save(
   formData: unknown,
   what: string,
-  write: (supabase: Client, form: FormData) => Promise<DoubleEurekaResult | SettingsResult | RebuildResult>,
+  write: (supabase: Client, form: FormData, hostId: string) => Promise<DoubleEurekaResult | SettingsResult | RebuildResult>,
 ): Promise<BoardEditState> {
   const host = await getSignedInHost();
   if (!host) return { status: "signed_out" };
@@ -45,14 +46,16 @@ async function save(
     return { status: "error", reason: "invalid", message: "That change couldn't be read." };
   }
 
-  const result = await write(await createClient(), formData);
+  const result = await write(await createClient(), formData, host.id);
   if (!result.ok && result.reason === "invalid") {
     return { status: "error", reason: "invalid", field: result.field, message: result.message };
   }
   if (!result.ok && result.reason === "not_found") {
     return { status: "error", reason: "not_found", message: `That ${what} couldn't be found.` };
   }
-  if (!result.ok && result.reason === "live") return { status: "error", reason: "live", message: result.message };
+  if (!result.ok && (result.reason === "live" || result.reason === "ai")) {
+    return { status: "error", reason: result.reason, message: result.message };
+  }
   // A failed save may have written part of a category, so refresh then too.
   revalidatePath("/games/[gameId]", "page");
   revalidatePath("/games/[gameId]/edit", "page");
@@ -129,16 +132,19 @@ export async function updateGameSettingsAction(_previous: BoardEditState, formDa
 }
 
 /**
- * Form fields: gameId, rounds ("1" or "2"), pack, difficulty. Replaces every
- * category and clue with a freshly generated board. The host is never read from
- * the form: the owner check is row-level security.
+ * Form fields: gameId, rounds ("1" or "2"), pack, difficulty, and theme when
+ * pack is "custom". Replaces every category and clue with a freshly generated
+ * board. The host is never read from the form: the owner check is row-level
+ * security, and the AI throttle is keyed by the signed-in host.
  */
 export async function rebuildBoardAction(_previous: BoardEditState, formData: FormData): Promise<BoardEditState> {
-  const state = await save(formData, "game", (supabase, form) =>
+  const state = await save(formData, "game", (supabase, form, hostId) =>
     rebuildBoard(supabase, form.get("gameId"), {
       rounds: form.get("rounds"),
       pack: form.get("pack"),
       difficulty: form.get("difficulty"),
+      theme: form.get("theme"),
+      hostId,
     }),
   );
   // My Games shows the format too.

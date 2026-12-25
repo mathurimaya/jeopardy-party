@@ -147,7 +147,12 @@ describe("joinSession", () => {
   });
 
   it("joins mid-game", async () => {
-    const state = play(lobby(), { type: "show_how_to_play" }, { type: "begin_round" });
+    const state = play(
+      lobby(),
+      { type: "player_joined", playerId: "00000000-0000-4000-8000-0000000000aa", name: "Ada" },
+      { type: "show_how_to_play" },
+      { type: "begin_round" },
+    );
     const { deps, repo } = setup(state);
     expect((await joinSession(input("Sam"), deps)).ok).toBe(true);
     expect(repo.session.state.phase).toBe("board");

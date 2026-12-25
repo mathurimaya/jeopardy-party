@@ -12,7 +12,12 @@
  * Keep this file free of server-only imports so forms can use the limits.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canSetDoubleEureka, DOUBLE_EUREKA_LIMIT_CONSTRAINT, doubleEurekaLimitMessage } from "@/lib/board/double-eureka";
+import {
+  canMoveDoubleEureka,
+  canSetDoubleEureka,
+  DOUBLE_EUREKA_LIMIT_CONSTRAINT,
+  doubleEurekaLimitMessage,
+} from "@/lib/board/double-eureka";
 import type { RoundNumber } from "@/lib/game/rules";
 import { isGameId } from "@/lib/games/queries";
 import type { Database } from "@/lib/types/db";
@@ -200,9 +205,13 @@ const overLimit = (round: RoundNumber) =>
   ({ ok: false, reason: "limit", message: doubleEurekaLimitMessage(round) }) as const;
 
 /**
- * Marks or unmarks one cell as Double Eureka!. No other cell is ever changed:
- * when the round is full the host has to unmark one first. The count read here
+ * Marks or unmarks one cell as Double Eureka!. In a full round with one of
+ * them, marking another cell moves it there. In a full round with more, no
+ * other cell is changed: the host has to unmark one first. The count read here
  * can be stale if two tabs save at once, so the database checks again.
+ *
+ * A move is two writes (the old cell off, then the new one on), not one
+ * transaction: if the second fails, the old cell is marked again.
  */
 export async function setDoubleEureka(
   supabase: SupabaseClient<Database>,
@@ -218,6 +227,8 @@ export async function setDoubleEureka(
   if (!on) return touched(write);
 
   let round: RoundNumber;
+  /** The cells that give up their mark so this one can have it. */
+  let previous: string[] = [];
   try {
     // Another host's rows are invisible here, so they read as not found.
     const clue = await supabase.from("game_clues").select("category_id, is_double_eureka").eq("id", clueId);
@@ -247,10 +258,25 @@ export async function setDoubleEureka(
     if (marked.error) throw marked.error;
 
     const change = { round, chosen: marked.data.length, alreadyOn: is_double_eureka, on };
-    if (!canSetDoubleEureka(change)) return overLimit(round);
+    if (!canSetDoubleEureka(change)) {
+      if (!canMoveDoubleEureka(round)) return overLimit(round);
+      previous = marked.data.map((cell) => cell.id);
+    }
   } catch (error) {
     console.error("[board-edits]", (error as { message?: string }).message ?? error);
     return FAILED;
+  }
+
+  const flagPrevious = (flag: boolean) =>
+    touched(() => supabase.from("game_clues").update({ is_double_eureka: flag }).in("id", previous).select("id"));
+  if (previous.length > 0) {
+    // Off first: the database refuses the new mark while the old one is there.
+    const cleared = await flagPrevious(false);
+    if (!cleared.ok && cleared.reason === "failed") {
+      // The write may have landed even so.
+      await flagPrevious(true);
+      return FAILED;
+    }
   }
 
   // Another tab can fill the round between the count and this write.
@@ -260,5 +286,7 @@ export async function setDoubleEureka(
     refused = response.error?.message.includes(DOUBLE_EUREKA_LIMIT_CONSTRAINT) ?? false;
     return response;
   });
+  // Put the mark back. If another tab has taken the slot, the database refuses this.
+  if (!saved.ok && previous.length > 0) await flagPrevious(true);
   return refused ? overLimit(round) : saved;
 }

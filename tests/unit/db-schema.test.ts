@@ -420,3 +420,39 @@ describe("clue videos (0011)", () => {
     expect((await db.query("select * from storage.objects")).rows).toHaveLength(0);
   });
 });
+
+describe("theme and difficulty (0013)", () => {
+  type Settings = { pack: string; theme_text: string | null; difficulty: string; mix_classic: boolean };
+  const read = async (id: string) =>
+    (await db.query<Settings>("select pack, theme_text, difficulty, mix_classic from games where id = $1", [id])).rows[0];
+  const set = (id: string, column: string, value: unknown) =>
+    db.query(`update games set ${column} = $1 where id = $2`, [value, id]);
+
+  it("gives a game saved without them the defaults", async () => {
+    const { gameId } = await seedHostAGame();
+    expect(await read(gameId)).toEqual({ pack: "regular", theme_text: null, difficulty: "mixed", mix_classic: false });
+  });
+
+  it("checks the pack's format and length, the theme's length and the difficulty", async () => {
+    const { gameId } = await seedHostAGame();
+    for (const pack of ["", "Christmas", "a b", "-x", "a".repeat(41)]) {
+      await expect(set(gameId, "pack", pack), pack).rejects.toThrow(/games_pack_format/);
+    }
+    await set(gameId, "pack", "a-later-theme-2");
+    await expect(set(gameId, "theme_text", "")).rejects.toThrow(/games_theme_text_length/);
+    await expect(set(gameId, "theme_text", "a".repeat(201))).rejects.toThrow(/games_theme_text_length/);
+    await set(gameId, "theme_text", "a".repeat(200));
+    await expect(set(gameId, "difficulty", "extreme")).rejects.toThrow(/games_difficulty_allowed/);
+    for (const difficulty of ["easy", "medium", "hard", "mixed"]) await set(gameId, "difficulty", difficulty);
+  });
+
+  it("keeps host isolation and no anon access for the new columns", async () => {
+    const { gameId } = await seedHostAGame();
+    await actAs(db, HOST_B);
+    await set(gameId, "pack", "christmas");
+    await actAs(db, HOST_A);
+    expect((await read(gameId)).pack).toBe("regular");
+    await actAsAnon(db);
+    await expect(db.query("select pack, theme_text from games")).rejects.toThrow(/permission denied/);
+  });
+});

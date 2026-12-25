@@ -18,6 +18,7 @@ import { applyEvent, markPlayerRemoved, supabaseSessionRepo, type SessionRepo } 
 const HOST_EVENTS: ReadonlySet<string> = new Set<GameEvent["type"]>([
   "player_removed",
   "show_how_to_play",
+  "back_to_lobby",
   "begin_round",
   "select_clue",
   "open_buzzers",

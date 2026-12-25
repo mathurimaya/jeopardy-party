@@ -6,7 +6,7 @@ import { ANSWER_MAX_LENGTH, CLUE_TEXT_MAX_LENGTH } from "@/lib/board/edits";
 import { Button } from "@/components/ui/button";
 
 const INPUT =
-  "w-full rounded-tile-editor bg-regal-navy px-4 py-3 text-[1.0625rem] leading-[1.4] font-medium text-foreground shadow-[inset_0_0_0_2px_var(--french-blue)] focus:outline-2 focus:outline-offset-0 focus:outline-bright-amber";
+  "w-full rounded-tile-editor bg-regal-navy px-4 py-3 text-[1.0625rem] leading-[1.4] font-medium text-foreground shadow-[inset_0_0_0_2px_var(--french-blue)] focus:outline-2 focus:outline-offset-0 focus:outline-bright-amber read-only:cursor-default read-only:shadow-none";
 
 /** A text input or box that stops at its limit and shows how much is used. */
 export function Field({
@@ -15,6 +15,7 @@ export function Field({
   max,
   multiline = false,
   autoFocus = false,
+  readOnly = false,
   onChange,
   onBlur,
   onEnter,
@@ -24,6 +25,8 @@ export function Field({
   max: number;
   multiline?: boolean;
   autoFocus?: boolean;
+  /** Shown but not changeable. */
+  readOnly?: boolean;
   onChange: (value: string) => void;
   onBlur: () => void;
   onEnter?: () => void;
@@ -34,6 +37,7 @@ export function Field({
     value,
     maxLength: max,
     autoFocus,
+    readOnly,
     onBlur,
     "aria-describedby": `${id}-count`,
     className: INPUT,

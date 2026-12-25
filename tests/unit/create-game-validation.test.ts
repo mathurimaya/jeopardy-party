@@ -203,6 +203,12 @@ describe("createGame", () => {
     ]);
     expect(args.p_board.rounds).toHaveLength(2);
     expect(args.p_board.finalClue).not.toBeNull();
+    expect(args.p_board.settings).toEqual({
+      pack: input.pack,
+      themeText: null,
+      difficulty: input.difficulty,
+      mixClassic: false,
+    });
   });
 
   it("sends no final clue when the Final Round is off", async () => {

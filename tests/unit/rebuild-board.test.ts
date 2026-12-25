@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/types/db";
 import { createSeededRandom } from "@/lib/game/generate-board";
+import { getStarterBank } from "@/lib/starter-bank/packs";
 import { fakeClient, type Query } from "./fake-supabase";
 
 vi.mock("server-only", () => ({}));
@@ -11,12 +12,27 @@ const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath }));
 let supabaseForAction: unknown;
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => supabaseForAction }));
+// The AI writer is always mocked: tests never call the real API.
+const generateThemedBoard = vi.fn();
+vi.mock("@/lib/ai/board-generator", () => ({ generateThemedBoard }));
+const take = vi.fn(() => true);
+const THROTTLE_MESSAGE = "Please wait about ten minutes before making another.";
+vi.mock("@/lib/ai/generation-throttle", () => ({ generationThrottle: { take }, THROTTLE_MESSAGE }));
 
 const { rebuildBoard } = await import("@/lib/games/rebuild-board");
 const { rebuildBoardAction } = await import("@/app/games/[gameId]/edit/actions");
 
 const GAME = "11111111-1111-4111-8111-111111111111";
 const choices = { rounds: "1", pack: "regular", difficulty: "mixed" };
+
+function themedBank() {
+  const clues = Array.from({ length: 5 }, (_, i) => ({ clue: `Clue ${i}`, answer: `Answer ${i}` }));
+  return {
+    ok: true,
+    categories: Array.from({ length: 6 }, (_, i) => ({ title: `Themed ${i}`, difficulty: "medium", clues })),
+    finalClues: [{ category: "Final", clue: "Final clue", answer: "Final answer" }],
+  };
+}
 
 type World = { game: unknown; live: unknown; rpcError: { code?: string; message: string } | null };
 let world: World;
@@ -42,6 +58,8 @@ beforeEach(() => {
   world = { game: { id: GAME }, live: null, rpcError: null };
   rpcCalls = [];
   vi.clearAllMocks();
+  take.mockReturnValue(true);
+  generateThemedBoard.mockResolvedValue(themedBank());
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -56,6 +74,20 @@ describe("rebuildBoard", () => {
     const board = args.p_board as { rounds: unknown[]; finalClue: unknown };
     expect(board.rounds).toHaveLength(1);
     expect(board.finalClue).toBeTruthy();
+    expect(args.p_board).toMatchObject({
+      settings: { pack: choices.pack, themeText: null, difficulty: choices.difficulty, mixClassic: false },
+    });
+  });
+
+  it("builds the categories from the new difficulty", async () => {
+    const { supabase } = client();
+    await rebuildBoard(supabase, GAME, { rounds: "1", pack: "regular", difficulty: "hard" }, createSeededRandom(1));
+    const board = rpcCalls[0].args.p_board as { rounds: { categories: { title: string }[] }[] };
+    const bank = getStarterBank("regular").categories;
+    const levels = board.rounds[0].categories.map((c) => bank.find((b) => b.title === c.title)?.difficulty);
+    const hard = Math.min(6, bank.filter((b) => b.difficulty === "hard").length);
+    expect(hard).toBeGreaterThan(0);
+    expect(levels.filter((level) => level === "hard")).toHaveLength(hard);
   });
 
   it("deletes the game's stored clue pictures after a successful rebuild, and not after a failed one", async () => {
@@ -155,5 +187,84 @@ describe("rebuildBoardAction", () => {
     expect(await rebuildBoardAction(idle, form())).toMatchObject({ status: "error", reason: "live" });
     expect(rpcCalls).toHaveLength(0);
     expect(revalidatePath).not.toHaveBeenCalledWith("/games");
+  });
+});
+
+describe("rebuildBoard with a typed theme", () => {
+  const custom = { rounds: "1", pack: "custom", difficulty: "hard", theme: "  Pirates  ", hostId: "host-1" };
+
+  it("writes the board with AI and stores the theme", async () => {
+    expect(await rebuildBoard(client().supabase, GAME, custom, createSeededRandom(1))).toEqual({ ok: true });
+    expect(generateThemedBoard).toHaveBeenCalledWith("Pirates", 1, true);
+    expect(take).toHaveBeenCalledWith("host-1");
+    expect(rpcCalls[0].args.p_board).toMatchObject({
+      settings: { pack: "custom", themeText: "Pirates", difficulty: "mixed", mixClassic: false },
+    });
+    expect(JSON.stringify(rpcCalls[0].args.p_board)).toContain("Themed 0");
+  });
+
+  it("keeps the old board and its pictures when generation fails", async () => {
+    generateThemedBoard.mockResolvedValue({ ok: false, error: "timeout", message: "That took too long." });
+    const from = vi.fn();
+    const supabase = Object.assign(client().supabase, { storage: { from } });
+    expect(await rebuildBoard(supabase, GAME, custom)).toEqual({
+      ok: false,
+      reason: "ai",
+      message: "That took too long. Your board hasn't changed.",
+    });
+    expect(rpcCalls).toHaveLength(0);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the throttle's friendly message, without an AI call", async () => {
+    take.mockReturnValue(false);
+    expect(await rebuildBoard(client().supabase, GAME, custom)).toEqual({ ok: false, reason: "ai", message: THROTTLE_MESSAGE });
+    expect(generateThemedBoard).not.toHaveBeenCalled();
+    expect(rpcCalls).toHaveLength(0);
+  });
+
+  it.each(["", "   ", "x".repeat(201), undefined])("refuses the theme %j before anything is spent", async (theme) => {
+    const { supabase, queries } = client();
+    expect(await rebuildBoard(supabase, GAME, { ...custom, theme })).toMatchObject({ ok: false, reason: "invalid", field: "theme" });
+    expect(queries).toHaveLength(0);
+    expect(take).not.toHaveBeenCalled();
+    expect(generateThemedBoard).not.toHaveBeenCalled();
+  });
+
+  it("does not spend a generation on a live or unknown game, or without a host", async () => {
+    world.live = { id: "s1", join_code: "ABCD", status: "lobby" };
+    expect(await rebuildBoard(client().supabase, GAME, custom)).toMatchObject({ ok: false, reason: "live" });
+    world = { game: null, live: null, rpcError: null };
+    expect(await rebuildBoard(client().supabase, GAME, custom)).toEqual({ ok: false, reason: "not_found" });
+    world.game = { id: GAME };
+    expect(await rebuildBoard(client().supabase, GAME, { ...custom, hostId: undefined })).toEqual({ ok: false, reason: "failed" });
+    expect(take).not.toHaveBeenCalled();
+    expect(generateThemedBoard).not.toHaveBeenCalled();
+  });
+
+  it("generates once for a double submit, and again once the first has finished", async () => {
+    let finish!: (value: unknown) => void;
+    generateThemedBoard.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const first = rebuildBoard(client().supabase, GAME, custom);
+    await vi.waitFor(() => expect(generateThemedBoard).toHaveBeenCalled());
+    expect(await rebuildBoard(client().supabase, GAME, custom)).toMatchObject({ ok: false, reason: "ai" });
+    expect(generateThemedBoard).toHaveBeenCalledTimes(1);
+    expect(take).toHaveBeenCalledTimes(1);
+    finish(themedBank());
+    expect(await first).toEqual({ ok: true });
+    expect(await rebuildBoard(client().supabase, GAME, custom)).toEqual({ ok: true });
+  });
+
+  it("shows the reason through the action, keyed by the signed-in host", async () => {
+    getSignedInHost.mockResolvedValue({ id: "host-1", email: null });
+    supabaseForAction = client().supabase;
+    take.mockReturnValue(false);
+    const data = new FormData();
+    for (const [k, v] of Object.entries({ gameId: GAME, rounds: "1", pack: "custom", difficulty: "mixed", theme: "Pirates", hostId: "someone-else" })) {
+      data.set(k, v);
+    }
+    expect(await rebuildBoardAction({ status: "idle" }, data)).toEqual({ status: "error", reason: "ai", message: THROTTLE_MESSAGE });
+    expect(take).toHaveBeenCalledWith("host-1");
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -26,23 +26,61 @@ const render = (values = settingsDraft(game), extra: Record<string, unknown> = {
   ).replaceAll("<!-- -->", "");
 
 describe("SettingsPanel", () => {
-  it("renders name, date and Final Round from the game, with Rounds and New board", () => {
+  const saved = { pack: "christmas", themeText: null, difficulty: "hard", mixClassic: false };
+
+  it("renders name, date and Final Round from the game", () => {
     const html = render();
     expect(html).toContain('value="Holiday Night"');
     expect(html).toContain('type="date"');
     expect(html).toContain('value="2026-12-24"');
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
-    expect(html).toContain("Rounds");
-    expect(html).toContain("New board…");
-    expect(html).not.toContain("Pack");
-    expect(html).not.toContain("Difficulty");
+    expect(html).not.toContain("Change theme");
   });
 
-  it("enables New board only when it has somewhere to go", () => {
-    const disabledNewBoard = /<button(?:(?!<\/button>)[^])*disabled=""(?:(?!<\/button>)[^])*New board/;
-    expect(render()).toMatch(disabledNewBoard);
-    expect(render(settingsDraft(game), { onNewBoard: () => {} })).not.toMatch(disabledNewBoard);
+  it("shows the saved theme and difficulty, each in its own control", () => {
+    const html = render(settingsDraft(game), { settings: saved, onBoardChange: () => {} });
+    expect(html).toMatch(/data-settings-field="pack"(?:(?!<\/select>)[^])*<option value="christmas" selected="">/);
+    expect(html).toMatch(/data-settings-field="difficulty"(?:(?!<\/select>)[^])*<option value="hard" selected="">Hard</);
+    expect(html).toMatch(/data-settings-field="rounds"(?:(?!<\/select>)[^])*<option value="2" selected="">/);
+    expect(html).not.toContain("Not saved");
+  });
+
+  it("says when the choices were not saved, and shows a typed theme", () => {
+    expect(render()).toContain("Not saved");
+    const custom = render(settingsDraft(game), { settings: { ...saved, pack: "custom", themeText: "Pirates" } });
+    expect(custom).toMatch(/<option value="" disabled="" selected="">Pirates</);
+  });
+
+  it("offers a typed theme under Theme", () => {
+    const html = render(settingsDraft(game), { settings: saved, onBoardChange: () => {} });
+    expect(html).toMatch(/data-settings-field="pack"(?:(?!<\/select>)[^])*<option value="custom">Type your own…<\/option><\/select>/);
+  });
+
+  it("makes the Board choices read-only when nothing can change them", () => {
+    const disabled = /<select[^>]*disabled=""/g;
+    expect(render().match(disabled)).toHaveLength(3);
+    expect(render(settingsDraft(game), { onBoardChange: () => {} }).match(disabled)).toBeNull();
+  });
+
+  it("passes each picked value up to be confirmed", () => {
+    const onBoardChange = vi.fn();
+    // Calling the components inside one component lets their hooks run, so the element tree can be searched.
+    const pick = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(pick);
+      if (!node || typeof node !== "object" || !("props" in node)) return;
+      const { type, props } = node as { type: unknown; props: { children?: unknown; field?: string; onChange?: (e: unknown) => void } };
+      if (typeof type === "function" && props.field) return pick((type as (p: unknown) => unknown)(props));
+      if (type === "select") props.onChange?.({ target: { value: "picked" } });
+      pick(props.children);
+    };
+    const Probe = () => {
+      const tree = SettingsPanel({ values: settingsDraft(game), roundCount: 2, view: idle, onChange: () => {}, onFlush: () => {}, onClose: () => {}, onBoardChange });
+      pick(tree);
+      return tree;
+    };
+    renderToStaticMarkup(createElement(Probe));
+    expect(onBoardChange.mock.calls).toEqual([["rounds", "picked"], ["pack", "picked"], ["difficulty", "picked"]]);
   });
 
   it("shows the switch off for a game without a Final Round", () => {

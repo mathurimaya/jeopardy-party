@@ -10,6 +10,7 @@ import type { Board } from "@/lib/game/generate-board";
 import type { Database } from "@/lib/types/db";
 import { GAME_NAME_MAX_LENGTH } from "./limits";
 import { getGameWithBoard, type GameWithBoard } from "./queries";
+import { readGameSettings } from "./settings";
 
 const SUFFIX = " (copy)";
 
@@ -67,6 +68,7 @@ export async function duplicateGame(
     if (!source) return { ok: false, reason: "not_found" };
 
     const { game } = source;
+    const settings = await readGameSettings(supabase, gameId);
     const { data, error } = await supabase.rpc("create_game", {
       p_name: copyGameName(game.name),
       p_scheduled_date: game.scheduled_date,
@@ -74,7 +76,7 @@ export async function duplicateGame(
       p_final_round_enabled: game.final_round_enabled,
       // Always fresh: a reused id would hand back an existing game.
       p_request_id: crypto.randomUUID(),
-      p_board: toBoard(source),
+      p_board: settings ? { ...toBoard(source), settings } : toBoard(source),
     });
     if (error || typeof data !== "string") {
       console.error("[duplicate-game]", error?.message ?? "no game id returned");

@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createAutosaveStore, saveWith, type AutosaveStore, type Draft, type SaveView } from "@/lib/board/autosave";
-import { createHistory, type History } from "@/lib/board/history";
+import { createHistory, type History, type HistoryStep } from "@/lib/board/history";
 import { attachUndoKeys } from "@/lib/board/undo-keys";
-import { countDoubleEureka } from "@/lib/board/double-eureka";
+import { canMoveDoubleEureka, countDoubleEureka, doubleEurekaMoveNote } from "@/lib/board/double-eureka";
 import { ANSWER_MAX_LENGTH, CATEGORY_TITLE_MAX_LENGTH, CLUE_TEXT_MAX_LENGTH, CLUES_PER_CATEGORY } from "@/lib/board/edits";
 import type { Board, BoardCategory, BoardClue, BoardRound } from "@/lib/board/load";
 import { DOUBLE_EUREKA_COUNTS } from "@/lib/game/rules";
 import { EditorSidePanel, PANEL_TRIGGER_ATTR } from "@/components/host/editor-side-panel";
+import { cellPress, type Selection } from "./selection";
 import { Button } from "@/components/ui/button";
 import { formatValue } from "@/lib/games/format";
 import { replaceCategoryAction, setDoubleEurekaAction, updateClueAction, updateFinalRoundAction } from "./actions";
@@ -16,19 +17,20 @@ import { createAiStore, isBusy, postSuggestion, type AiStore } from "./ai-reques
 import { AiSuggestions } from "./ai-suggestions";
 import { CategoryPanel, mayLeave, saveCategoryDraft, type CategoryText } from "./category-panel";
 import { CluePanel, Field, SaveStatusLine } from "./clue-panel";
-import { NewBoardDialog } from "./new-board-dialog";
+import { boardChange, boardChangeTitle, NewBoardDialog, type BoardField, type PendingChoices } from "./new-board-dialog";
 import { saveSettings, SettingsPanel, settingsDraft } from "./settings-panel";
 import { stepName, UndoRedo } from "./undo-redo";
 import { CluePhoto } from "./clue-photo";
 import { ClueVideo } from "./clue-video";
 import { DoubleEurekaToggle } from "./double-eureka-toggle";
-import { applyCategory, applyDoubleEureka, applyFields } from "./history-steps";
+import { switchEditMode, useEditMode } from "./edit-mode";
+import { CUSTOM_PACK } from "@/lib/games/settings";
+import { applyCategory, applyDoubleEureka, applyFields, doubleEurekaStep } from "./history-steps";
 
 // Not load.ts's CLUE_ROWS: that file reads the database, so only its types come here.
 const ROWS = Array.from({ length: CLUES_PER_CATEGORY }, (_, row) => row);
 
 /** The category, clue or game settings whose panel is open. */
-type Selection = { kind: "category" | "clue" | "settings"; id: string } | null;
 
 const categoryKey = (id: string) => `category:${id}`;
 const clueKey = (id: string) => `clue:${id}`;
@@ -65,13 +67,35 @@ export type BoardHistoryControls = {
 /** What the panel's trigger buttons carry, so a press on them is never "outside". */
 const TRIGGER = { [PANEL_TRIGGER_ATTR]: "" };
 
-/** `trigger` is the button pressed, so focus can go back to it when the panel closes. */
-type SelectFn = (selection: Selection, trigger?: HTMLElement) => void;
-type CellProps = { store: AutosaveStore; onSelect: SelectFn };
+const CELL_FACE = "flex h-full min-h-[110px] w-full flex-col items-start gap-1.5 rounded-tile-editor p-[10px_12px] text-left";
 
-function CategoryHeading({
+/** `trigger` is the button pressed, so focus can go back to it when the panel closes. */
+type SelectFn = (selection: NonNullable<Selection>, trigger: HTMLElement) => void;
+type CellProps = { store: AutosaveStore; onSelect: SelectFn; editing: boolean };
+
+/** The cue that a cell can be changed. Always drawn, so touch screens get it too. */
+function PencilIcon({ className }: { className: string }) {
+  return (
+    <svg
+      data-edit-cue
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`h-3.5 w-3.5 text-bright-amber ${className}`}
+    >
+      <path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4" />
+    </svg>
+  );
+}
+
+export function CategoryHeading({
   store,
   onSelect,
+  editing,
   category,
   place,
 }: CellProps & { category: BoardCategory; place: string }) {
@@ -82,23 +106,29 @@ function CategoryHeading({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <button
-        type="button"
-        {...TRIGGER}
-        onClick={(event) => onSelect({ kind: "category", id: category.id }, event.currentTarget)}
-        className="w-full rounded-lg break-words hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-bright-amber"
-      >
-        <span className="sr-only">Rename category ({place}): </span>
-        {title || <span className="text-text-soft">Untitled</span>}
-      </button>
+      {editing ? (
+        <button
+          type="button"
+          {...TRIGGER}
+          onClick={(event) => onSelect({ kind: "category", id: category.id }, event.currentTarget)}
+          className="w-full cursor-pointer rounded-lg break-words hover:outline-2 hover:outline-bright-amber focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-bright-amber"
+        >
+          <span className="sr-only">Rename category ({place}): </span>
+          {title || <span className="text-text-soft">Untitled</span>}
+          <PencilIcon className="ml-1.5 inline-block align-middle" />
+        </button>
+      ) : (
+        <span className="w-full break-words">{title || <span className="text-text-soft">Untitled</span>}</span>
+      )}
       {view.status === "error" && <SaveStatusLine view={view} onRetry={() => store.flush(key)} />}
     </div>
   );
 }
 
-function ClueCell({
+export function ClueCell({
   store,
   onSelect,
+  editing,
   clue,
   selected,
 }: CellProps & { clue: BoardClue | null; selected: boolean }) {
@@ -112,55 +142,67 @@ function ClueCell({
   const key = clueKey(clue.id);
   const { clueText, answer } = store.values(key, clueDraft(clue));
   const view = store.view(key);
+  const face = (
+    <>
+      <span className="number-shadow font-display text-[1.375rem] leading-none font-normal text-golden-orange">
+        {formatValue(clue.value)}
+      </span>
+      <span className="line-clamp-3 text-[0.8125rem] leading-[1.3] break-words">{clueText}</span>
+      {/* The answer is for screen readers here: the tile stays a quick look at the clue. */}
+      <span className="sr-only">Answer: {answer}</span>
+      {(clue.has_image || clue.has_video || clue.is_double_eureka) && (
+        <span className="mt-auto flex flex-wrap items-center gap-1.5">
+          {clue.has_image && (
+            <span
+              data-clue-image
+              className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
+            >
+              <span aria-hidden>Photo</span>
+              <span className="sr-only">Has a picture</span>
+            </span>
+          )}
+          {clue.has_video && (
+            <span
+              data-clue-video
+              className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
+            >
+              <span aria-hidden>Video</span>
+              <span className="sr-only">Has a video</span>
+            </span>
+          )}
+          {clue.is_double_eureka && (
+            <span data-double-eureka className="rounded-full bg-celebration px-2 py-[3px] font-display text-xs leading-none font-normal text-bright-amber">
+              Double Eureka!
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  );
   return (
     <td
       className={`h-[110px] rounded-tile-editor bg-cobalt-blue p-0 align-top ${selected ? "shadow-[inset_0_0_0_4px_var(--bright-amber)]" : ""}`}
     >
-      <button
-        type="button"
-        {...TRIGGER}
-        data-clue-id={clue.id}
-        aria-expanded={selected}
-        onClick={(event) => onSelect({ kind: "clue", id: clue.id }, event.currentTarget)}
-        className="flex h-full min-h-[110px] w-full cursor-pointer flex-col items-start gap-1.5 rounded-tile-editor p-[10px_12px] text-left hover:bg-white/10"
-      >
-        <span className="sr-only">Edit clue: </span>
-        <span className="number-shadow font-display text-[1.375rem] leading-none font-normal text-golden-orange">
-          {formatValue(clue.value)}
-        </span>
-        <span className="line-clamp-3 text-[0.8125rem] leading-[1.3] break-words">{clueText}</span>
-        {/* The answer is for screen readers here: the tile stays a quick look at the clue. */}
-        <span className="sr-only">Answer: {answer}</span>
-        {(clue.has_image || clue.has_video || clue.is_double_eureka) && (
-          <span className="mt-auto flex flex-wrap items-center gap-1.5">
-            {clue.has_image && (
-              <span
-                data-clue-image
-                className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
-              >
-                <span aria-hidden>Photo</span>
-                <span className="sr-only">Has a picture</span>
-              </span>
-            )}
-            {clue.has_video && (
-              <span
-                data-clue-video
-                className="rounded-full bg-french-blue px-2 py-[3px] text-xs leading-none font-medium text-text-soft"
-              >
-                <span aria-hidden>Video</span>
-                <span className="sr-only">Has a video</span>
-              </span>
-            )}
-            {clue.is_double_eureka && (
-              <span data-double-eureka className="rounded-full bg-celebration px-2 py-[3px] font-display text-xs leading-none font-normal text-bright-amber">
-                Double Eureka!
-              </span>
-            )}
-          </span>
-        )}
-      </button>
+      {editing ? (
+        <button
+          type="button"
+          {...TRIGGER}
+          data-clue-id={clue.id}
+          aria-expanded={selected}
+          onClick={(event) => onSelect({ kind: "clue", id: clue.id }, event.currentTarget)}
+          className={`${CELL_FACE} relative cursor-pointer hover:bg-white/10 hover:outline-2 hover:-outline-offset-2 hover:outline-bright-amber`}
+        >
+          <span className="sr-only">Edit clue: </span>
+          {face}
+          <PencilIcon className="absolute top-2.5 right-2.5" />
+        </button>
+      ) : (
+        <div className={CELL_FACE}>{face}</div>
+      )}
       {view.status === "error" && (
-        <p className="px-3 pb-2 text-sm text-bright-amber">Not saved. Open the clue to try again.</p>
+        <p className="px-3 pb-2 text-sm text-bright-amber">
+          {editing ? "Not saved. Open the clue to try again." : "Not saved. Turn on Edit to try again."}
+        </p>
       )}
     </td>
   );
@@ -175,6 +217,7 @@ const columnName = (store: AutosaveStore, round: BoardRound, position: number) =
 function RoundGrid({
   store,
   onSelect,
+  editing,
   round,
   selection,
 }: CellProps & { round: BoardRound; selection: Selection }) {
@@ -211,6 +254,7 @@ function RoundGrid({
                     <CategoryHeading
                       store={store}
                       onSelect={onSelect}
+                      editing={editing}
                       category={category}
                       place={`Round ${round.round}, column ${position + 1}`}
                     />
@@ -231,6 +275,7 @@ function RoundGrid({
                       key={clue?.id ?? position}
                       store={store}
                       onSelect={onSelect}
+                      editing={editing}
                       clue={clue}
                       selected={!!clue && selection?.kind === "clue" && selection.id === clue.id}
                     />
@@ -249,8 +294,10 @@ function FinalRoundCard({
   store,
   gameId,
   finalRound,
+  editing,
   onChanged,
 }: {
+  editing: boolean;
   store: AutosaveStore;
   gameId: string;
   finalRound: Board["finalRound"];
@@ -281,6 +328,7 @@ function FinalRoundCard({
       value={values[name]}
       max={max}
       multiline={multiline}
+      readOnly={!editing}
       onChange={(value) => {
         store.edit(key, server, saveWith(updateFinalRoundAction, "gameId", gameId), name, value);
         onChanged(name, values[name], value);
@@ -336,8 +384,12 @@ export function BoardEditor({
     return { get: () => current, set: (next: Board) => void (current = next) };
   });
   const [selection, setSelection] = useState<Selection>(null);
-  /** The "New board..." confirm dialog. */
-  const [newBoardOpen, setNewBoardOpen] = useState(false);
+  /** Off: the board is look-only. */
+  const [editing, setEditing] = useEditMode();
+  /** A Board choice waiting for the host to confirm the rebuild. */
+  const [change, setChange] = useState<{ field: BoardField; choices: PendingChoices } | null>(null);
+  /** The select that was changed, for focus to return to. */
+  const changeTriggerRef = useRef<HTMLElement | null>(null);
   /** The tile or button that opened the panel, for focus to return to. */
   const triggerRef = useRef<HTMLElement | null>(null);
 
@@ -500,18 +552,31 @@ export function BoardEditor({
   }
 
   /** Saves pending edits first, so nothing is still on its way when the board is replaced. */
-  async function openNewBoard() {
+  async function openNewBoard(field: BoardField, value: string) {
+    changeTriggerRef.current = document.activeElement as HTMLElement | null;
     store.flushAll();
     await store.whenIdle();
-    setNewBoardOpen(true);
+    setChange({ field, choices: boardChange(game.round_count, board.settings, field, value) });
   }
 
-  /** The board was rebuilt: every old category and clue is gone, so the panel and its drafts go too. */
+  function closeNewBoard() {
+    setChange(null);
+    changeTriggerRef.current?.focus();
+  }
+
+  /** The board was rebuilt: every old category and clue is gone, so their drafts go too. Settings stays open. */
   function newBoardDone() {
     categoryDirty.current = false;
     setHistoryError(null);
-    setNewBoardOpen(false);
-    setSelection(null);
+    closeNewBoard();
+  }
+
+  /** A board cell was pressed: the cell whose panel is open closes it (same path as clicking outside), any other opens its own. */
+  function pressCell(next: NonNullable<Selection>, trigger: HTMLElement): boolean {
+    if (cellPress(selection, next) === "open") return select(next, trigger);
+    triggerRef.current = trigger;
+    closePanel(true);
+    return true;
   }
 
   /** Closes the panel; focus goes back to what opened it unless the user moved on. */
@@ -636,6 +701,23 @@ export function BoardEditor({
         const server = clueDraft(clue);
         const { clueText, answer } = store.values(key, server);
         const cell = `${columnName(store, round, position)}, ${formatValue(clue.value)}`;
+        // The cell that would lose its mark if this one were turned on.
+        const moveFrom =
+          !clue.is_double_eureka && chosen >= limit && canMoveDoubleEureka(round.round)
+            ? round.categories
+                .flatMap((from, column) => (from?.clues ?? []).map((c) => ({ from, column, c })))
+                .find(({ c }) => c?.is_double_eureka)
+            : undefined;
+        const moveNote =
+          moveFrom?.from && moveFrom.c
+            ? doubleEurekaMoveNote(
+                round.round,
+                store.values(categoryKey(moveFrom.from.id), categoryDraft(moveFrom.from)).title ||
+                  `column ${moveFrom.column + 1}`,
+                formatValue(moveFrom.c.value),
+              )
+            : undefined;
+        const moveFromId = moveFrom?.c?.id;
         return {
           label: cell,
           content: (
@@ -663,15 +745,11 @@ export function BoardEditor({
                   isOn={clue.is_double_eureka}
                   roundFull={chosen >= limit}
                   cell={cell}
+                  moveNote={moveNote}
                   onToggled={(on) => {
                     setHistoryError(null);
-                    history.push<boolean>({
-                      key: `eureka:${clue.id}`,
-                      before: !on,
-                      after: on,
-                      coalesce: false,
-                      apply: (value) => putDoubleEureka(clue.id, value),
-                    });
+                    const step = doubleEurekaStep({ clueId: clue.id, on, movedFrom: moveFromId, put: putDoubleEureka });
+                    history.push(step as HistoryStep);
                   }}
                 />
               }
@@ -707,7 +785,8 @@ export function BoardEditor({
           view={store.view(key)}
           onChange={(field, value) => store.edit(key, server, saveSettings(game.id), field, value)}
           onFlush={() => store.flush(key)}
-          onNewBoard={() => void openNewBoard()}
+          settings={board.settings}
+          onBoardChange={(field, value) => void openNewBoard(field, value)}
           onClose={() => closePanel(true)}
         />
       ),
@@ -760,6 +839,25 @@ export function BoardEditor({
               onRedo={() => void move("redo")}
               announcement={announcement}
             />
+            {/* One button, so a press on the word is inside the trigger too. */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={editing}
+              {...TRIGGER}
+              onClick={() => switchEditMode(!editing, selection?.kind ?? null, () => select(null), setEditing)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full text-host-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bright-amber"
+            >
+              Edit
+              <span
+                aria-hidden
+                className={`relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors ${editing ? "bg-cayenne-red" : "bg-french-blue"}`}
+              >
+                <span
+                  className={`absolute top-[3px] h-5 w-5 rounded-full ${editing ? "left-[23px] bg-bright-amber" : "left-[3px] bg-text-soft"}`}
+                />
+              </span>
+            </button>
             {header?.settings && (
               <Button
                 variant="secondary"
@@ -783,7 +881,8 @@ export function BoardEditor({
           <RoundGrid
             key={round.round}
             store={store}
-            onSelect={select}
+            onSelect={pressCell}
+            editing={editing}
             round={round}
             selection={selection}
           />
@@ -793,6 +892,7 @@ export function BoardEditor({
             store={store}
             gameId={game.id}
             finalRound={finalRound}
+            editing={editing}
             onChanged={(field, before, after) =>
               pushFields(`final:${game.id}:${field}`, { [field]: before }, { [field]: after }, putFinal)
             }
@@ -806,11 +906,13 @@ export function BoardEditor({
         </EditorSidePanel>
       )}
 
-      {newBoardOpen && (
+      {change && (
         <NewBoardDialog
           gameId={game.id}
-          roundCount={game.round_count}
-          onCancel={() => setNewBoardOpen(false)}
+          title={boardChangeTitle(change.field)}
+          choices={change.choices}
+          typedTheme={board.settings?.pack === CUSTOM_PACK ? board.settings.themeText : null}
+          onCancel={closeNewBoard}
           onDone={newBoardDone}
           clearHistory={() => history.clear()}
         />

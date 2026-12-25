@@ -20,11 +20,11 @@ const render = (state: NewGameState, pending = false) => {
 
 const values = { name: "Party", date: "2026-12-28", rounds: "2", finalRound: true, pack: "custom", difficulty: "mixed", theme: "Pirates" };
 
-describe("New game: Type any theme", () => {
+describe("New game: Type your own theme", () => {
   it("offers the option but hides the theme field until it is picked", () => {
     const markup = render({ status: "idle" });
     expect(markup).toContain('value="custom"');
-    expect(markup).toContain("Type any theme");
+    expect(markup).toContain("Type your own\u2026");
     expect(markup).not.toContain('name="theme"');
   });
 

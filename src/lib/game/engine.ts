@@ -162,6 +162,8 @@ export type GameEvent =
   | { readonly type: "player_removed"; readonly playerId: string }
   /** lobby -> how_to_play */
   | { readonly type: "show_how_to_play" }
+  /** how_to_play -> lobby, for a mis-click on Start */
+  | { readonly type: "back_to_lobby" }
   /** how_to_play -> board */
   | { readonly type: "begin_round" }
   | { readonly type: "select_clue"; readonly clueId: string }
@@ -504,7 +506,14 @@ export function reduceGame(state: GameState, event: GameEvent): EngineResult {
     }
 
     case "show_how_to_play":
-      return state.phase === "lobby" ? ok({ ...state, phase: "how_to_play" }) : wrongPhase();
+      if (state.phase !== "lobby") return wrongPhase();
+      if (eligiblePlayers(state).length === 0) {
+        return fail("no_eligible_players", "Waiting for players to join.");
+      }
+      return ok({ ...state, phase: "how_to_play" });
+
+    case "back_to_lobby":
+      return state.phase === "how_to_play" ? ok({ ...state, phase: "lobby" }) : wrongPhase();
 
     case "begin_round":
       return state.phase === "how_to_play" ? ok({ ...state, phase: "board" }) : wrongPhase();

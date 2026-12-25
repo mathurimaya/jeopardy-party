@@ -84,6 +84,7 @@ const won = () => play(open(), { type: "buzz", playerId: ADA, at: 1 });
 const EVENTS: Record<keyof Controls, GameEvent> = {
   start: { type: "show_how_to_play" },
   beginRound: { type: "begin_round" },
+  backToLobby: { type: "back_to_lobby" },
   selectClue: { type: "select_clue", clueId: "cat-0-1" },
   openBuzzers: { type: "open_buzzers" },
   closeBuzzers: { type: "close_buzzers" },
@@ -96,7 +97,13 @@ const EVENTS: Record<keyof Controls, GameEvent> = {
 describe("enabledControls", () => {
   it.each<[string, () => GameState, (keyof Controls)[]]>([
     ["lobby", lobby, ["start"]],
-    ["how to play", () => play(lobby(), { type: "show_how_to_play" }), ["beginRound"]],
+    ["lobby with no players", emptyLobby, []],
+    [
+      "lobby after every player was removed",
+      () => play(lobby(), { type: "player_removed", playerId: ADA }, { type: "player_removed", playerId: BO }),
+      [],
+    ],
+    ["how to play", () => play(lobby(), { type: "show_how_to_play" }), ["beginRound", "backToLobby"]],
     ["board", board, ["selectClue", "showScoreboard"]],
     ["clue", clue, ["openBuzzers", "skip"]],
     ["buzzers open", open, ["closeBuzzers", "skip"]],
@@ -105,9 +112,9 @@ describe("enabledControls", () => {
       "a clue with nobody to buzz",
       () =>
         play(
-          emptyLobby(),
-          { type: "show_how_to_play" },
-          { type: "begin_round" },
+          board(),
+          { type: "player_removed", playerId: ADA },
+          { type: "player_removed", playerId: BO },
           { type: "select_clue", clueId: "cat-0-0" },
         ),
       ["skip"],
