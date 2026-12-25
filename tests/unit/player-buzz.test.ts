@@ -8,7 +8,9 @@ import {
   buzzFailed,
   buzzFeedback,
   createTapGuard,
+  holdPress,
   pressBuzzer,
+  PRESS_MS,
   type BuzzerState,
 } from "@/components/player/buzzer";
 import { BUZZ_WINDOW_MS, createBuzzThrottle, MAX_BUZZES } from "@/lib/game/buzz-throttle";
@@ -133,6 +135,58 @@ describe("BuzzerButton", () => {
     expect(html("open", true)).toContain('disabled=""');
     expect(html("open", true)).not.toContain("first");
   });
+
+  it.each<BuzzerState>(["locked", "open", "won", "lost"])("pushes down and flashes white when pressed, %s", (state) => {
+    // A very fast reply can change the state while the press still shows.
+    const out = renderToStaticMarkup(createElement(BuzzerButton, { state, pressed: true, winnerName: "Ada" }));
+    expect(out).toContain('data-pressed="true"');
+    expect(out).toContain("translate-y-2");
+    expect(out).toMatch(/data-testid="buzz-flash"[^>]*bg-white[^>]*motion-safe:animate-buzz-flash motion-reduce:hidden/);
+    expect(html(state)).not.toMatch(/[\s"]translate-y-2/);
+    expect(html(state)).not.toContain("buzz-flash");
+  });
+
+  it("shows the pressed state while sending", () => {
+    const out = renderToStaticMarkup(createElement(BuzzerButton, { state: "open", sending: true, pressed: true }));
+    expect(out).toContain("Buzzing…");
+    expect(out).toContain("scale-95 brightness-75");
+    expect(out).toContain("translate-y-2");
+    expect(out).toContain("0_2px_0_var(--buzz-edge)");
+  });
+});
+
+describe("holdPress", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("releases the press after PRESS_MS", () => {
+    vi.useFakeTimers();
+    const release = vi.fn();
+    holdPress(release);
+    vi.advanceTimersByTime(PRESS_MS - 1);
+    expect(release).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing once cancelled", () => {
+    vi.useFakeTimers();
+    const release = vi.fn();
+    holdPress(release)();
+    vi.advanceTimersByTime(PRESS_MS);
+    expect(release).not.toHaveBeenCalled();
+  });
+});
+
+describe("pressing the open button", () => {
+  const button = (state: BuzzerState) => renderToStaticMarkup(createElement(BuzzerButton, { state }));
+
+  it("pushes down from styling alone, so a slow first tap is still felt at once", () => {
+    expect(button("open")).toContain("enabled:active:translate-y-2");
+  });
+
+  it.each(["locked", "won", "lost"] as const)("does not push down when %s", (state) => {
+    expect(button(state)).not.toContain("active:translate-y-2");
+  });
 });
 
 describe("createTapGuard", () => {
@@ -180,8 +234,12 @@ describe("press feedback", () => {
     destination = {};
     resume = async () => {};
     createGain = () => ({ gain: param(), connect: () => {} });
-    createOscillator = () => ({ frequency: param(), connect: () => {}, start: tones, stop: () => {} });
+    createOscillator = () => {
+      const frequency = param();
+      return { frequency, connect: () => {}, start: () => tones(frequency.value), stop: () => {} };
+    };
   }
+  const pitches = (effect: "click" | "buzz") => effectNotes(effect).map((n) => [n.frequency]);
   const phone = (vibrate: unknown, audio: unknown) => {
     vi.stubGlobal("navigator", vibrate ? { vibrate } : {});
     vi.stubGlobal("AudioContext", audio);
@@ -197,12 +255,13 @@ describe("press feedback", () => {
     resetSound();
   });
 
-  it("vibrates once and plays only the buzz sound", () => {
+  it("vibrates once and plays the click, not the buzz", () => {
     const vibrate = vi.fn();
     phone(vibrate, FakeAudio);
     buzzFeedback();
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(80);
-    expect(tones).toHaveBeenCalledTimes(effectNotes("buzz").length);
+    expect(tones.mock.calls).toEqual(pitches("click"));
+    expect(tones.mock.calls).not.toEqual(pitches("buzz"));
   });
 
   it("still plays the sound where there is no vibration, or it throws", () => {
@@ -212,7 +271,7 @@ describe("press feedback", () => {
       throw new Error("no");
     }, FakeAudio);
     buzzFeedback();
-    expect(tones).toHaveBeenCalledTimes(2 * effectNotes("buzz").length);
+    expect(tones.mock.calls).toEqual([...pitches("click"), ...pitches("click")]);
   });
 
   it("still vibrates and sends the buzz where there is no audio", async () => {
@@ -223,6 +282,19 @@ describe("press feedback", () => {
     expect(await pressBuzzer(SESSION, send)).toBe(false);
     expect(send).toHaveBeenCalledExactlyOnceWith(SESSION);
     expect(vibrate).toHaveBeenCalledOnce();
+  });
+
+  it("still sends the buzz when sound is blocked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    phone(undefined, class {
+      constructor() {
+        throw new Error("blocked");
+      }
+    });
+    const send = vi.fn(async () => ({ ok: true }) as Awaited<ReturnType<typeof playerBuzz>>);
+    expect(await pressBuzzer(SESSION, send)).toBe(false);
+    expect(send).toHaveBeenCalledExactlyOnceWith(SESSION);
+    expect(tones).not.toHaveBeenCalled();
   });
 
   it("sends first, and gives feedback without waiting for the answer", () => {

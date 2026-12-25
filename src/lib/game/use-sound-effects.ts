@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { PublicView } from "@/lib/game/projection";
 import { soundCues } from "@/lib/game/sound-cues";
-import { playEffect } from "@/lib/sound-effects";
-import { getSoundContext } from "@/lib/sound";
+import { loadBuzzerFile, playTvEffect } from "@/lib/sound-effects";
+import { getSoundContext, onSoundUnlocked } from "@/lib/sound";
 
 /**
  * Plays the effects for the change from `previous` to `next`, if sound is on.
@@ -15,7 +15,7 @@ export function playViewEffects(
   next: PublicView | null,
   resynced: boolean,
   context: AudioContext | null = getSoundContext(),
-  play: (context: AudioContext, effect: ReturnType<typeof soundCues>[number]) => void = playEffect,
+  play: (context: AudioContext, effect: ReturnType<typeof soundCues>[number]) => void = playTvEffect,
 ): void {
   if (!context) return;
   for (const effect of soundCues(previous, next, resynced)) {
@@ -28,14 +28,32 @@ export function playViewEffects(
 }
 
 /**
- * Plays a short effect when the TV's view changes live: a buzz, a right or wrong
- * answer, the winner. Effects use the shared sound context, so they follow the
+ * Decodes the buzzer file as soon as sound is unlocked (now, if it already is),
+ * so the first buzz has no delay. Returns how to stop listening.
+ */
+export function preloadSoundFiles(
+  getContext: () => AudioContext | null = getSoundContext,
+  subscribe: (listener: () => void) => () => void = onSoundUnlocked,
+  load: (context: AudioContext) => unknown = loadBuzzerFile,
+): () => void {
+  const preload = () => {
+    const context = getContext();
+    if (context) void load(context);
+  };
+  preload();
+  return subscribe(preload);
+}
+
+/**
+ * Plays a short effect when the TV's view changes live: a buzz, a wrong answer,
+ * the winner. Effects use the shared sound context, so they follow the
  * same unlock as the Final Round music. This runs in an effect that fires after
  * the commit, so the Final Round countdown (which stops its music when it
  * unmounts) has already stopped by the time the winner fanfare starts.
  */
 export function useSoundEffects(view: PublicView | null, resynced: boolean): void {
   const previous = useRef<PublicView | null>(null);
+  useEffect(() => preloadSoundFiles(), []);
   useEffect(() => {
     if (view === previous.current) return;
     playViewEffects(previous.current, view, resynced);

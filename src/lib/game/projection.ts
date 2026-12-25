@@ -6,7 +6,7 @@
  * field stays private until it is added here on purpose.
  */
 import type { SessionFinalEntryRow } from "@/lib/types/db";
-import { isFinalPhase, roundTopValue, type GameState, type Phase } from "./engine";
+import { canShowJoinQr, isFinalPhase, roundTopValue, type GameState, type Phase } from "./engine";
 import { doubleEurekaWagerCap, type RoundNumber } from "./rules";
 
 /** The Realtime channel of a session, and the broadcast event sent on it. */
@@ -64,6 +64,8 @@ export type PublicView = {
   } | null;
   buzz: { playerId: string; name: string } | null;
   lockedOutPlayerIds: string[];
+  /** The host is showing the join QR. The TV already has the link and code. */
+  showJoinQr?: boolean;
   /**
    * Who picked an open Double Eureka! clue, once the host has named them, and the
    * most they may wager while the wager is awaited. Never the wager itself.
@@ -178,6 +180,7 @@ export function projectState(state: GameState, context: ProjectionContext): Publ
       : null,
     buzz: winner ? { playerId: winner.id, name: winner.name } : null,
     lockedOutPlayerIds: [...state.lockedOutPlayerIds],
+    showJoinQr: state.showJoinQr === true && canShowJoinQr(state.phase),
     ...(picker
       ? {
           doubleEureka: {

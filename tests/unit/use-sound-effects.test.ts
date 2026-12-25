@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicView } from "@/lib/game/projection";
-import { playViewEffects } from "@/lib/game/use-sound-effects";
+import { playViewEffects, preloadSoundFiles } from "@/lib/game/use-sound-effects";
+import { loadBuzzerFile, resetBuzzerFile } from "@/lib/sound-effects";
 
 const view = (version: number, changes: Partial<PublicView> = {}): PublicView => ({
   sessionId: "s1",
@@ -61,5 +62,49 @@ describe("playViewEffects", () => {
     const over = view(3, { phase: "game_over", currentClue: null });
     playViewEffects(view(2, { phase: "final_reveal", currentClue: null }), over, false, context, play);
     expect(play).toHaveBeenCalledExactlyOnceWith(context, "winner");
+  });
+});
+
+describe("the buzzer file on the TV", () => {
+  it("plays the file once for a buzz in the view change", async () => {
+    const source = { buffer: null, connect: vi.fn(), start: vi.fn() };
+    const audio = {
+      state: "running",
+      destination: {},
+      decodeAudioData: vi.fn().mockResolvedValue({}),
+      createBufferSource: vi.fn(() => source),
+    } as unknown as AudioContext;
+    await loadBuzzerFile(audio, async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+    playViewEffects(view(1), buzzed, false, audio);
+    playViewEffects(buzzed, { ...buzzed, version: 3 }, false, audio);
+    expect(source.start).toHaveBeenCalledTimes(1);
+    resetBuzzerFile();
+  });
+
+  it("decodes only once sound is unlocked", () => {
+    let current: AudioContext | null = null;
+    let unlocked = () => {};
+    const stop = vi.fn();
+    const load = vi.fn();
+    const stopPreload = preloadSoundFiles(
+      () => current,
+      (listener) => {
+        unlocked = listener;
+        return stop;
+      },
+      load,
+    );
+    expect(load).not.toHaveBeenCalled();
+    current = context;
+    unlocked();
+    expect(load).toHaveBeenCalledExactlyOnceWith(context);
+    stopPreload();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it("decodes at once when sound is already unlocked", () => {
+    const load = vi.fn();
+    preloadSoundFiles(() => context, () => () => {}, load);
+    expect(load).toHaveBeenCalledExactlyOnceWith(context);
   });
 });

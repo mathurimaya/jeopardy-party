@@ -119,6 +119,7 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
   ),
   "tv-how-to-play": ({ join }) => <Tv view={makeView({ phase: "how_to_play", board: [] })} join={join} />,
   "tv-board": ({ join }) => <Tv view={makeView()} join={join} />,
+  "tv-join-qr": ({ join }) => <Tv view={makeView({ showJoinQr: true })} join={join} />,
   "tv-clue": ({ join }) => <Tv view={withClue("clue")} join={join} />,
   "tv-clue-buzzers-open": ({ join }) => <Tv view={withClue("buzzers_open")} join={join} />,
   "tv-clue-buzzed": ({ join }) => (
@@ -203,6 +204,11 @@ export const SCREENS: Record<string, (ctx: Ctx) => ReactNode> = {
   "phone-buzzer-lost-long-name": () => (
     <Phone>
       <PlayerView view={withClue("buzz_won", { buzz: { playerId: "p2", name: "W".repeat(40) } })} playerId={ME} buzzer={<BuzzerButton state="lost" winnerName={"W".repeat(40)} />} />
+    </Phone>
+  ),
+  "phone-buzzer-pressed": () => (
+    <Phone>
+      <PlayerView view={withClue("buzzers_open")} playerId={ME} buzzer={<BuzzerButton state="open" pressed />} />
     </Phone>
   ),
   "phone-buzzer-sending": () => (

@@ -63,22 +63,20 @@ export async function replaceColumn(deps: {
 }
 
 /**
- * Accepting an AI clue: the clue and answer change together as one undo step,
+ * Accepting an AI suggestion: its fields change together as one undo step,
  * and are saved like typed text, so an older auto-save can't overtake them.
  */
-export function acceptClueText(deps: {
+export function acceptText(deps: {
   store: Pick<AutosaveStore, "values" | "edit" | "flush">;
   key: string;
   /** What the page currently says, as the store's baseline if it has no record. */
   server: Draft;
   save: Save;
-  chosen: { clueText: string; answer: string };
+  chosen: Draft;
   record: (key: string, before: Draft, after: Draft) => void;
 }): void {
   const { store, key, server, save, chosen, record } = deps;
-  const after = { clueText: chosen.clueText, answer: chosen.answer };
-  record(`${key}:accept`, store.values(key, server), after);
-  store.edit(key, server, save, "clueText", after.clueText);
-  store.edit(key, server, save, "answer", after.answer);
+  record(`${key}:accept`, store.values(key, server), chosen);
+  for (const [field, value] of Object.entries(chosen)) store.edit(key, server, save, field, value);
   store.flush(key);
 }

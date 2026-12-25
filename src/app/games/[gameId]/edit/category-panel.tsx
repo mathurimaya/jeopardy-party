@@ -78,6 +78,17 @@ export function ideaForAi(idea: string): string | null {
   return [...trimmed].length > CATEGORY_HINT_MAX_LENGTH ? null : trimmed;
 }
 
+/** The two ways to fill a category: from the host's idea, or the AI picks the topic. */
+export type FillChoice = "populate" | "suggest";
+
+/**
+ * The hint a choice sends. "suggest" ignores the box; "populate" needs an idea
+ * that fits, so null means it can't be used yet.
+ */
+export function hintFor(choice: FillChoice, idea: string): string | null {
+  return choice === "suggest" ? "" : ideaForAi(idea) || null;
+}
+
 /**
  * What the confirm button does: sends the (trimmed) idea to the AI once and
  * reports whether it did. An idea over the limit sends nothing.
@@ -211,7 +222,9 @@ export function CategoryPanel({
   ai?: PanelAi;
 }) {
   const [idea, setIdea] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  // The idea waiting for the host to confirm: "" when the AI picks, null when nothing was pressed.
+  const [asked, setAsked] = useState<string | null>(null);
+  const ask = (choice: FillChoice) => setAsked(hintFor(choice, idea));
   const aiRequest = ai?.request;
   const aiLoading = aiRequest?.status === "loading";
   const aiBusy = (ai?.busy ?? false) || aiLoading;
@@ -271,26 +284,49 @@ export function CategoryPanel({
       </div>
       {ai && (
         <div data-panel-owned className="space-y-3">
-          <Field
-            label="Idea for a new category (optional)"
-            value={idea}
-            max={CATEGORY_HINT_MAX_LENGTH}
-            onChange={setIdea}
-            onBlur={() => {}}
-            onEnter={() => {}}
-          />
-          {!confirming && (
+          {/* A form, so Enter in the box is the same as pressing its button. */}
+          <form
+            className="flex flex-wrap items-center gap-x-3 gap-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              ask("populate");
+            }}
+          >
+            <div className="min-w-0 flex-[1_1_12rem]">
+              <Field
+                label="Have an idea? Describe your category"
+                value={idea}
+                max={CATEGORY_HINT_MAX_LENGTH}
+                onChange={(value) => {
+                  setIdea(value);
+                  // The question was about the old idea.
+                  setAsked(null);
+                }}
+                onBlur={() => {}}
+              />
+            </div>
             <Button
-              type="button"
+              type="submit"
               variant="secondary"
               size="sm"
-              disabled={busy || aiBusy}
-              onClick={() => setConfirming(true)}
+              disabled={busy || aiBusy || hintFor("populate", idea) === null}
             >
-              {aiLoading ? "Thinking…" : "Suggest a new category"}
+              AI populate
             </Button>
-          )}
-          {confirming && (
+          </form>
+          <p className="flex items-center gap-3 text-sm text-text-soft before:h-px before:flex-1 before:bg-text-soft/40 after:h-px after:flex-1 after:bg-text-soft/40">
+            or
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={busy || aiBusy}
+            onClick={() => ask("suggest")}
+          >
+            Suggest a new category
+          </Button>
+          {asked !== null && (
             <div
               role="group"
               aria-label="Confirm new category"
@@ -303,12 +339,12 @@ export function CategoryPanel({
                   size="sm"
                   disabled={busy || aiBusy}
                   onClick={() => {
-                    if (confirmFill(idea, ai.onFill)) setConfirming(false);
+                    if (confirmFill(asked, ai.onFill)) setAsked(null);
                   }}
                 >
                   Reset and fill
                 </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setAsked(null)}>
                   Keep my clues
                 </Button>
               </div>

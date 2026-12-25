@@ -1,11 +1,11 @@
 /**
- * The state of the board editor's AI suggestions, one entry per clue or
+ * The state of the board editor's AI suggestions, one entry per clue, Final Round or
  * category. It lives above the dialogs, so closing one neither forgets an
  * answer the host paid for nor lets them ask twice. Nothing here saves: the
  * caller's `save` does, and only when the host accepts.
  */
 import type { SaveOutcome } from "@/lib/board/autosave";
-import type { CategorySuggestionState, ClueSuggestionState } from "./ai-actions";
+import type { CategorySuggestionState, ClueSuggestionState, FinalSuggestionState } from "./ai-actions";
 
 /** Longer than the server's own limit, so this only catches a hung request. */
 const REQUEST_TIMEOUT_MS = 90_000;
@@ -13,8 +13,8 @@ const REQUEST_TIMEOUT_MS = 90_000;
 export const AI_UNREACHABLE_MESSAGE = "Couldn't get a suggestion. Check your connection, then try again.";
 export const AI_SIGNED_OUT_MESSAGE = "You've been signed out. Sign in again to get suggestions.";
 
-export type SuggestionReply = ClueSuggestionState | CategorySuggestionState;
-export type Suggestion = Extract<SuggestionReply, { status: "suggestions" | "suggestion" }>;
+export type SuggestionReply = ClueSuggestionState | CategorySuggestionState | FinalSuggestionState;
+export type Suggestion = Extract<SuggestionReply, { status: "suggestions" | "suggestion" | "final" }>;
 
 export type AiRequest =
   | { status: "loading" }
@@ -46,6 +46,7 @@ function fromReply(reply: SuggestionReply): AiRequest {
   switch (reply.status) {
     case "suggestions":
     case "suggestion":
+    case "final":
       return { status: "ready", suggestion: reply, accepting: false, error: null };
     case "signed_out":
       return { status: "error", message: AI_SIGNED_OUT_MESSAGE };

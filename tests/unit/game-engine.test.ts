@@ -438,3 +438,47 @@ describe("rounds and phases", () => {
     expect(scoreOf(state, "ann")).toBe(expected);
   });
 });
+
+describe("join QR on the TV", () => {
+  const show = { type: "show_join_qr" } as const;
+  const hide = { type: "hide_join_qr" } as const;
+
+  it("changes only the flag on show and hide, and showing twice is harmless", () => {
+    const board = onBoard(["ann"]);
+    const shown = play(board, show);
+    expect(shown).toEqual({ ...board, showJoinQr: true });
+    expect(play(shown, show)).toBe(shown);
+    expect(play(shown, hide)).toEqual({ ...board, showJoinQr: false });
+  });
+
+  it("is refused while a clue is open, in the lobby and after the game", () => {
+    expectError(openClue(["ann"]), show, "wrong_phase");
+    expectError(play(openClue(["ann"]), buzz("ann")), show, "wrong_phase");
+    expectError(play(onBoard(["ann"]), select("cat-1-0-4")), show, "wrong_phase");
+    expectError(unwrap(createInitialState(input())), show, "wrong_phase");
+    expectError(play(onBoard(["ann"]), { type: "advance_round", force: true }), show, "wrong_phase");
+  });
+
+  it.each([
+    ["a clue", "cat-1-0-1"],
+    ["a Double Eureka! clue", "cat-1-0-4"],
+  ])("hides when %s is picked", (_label, clueId) => {
+    expect(play(onBoard(["ann"]), show, select(clueId)).showJoinQr).toBe(false);
+  });
+
+  it("hides when the game moves past the last round", () => {
+    const state = play(onBoard(["ann"]), show, { type: "advance_round", force: true });
+    expect(state).toMatchObject({ phase: "game_over", showJoinQr: false });
+  });
+
+  it("hides on Back to lobby, so Start does not bring it back", () => {
+    const lobby = play(unwrap(createInitialState(input())), join("ann"), { type: "show_how_to_play" });
+    expect(play(lobby, show, { type: "back_to_lobby" }).showJoinQr).toBe(false);
+  });
+
+  it("can be shown on a stored state that has no flag", () => {
+    const stored = JSON.parse(JSON.stringify(onBoard(["ann"]))) as GameState;
+    expect(stored.showJoinQr).toBeUndefined();
+    expect(play(stored, show).showJoinQr).toBe(true);
+  });
+});

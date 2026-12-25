@@ -19,9 +19,9 @@ import {
   updateClueAction,
   updateFinalRoundAction,
 } from "./actions";
-import { createAiStore, isBusy, postSuggestion, type AiStore } from "./ai-requests";
+import { createAiStore, isBusy, postSuggestion, type AiRequest, type AiStore } from "./ai-requests";
 import { AiSuggestions } from "./ai-suggestions";
-import { acceptClueText, combinedView, flushThen, replaceColumn, typeField } from "./category-edits";
+import { acceptText, combinedView, flushThen, replaceColumn, typeField } from "./category-edits";
 import { CategoryPanel, type CategoryText } from "./category-panel";
 import { CluePanel, Field, SaveStatusLine } from "./clue-panel";
 import { boardChange, boardChangeTitle, NewBoardDialog, type BoardField, type PendingChoices } from "./new-board-dialog";
@@ -44,6 +44,9 @@ const clueKey = (id: string) => `clue:${id}`;
 /** The panel's own AI-fill entry. */
 const fillKey = (id: string) => `categoryfill:${id}`;
 const finalKey = (gameId: string) => `final:${gameId}`;
+/** Tied to this board's first column, so a rebuild drops an old Final Round suggestion, even one still loading. */
+const finalAiKey = (board: Board) =>
+  `finalfill:${board.game.id}:${board.rounds[0]?.categories.find((category) => category !== null)?.id ?? ""}`;
 const settingsKey = (gameId: string) => `settings:${gameId}`;
 
 const categoryDraft = (category: BoardCategory) => ({ title: category.title });
@@ -303,7 +306,17 @@ function FinalRoundCard({
   finalRound,
   editing,
   onChanged,
+  request,
+  busy,
+  onSuggest,
+  onAccept,
+  onDismiss,
 }: {
+  request: AiRequest | undefined;
+  busy: boolean;
+  onSuggest: (level: SuggestionLevel) => void;
+  onAccept: () => void;
+  onDismiss: () => void;
   editing: boolean;
   store: AutosaveStore;
   gameId: string;
@@ -352,6 +365,17 @@ function FinalRoundCard({
         {field("clueText", "Final Round clue", CLUE_TEXT_MAX_LENGTH, true)}
         {field("answer", "Final Round answer", ANSWER_MAX_LENGTH)}
         <SaveStatusLine view={store.view(key)} onRetry={flush} />
+        {editing && (
+          <AiSuggestions
+            label="Suggest a new final question"
+            levels
+            request={request}
+            busy={busy}
+            onSuggest={onSuggest}
+            onAccept={onAccept}
+            onDismiss={onDismiss}
+          />
+        )}
       </div>
     </section>
   );
@@ -676,6 +700,32 @@ export function BoardEditor({
     void ai.request(fillKey(categoryId), { kind: "category", categoryId, hint }, () => store.whenIdle());
   }
 
+  function suggestFinal(level: SuggestionLevel) {
+    store.flushAll();
+    void ai.request(finalAiKey(board), { kind: "final", gameId: game.id, level }, () => store.whenIdle());
+  }
+
+  /** Saved like typed text, so it can't be overtaken by an older auto-save. */
+  function acceptFinal() {
+    const key = finalAiKey(board);
+    const entry = ai.getState()[key];
+    const final = latest.get().finalRound;
+    if (entry?.status !== "ready" || entry.suggestion.status !== "final" || !final) return;
+    const { category, clueText, answer } = entry.suggestion;
+    void ai.accept(key, async () => {
+      // The card's save status takes it from here, including "Try again".
+      acceptText({
+        store,
+        key: finalKey(game.id),
+        server: finalDraft(final),
+        save: saveWith(updateFinalRoundAction, "gameId", game.id),
+        chosen: { category, clueText, answer },
+        record: (step, before, after) => pushFields(step, before, after, putFinal, false),
+      });
+      return { ok: true };
+    });
+  }
+
   /** Saved like typed text, so it can't be overtaken by an older auto-save. */
   function acceptClue(clue: BoardClue, index: number) {
     const key = clueKey(clue.id);
@@ -685,7 +735,7 @@ export function BoardEditor({
     if (!chosen) return;
     void ai.accept(key, async () => {
       // The panel's save status takes it from here, including "Try again".
-      acceptClueText({
+      acceptText({
         store,
         key,
         server: clueDraft(clue),
@@ -998,6 +1048,11 @@ export function BoardEditor({
             gameId={game.id}
             finalRound={finalRound}
             editing={editing}
+            request={requests[finalAiKey(board)]}
+            busy={isBusy(requests)}
+            onSuggest={suggestFinal}
+            onAccept={acceptFinal}
+            onDismiss={() => ai.dismiss(finalAiKey(board))}
             onChanged={(field, before, after) =>
               pushFields(`final:${game.id}:${field}`, { [field]: before }, { [field]: after }, putFinal)
             }

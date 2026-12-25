@@ -13,6 +13,7 @@ import { SUGGESTION_THROTTLE_MESSAGE, suggestionThrottle } from "@/lib/ai/genera
 import {
   CATEGORY_HINT_MAX_LENGTH,
   suggestClueAlternatives,
+  suggestFinalClue,
   suggestReplacementCategory,
   type ClueSuggestion,
   type SuggestionFailure,
@@ -32,6 +33,8 @@ type AiFailure =
 
 export type ClueSuggestionState = AiFailure | { status: "suggestions"; suggestions: ClueSuggestion[] };
 export type CategorySuggestionState = AiFailure | { status: "suggestion"; title: string; clues: ClueSuggestion[] };
+
+export type FinalSuggestionState = AiFailure | { status: "final"; category: string; clueText: string; answer: string };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -138,5 +141,48 @@ export async function suggestReplacementCategoryAction(
       difficulty: await boardDifficulty(supabase, game_id),
     });
     return result.ok ? { status: "suggestion", title: result.title, clues: result.clues } : aiError(result);
+  });
+}
+
+/** Form fields: gameId, level (easier, similar or harder; anything else means similar). */
+export async function suggestFinalRoundAction(
+  _previous: FinalSuggestionState,
+  formData: FormData,
+): Promise<FinalSuggestionState> {
+  return suggest<FinalSuggestionState>(formData, async (supabase, form, hostId) => {
+    const gameId = form.get("gameId");
+    if (!isId(gameId)) return notFound("game");
+    const asked = form.get("level");
+    const level = isSuggestionLevel(asked) ? asked : DEFAULT_SUGGESTION_LEVEL;
+
+    const game = await supabase.from("games").select("final_round_enabled").eq("id", gameId);
+    if (game.error) throw game.error;
+    if (!game.data[0]) return notFound("game");
+    if (!game.data[0].final_round_enabled) {
+      return { status: "error", reason: "invalid", message: "The Final Round is turned off for this game." };
+    }
+
+    // Accepting only updates the row, so without one there is nothing to suggest for.
+    const final = await supabase.from("game_final_rounds").select("category, clue_text, answer").eq("game_id", gameId);
+    if (final.error) throw final.error;
+    if (!final.data[0]) return notFound("Final Round clue");
+    const { category, clue_text, answer } = final.data[0];
+
+    const columns = await supabase.from("game_categories").select("title").eq("game_id", gameId);
+    if (columns.error) throw columns.error;
+    const settings = await readGameSettings(supabase, gameId);
+
+    if (!suggestionThrottle.take(hostId)) return tooMany;
+    const result = await suggestFinalClue({
+      clueText: clue_text,
+      answer,
+      usedTitles: [...columns.data.map((column) => column.title), category].filter(Boolean),
+      theme: settings?.themeText ?? "",
+      difficulty: isGameDifficulty(settings?.difficulty) ? settings.difficulty : DEFAULT_GAME_DIFFICULTY,
+      level,
+    });
+    return result.ok
+      ? { status: "final", category: result.category, clueText: result.clueText, answer: result.answer }
+      : aiError(result);
   });
 }

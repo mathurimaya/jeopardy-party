@@ -155,7 +155,22 @@ export type GameState = {
   readonly doubleEureka: DoubleEurekaState | null;
   /** Set once the Final Round has started. */
   readonly final: FinalState | null;
+  /** The host is showing the join QR on the TV. Missing (older sessions) means hidden. */
+  readonly showJoinQr?: boolean;
 };
+
+/**
+ * The phases where the host may put the join QR on the TV: never over a clue or
+ * the Final Round, and not in the lobby, which always shows it.
+ */
+export function canShowJoinQr(phase: Phase): boolean {
+  return phase === "how_to_play" || phase === "board" || phase === "round_scoreboard";
+}
+
+/** Returns the same object when the QR is already hidden. */
+export function hideJoinQr(state: GameState): GameState {
+  return state.showJoinQr ? { ...state, showJoinQr: false } : state;
+}
 
 export type GameEvent =
   | { readonly type: "player_joined"; readonly playerId: string; readonly name: string }
@@ -164,6 +179,9 @@ export type GameEvent =
   | { readonly type: "show_how_to_play" }
   /** how_to_play -> lobby, for a mis-click on Start */
   | { readonly type: "back_to_lobby" }
+  /** The join QR on the TV, for people joining midway. */
+  | { readonly type: "show_join_qr" }
+  | { readonly type: "hide_join_qr" }
   /** how_to_play -> board */
   | { readonly type: "begin_round" }
   | { readonly type: "select_clue"; readonly clueId: string }
@@ -512,8 +530,15 @@ export function reduceGame(state: GameState, event: GameEvent): EngineResult {
       }
       return ok({ ...state, phase: "how_to_play" });
 
+    case "show_join_qr":
+      if (!canShowJoinQr(state.phase)) return wrongPhase();
+      return ok(state.showJoinQr ? state : { ...state, showJoinQr: true });
+
+    case "hide_join_qr":
+      return ok(hideJoinQr(state));
+
     case "back_to_lobby":
-      return state.phase === "how_to_play" ? ok({ ...state, phase: "lobby" }) : wrongPhase();
+      return state.phase === "how_to_play" ? ok({ ...hideJoinQr(state), phase: "lobby" }) : wrongPhase();
 
     case "begin_round":
       return state.phase === "how_to_play" ? ok({ ...state, phase: "board" }) : wrongPhase();
@@ -526,15 +551,17 @@ export function reduceGame(state: GameState, event: GameEvent): EngineResult {
         return fail("clue_not_in_round", "That clue belongs to another round.");
       }
       if (clue.played) return fail("clue_already_played", "That clue has already been played.");
+      // Opening a clue takes the join QR off the TV.
+      const picked = hideJoinQr(state);
       return ok(
         clue.isDoubleEureka
           ? {
-              ...state,
+              ...picked,
               phase: "double_eureka_wager",
               activeClueId: clue.id,
               doubleEureka: { playerId: null, wager: null },
             }
-          : { ...state, phase: "clue", activeClueId: clue.id },
+          : { ...picked, phase: "clue", activeClueId: clue.id },
       );
     }
 
@@ -664,7 +691,7 @@ export function reduceGame(state: GameState, event: GameEvent): EngineResult {
       if (state.round < state.roundCount) {
         return ok({ ...state, round: 2, phase: "board" });
       }
-      return ok(startFinal(state));
+      return ok(startFinal(hideJoinQr(state)));
     }
 
     case "open_final_wagers":

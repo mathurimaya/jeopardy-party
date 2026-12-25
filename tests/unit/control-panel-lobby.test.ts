@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -40,9 +39,7 @@ function view(players: PlayerState[], version = 1, phase: GameState["phase"] = "
   return { sessionId: "s", gameId: "game-1", version, serverNow: 0, state, ended: false, finalRound: null, finalEntries: [] };
 }
 
-const join = { url: "https://eureka.example/join?code=ABCDE", code: "ABCDE", qr: "<svg data-qr></svg>" };
-const render = (initialView: HostView, info = join) =>
-  renderToStaticMarkup(createElement(ControlPanel, { initialView, join: info }));
+const render = (initialView: HostView) => renderToStaticMarkup(createElement(ControlPanel, { initialView }));
 const startButton = (html: string) => html.match(/<button[^>]*>Start<\/button>/)?.[0] ?? "";
 
 describe("Control panel lobby", () => {
@@ -78,39 +75,41 @@ describe("Back to lobby", () => {
   });
 });
 
-describe("Show join QR", () => {
-  const popUp = (html: string) => html.match(/<dialog[\s\S]*<\/dialog>/)?.[0] ?? "";
+describe("Join QR button", () => {
+  const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0] ?? "";
+  const showing = (v: HostView): HostView => ({ ...v, state: { ...v.state, showJoinQr: true } });
 
-  it.each(["lobby", "how_to_play", "board", "round_scoreboard"] as const)("is offered in %s", (phase) => {
-    expect(render(view([ada], 2, phase))).toContain(">Show join QR</button>");
+  it.each(["how_to_play", "board", "round_scoreboard"] as const)("toggles in %s", (phase) => {
+    const off = render(view([ada], 2, phase));
+    expect(button(off, "Show join QR")).not.toBe("");
+    expect(button(off, "Show join QR")).not.toContain('disabled=""');
+    const on = render(showing(view([ada], 2, phase)));
+    expect(button(on, "Hide join QR")).not.toBe("");
+    expect(on).not.toContain("Show join QR");
   });
 
-  it("has a closed pop-up with the QR, link, code and a Close button", () => {
-    const html = popUp(render(view([ada], 2, "board")));
-    expect(html).not.toMatch(/<dialog[^>]* open/);
-    expect(html).toContain("<svg data-qr></svg>");
-    expect(html).toContain(`href="${join.url}"`);
-    expect(html).toMatch(/>ABCDE<\/strong>/);
-    // A dialog form closes the pop-up itself; Escape is built into a modal dialog.
-    expect(html).toMatch(/<form method="dialog"><button type="submit"[^>]*>Close<\/button>/);
+  it.each([
+    "lobby",
+    "clue",
+    "buzzers_open",
+    "buzz_won",
+    "double_eureka_wager",
+    "double_eureka_clue",
+    "final",
+    "final_wagers",
+    "final_clue",
+    "final_reveal",
+  ] as const)("is disabled in %s", (phase) => {
+    expect(button(render(view([ada], 2, phase)), "Show join QR")).toContain('disabled=""');
   });
 
-  // No DOM here, so the click itself can't run: only a modal dialog closes on Escape.
-  it("opens the pop-up as a modal", () => {
-    expect(readFileSync("src/components/host/join-qr.tsx", "utf8")).toContain("onClick={() => dialog.current?.showModal()}");
-  });
-
-  it("wraps a very long join link", () => {
-    const url = `https://${"eureka".repeat(40)}.example/join?code=ABCDE`;
-    const html = popUp(render(view([ada], 2, "board"), { ...join, url }));
-    expect(html).toMatch(new RegExp(`<p class="[^"]*break-all[^"]*"><a href="${url.replace("?", "\\?")}"`));
+  it("opens no pop-up on the host screen", () => {
+    expect(render(showing(view([ada], 2, "board")))).not.toContain("<dialog");
   });
 
   it("is gone at game over and once the session has ended", () => {
     for (const hidden of [view([ada], 2, "game_over"), { ...view([ada], 2, "board"), ended: true }]) {
-      const html = render(hidden);
-      expect(html).not.toContain("Show join QR");
-      expect(popUp(html)).toBe("");
+      expect(render(hidden)).not.toContain("join QR");
     }
   });
 });

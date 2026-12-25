@@ -1,7 +1,7 @@
 /**
- * AI suggestions for the board editor: other clues for one cell, or a whole
- * new category. SERVER ONLY (it calls the client in ./claude). Nothing here
- * reads or writes the database.
+ * AI suggestions for the board editor: other clues for one cell, a whole new
+ * category, or a new Final Round question. SERVER ONLY (it calls the client in
+ * ./claude). Nothing here reads or writes the database.
  *
  * What the model sends back is untrusted text. It is only ever parsed as data,
  * checked against the same limits as a host's own edits, and shown as text.
@@ -69,11 +69,35 @@ export const REPLACEMENT_CATEGORY_PROMPT = [
   'Reply format: {"title":"...","clues":[{"clueText":"...","answer":"..."}]}',
 ].join("\n");
 
+export const FINAL_ROUND_SUGGESTION_PROMPT = [
+  "Write one new Final Round category, clue and answer together, to replace the current ones.",
+  "If there is a theme, use it as the subject.",
+  DIFFICULTY_LADDER,
+  "A Final Round clue is a little harder than the board clues, at the bottom of that ladder, but still fair. The requested change below outranks that.",
+  "Do not repeat the current clue or answer.",
+  "The category must differ from every title in usedTitles, and its subject should not overlap with them.",
+  'Reply format: {"category":"...","clueText":"...","answer":"..."}',
+].join("\n");
+
 export type ClueSuggestion = { clueText: string; answer: string };
 
 export type SuggestionFailure = { ok: false; error: ClaudeErrorReason; message: string };
 export type ClueAlternativesResult = { ok: true; suggestions: ClueSuggestion[] } | SuggestionFailure;
 export type ReplacementCategoryResult = { ok: true; title: string; clues: ClueSuggestion[] } | SuggestionFailure;
+export type FinalClueResult = ({ ok: true; category: string } & ClueSuggestion) | SuggestionFailure;
+
+export type FinalClueInput = {
+  /** The current Final Round clue and answer, which the new ones must not repeat. */
+  clueText: string;
+  answer: string;
+  /** Titles on the board, the current Final Round category included. */
+  usedTitles: readonly string[];
+  theme?: string;
+  /** The board's difficulty. Missing means "mixed". */
+  difficulty?: GameDifficulty;
+  /** Easier, similar or harder than the current clue. Missing means "similar". */
+  level?: SuggestionLevel;
+};
 
 export type ClueAlternativesInput = {
   categoryTitle: string;
@@ -183,4 +207,31 @@ export async function suggestReplacementCategory(
   if (!title || clues.length !== CLUES_PER_CATEGORY) return UNREADABLE;
   if (usedTitles.some((used) => comparable(used) === comparable(title))) return UNREADABLE;
   return { ok: true, title, clues };
+}
+
+/** A new Final Round category, clue and answer. */
+export async function suggestFinalClue(input: FinalClueInput, deps?: ClaudeDeps): Promise<FinalClueResult> {
+  const { clueText, answer, usedTitles, theme = "" } = input;
+  const { difficulty = DEFAULT_GAME_DIFFICULTY, level = DEFAULT_SUGGESTION_LEVEL } = input;
+  const reply = await askClaude(
+    {
+      system: SYSTEM_PROMPT,
+      prompt: [
+        FINAL_ROUND_SUGGESTION_PROMPT,
+        LEVEL_INSTRUCTIONS[level],
+        "",
+        dataSection({ clueText, answer, usedTitles, theme, difficulty }),
+      ].join("\n"),
+    },
+    deps,
+  );
+  if (!reply.ok) return { ok: false, error: reply.error, message: reply.message };
+
+  const parsed = parseObject(reply.text);
+  const category = usableText(parsed?.category, CATEGORY_TITLE_MAX_LENGTH);
+  const newClue = usableText(parsed?.clueText, CLUE_TEXT_MAX_LENGTH);
+  const newAnswer = usableText(parsed?.answer, ANSWER_MAX_LENGTH);
+  if (!category || !newClue || !newAnswer) return UNREADABLE;
+  if (usedTitles.some((used) => comparable(used) === comparable(category))) return UNREADABLE;
+  return { ok: true, category, clueText: newClue, answer: newAnswer };
 }

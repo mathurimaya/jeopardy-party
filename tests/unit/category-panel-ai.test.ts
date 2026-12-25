@@ -12,7 +12,7 @@ vi.mock("@/app/games/[gameId]/edit/actions", () => ({
   updateFinalRoundAction: vi.fn(),
 }));
 
-const { AI_RESET_WARNING, CategoryPanel, fillFromSuggestion, ideaForAi } = await import(
+const { AI_RESET_WARNING, CategoryPanel, confirmFill, fillFromSuggestion, hintFor, ideaForAi } = await import(
   "@/app/games/[gameId]/edit/category-panel"
 );
 
@@ -47,10 +47,27 @@ const reply: SuggestionReply = {
 };
 
 describe("the AI fill controls", () => {
-  it("shows the idea box (limited) and button, but not the warning until asked", () => {
+  it("offers the idea box with AI populate, then 'or', then Suggest a new category", () => {
     const html = render(fake);
-    expect(html).toContain("Suggest a new category");
-    expect(html).toContain("Idea for a new category (optional)");
+    const order = ["Describe your category", "AI populate</button>", ">or</p>", "Suggest a new category</button>"];
+    const at = order.map((text) => html.indexOf(text));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // Enter in the box submits its own form, which holds only AI populate.
+    const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+    expect(form).toMatch(/<button[^>]*type="submit"[^>]*>AI populate/);
+    expect(form).not.toContain("Suggest a new category");
+  });
+
+  it("turns AI populate off while the box is empty, and leaves Suggest on", () => {
+    const html = render(fake);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>AI populate/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Suggest a new category/);
+  });
+
+  it("shows the idea box (limited), but not the warning until asked", () => {
+    const html = render(fake);
+    expect(html).not.toMatch(/optional/i);
     expect(html).toContain(`maxLength="${CATEGORY_HINT_MAX_LENGTH}"`);
     expect(html).not.toContain(AI_RESET_WARNING);
   });
@@ -59,15 +76,16 @@ describe("the AI fill controls", () => {
     expect(render()).not.toContain("Suggest a new category");
   });
 
-  it("disables the button while any request is in flight", () => {
+  it("disables both buttons while any request is in flight", () => {
     const html = render({ ...fake, busy: true });
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Suggest a new category/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>AI populate/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Suggest a new category/);
     expect(html).toContain("Another suggestion is still loading.");
   });
 
-  it("shows Thinking while its own request loads", () => {
+  it("says it is asking the AI while its own request loads", () => {
     const html = render({ ...fake, busy: true, request: { status: "loading" } });
-    expect(html).toContain("Thinking…");
+    expect(html).toContain("Asking the AI.");
   });
 
   it("shows the existing friendly error", () => {
@@ -155,9 +173,26 @@ describe("the AI store with the panel's key", () => {
   });
 });
 
+describe("hintFor", () => {
+  it("sends the trimmed idea for AI populate", () => {
+    expect(hintFor("populate", "  Oceans ")).toBe("Oceans");
+  });
+
+  it("can't populate from an empty, blank or too long idea", () => {
+    for (const idea of ["", "   ", "x".repeat(CATEGORY_HINT_MAX_LENGTH + 1)]) {
+      expect(hintFor("populate", idea)).toBeNull();
+    }
+  });
+
+  it("ignores the box for Suggest a new category", () => {
+    for (const idea of ["", "Oceans", "x".repeat(CATEGORY_HINT_MAX_LENGTH + 1)]) {
+      expect(hintFor("suggest", idea)).toBe("");
+    }
+  });
+});
+
 describe("confirmFill", () => {
-  it("sends the trimmed idea once, an empty one too, and nothing for an idea over the limit", async () => {
-    const { confirmFill } = await import("@/app/games/[gameId]/edit/category-panel");
+  it("sends the trimmed idea once, an empty one too, and nothing for an idea over the limit", () => {
     const onFill = vi.fn();
     expect(confirmFill("  Oceans ", onFill)).toBe(true);
     expect(onFill).toHaveBeenCalledExactlyOnceWith("Oceans");

@@ -24,7 +24,7 @@ function Pair({ clueText, answer }: { clueText: string; answer: string }) {
 }
 
 /**
- * One clue's or category's AI suggestions: the button, the wait, then what came
+ * One clue's, category's or Final Round's AI suggestions: the button, the wait, then what came
  * back, to accept or dismiss. The AI's words are only ever shown as text.
  */
 export function AiSuggestions({
@@ -53,7 +53,7 @@ export function AiSuggestions({
   /** Leaves out "Another suggestion is still loading.", for when it would repeat on every row. */
   quiet?: boolean;
   onSuggest: (level: SuggestionLevel) => void;
-  /** `index` says which clue alternative; a category has only one. */
+  /** `index` says which clue alternative; a category or Final Round has only one. */
   onAccept: (index: number) => void;
   onDismiss: () => void;
 }) {
@@ -144,6 +144,16 @@ export function AiSuggestions({
           </ol>
           <Button variant="secondary" size="sm" onClick={() => onAccept(0)} disabled={accepting}>
             {accepting ? "Saving…" : "Accept category"}
+          </Button>
+        </div>
+      )}
+
+      {suggestion?.status === "final" && (
+        <div className="space-y-2 rounded-tile-editor bg-regal-navy p-3 shadow-[inset_0_0_0_2px_var(--french-blue)]">
+          <h3 className="text-base font-bold break-words">{suggestion.category}</h3>
+          <Pair clueText={suggestion.clueText} answer={suggestion.answer} />
+          <Button variant="secondary" size="sm" onClick={() => onAccept(0)} disabled={accepting}>
+            {accepting ? "Saving…" : "Accept"}
           </Button>
         </div>
       )}

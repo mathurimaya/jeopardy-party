@@ -31,6 +31,27 @@ function shortUrl(url: string): string {
   }
 }
 
+/** The QR, the address to type and the code, shared by the lobby and the mid-game overlay. */
+export function JoinDetails({ join, width }: { join: JoinInfo; width: string }) {
+  return (
+    <section className={`flex ${width} flex-col items-center gap-[0.9375vw]`}>
+      <div
+        role="img"
+        aria-label={`QR code to join at ${join.url}`}
+        className="w-full overflow-hidden rounded-tile bg-white p-[0.52vw] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
+        dangerouslySetInnerHTML={{ __html: join.qr }}
+      />
+      <p className="max-w-full text-center text-[1.5625vw] break-all text-text-soft">{shortUrl(join.url)}</p>
+      <p className="flex items-baseline gap-[1.04vw] text-[1.6667vw]">
+        Code{" "}
+        <strong className="number-shadow font-display text-[6.25vw] leading-none font-normal tracking-[0.12em] text-golden-orange">
+          {join.code}
+        </strong>
+      </p>
+    </section>
+  );
+}
+
 /** The TV lobby. Player names are null until the first live view arrives. */
 export function DisplayLobby({
   title,
@@ -49,21 +70,7 @@ export function DisplayLobby({
         {title}
       </h1>
       <div className="grid w-full grid-cols-[auto_1fr] items-start gap-[3.75vw]">
-        <section className="flex w-[22.9167vw] flex-col items-center gap-[0.9375vw]">
-          <div
-            role="img"
-            aria-label={`QR code to join at ${join.url}`}
-            className="w-full overflow-hidden rounded-tile bg-white p-[0.52vw] [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
-            dangerouslySetInnerHTML={{ __html: join.qr }}
-          />
-          <p className="max-w-full text-center text-[1.5625vw] break-all text-text-soft">{shortUrl(join.url)}</p>
-          <p className="flex items-baseline gap-[1.04vw] text-[1.6667vw]">
-            Code{" "}
-            <strong className="number-shadow font-display text-[6.25vw] leading-none font-normal tracking-[0.12em] text-golden-orange">
-              {join.code}
-            </strong>
-          </p>
-        </section>
+        <JoinDetails join={join} width="w-[22.9167vw]" />
         <section aria-live="polite" className="flex min-w-0 flex-col items-start gap-[1.4583vw]">
           <h2 className="inline-flex items-center rounded-full bg-berry-lipstick px-[2.0833vw] py-[0.8333vw] font-display text-[2.5vw] leading-none font-normal tracking-[0.02em] text-white">
             {players ? `Players (${players.length})` : "Connecting…"}

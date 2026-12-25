@@ -8,7 +8,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isGameId } from "@/lib/games/queries";
 import type { Database } from "@/lib/types/db";
-import type { EngineErrorCode, GameEvent } from "./engine";
+import { hideJoinQr, type EngineErrorCode, type GameEvent } from "./engine";
 import { loadAnsweredPlayers, loadFinalClueText, loadFinalWagers, lockMissingWagers } from "./final-entries";
 import { publishSession } from "./public-view";
 import { FINAL_ANSWER_SECONDS } from "./rules";
@@ -19,6 +19,8 @@ const HOST_EVENTS: ReadonlySet<string> = new Set<GameEvent["type"]>([
   "player_removed",
   "show_how_to_play",
   "back_to_lobby",
+  "show_join_qr",
+  "hide_join_qr",
   "begin_round",
   "select_clue",
   "open_buzzers",
@@ -168,7 +170,8 @@ export async function endSession(
   if (session.version !== version) return { ok: false, reason: "stale" };
 
   const patch = {
-    state: session.state,
+    // The code stops working, so the TV must not keep offering it.
+    state: hideJoinQr(session.state),
     version: version + 1,
     status: "ended" as const,
     startedAt: session.startedAt,

@@ -11,7 +11,8 @@ const scoreOf = (view: PublicView, playerId: string) =>
 
 /**
  * How the clue was judged between two views: the player who was answering, and
- * whether their score rose or fell once the host judged. A score that moves
+ * whether their score rose or fell once the host judged. Only a wrong answer has
+ * a sound; a correct one is silent. A score that moves
  * while the same player is still answering is a manual adjustment, not a verdict.
  */
 function judgement(previous: PublicView, next: PublicView): Effect | null {
@@ -30,7 +31,7 @@ function judgement(previous: PublicView, next: PublicView): Effect | null {
   const before = scoreOf(previous, playerId);
   const after = scoreOf(next, playerId);
   if (before === undefined || after === undefined) return null;
-  if (after > before) return "correct";
+  if (after > before) return null;
   if (after < before || next.lockedOutPlayerIds.includes(playerId)) return "incorrect";
   return null;
 }

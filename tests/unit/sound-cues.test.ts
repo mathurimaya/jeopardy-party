@@ -48,9 +48,19 @@ describe("soundCues", () => {
     expect(soundCues(answering(3), next)).toEqual(["incorrect"]);
   });
 
-  it("plays correct when the buzzed player's score rises", () => {
+  it("stays silent when the buzzed player's score rises (a correct answer)", () => {
     const next = view(4, { players: withScore("p1", 400) });
-    expect(soundCues(answering(3), next)).toEqual(["correct"]);
+    expect(soundCues(answering(3), next)).toEqual([]);
+  });
+
+  it("stays silent when the last clue is answered correctly", () => {
+    const next = view(4, { phase: "round_scoreboard", players: withScore("p1", 400) });
+    expect(soundCues(answering(3), next)).toEqual([]);
+  });
+
+  it("plays only the winner fanfare when a correct answer ends the game", () => {
+    const next = view(4, { phase: "game_over", players: withScore("p1", 400) });
+    expect(soundCues(answering(3), next)).toEqual(["winner"]);
   });
 
   it("plays winner when the game ends", () => {
@@ -61,13 +71,13 @@ describe("soundCues", () => {
     expect(soundCues(view(6, { phase: "game_over" }), view(7, { phase: "game_over" }))).toEqual([]);
   });
 
-  it("plays correct and incorrect for a Double Eureka! clue with no buzz", () => {
+  it("plays only incorrect for a Double Eureka! clue with no buzz", () => {
     const asked = view(3, {
       phase: "double_eureka_clue",
       currentClue: clue,
       doubleEureka: { playerId: "p2", maxWager: 200 },
     });
-    expect(soundCues(asked, view(4, { players: withScore("p2", 400) }))).toEqual(["correct"]);
+    expect(soundCues(asked, view(4, { players: withScore("p2", 400) }))).toEqual([]);
     expect(soundCues(asked, view(4, { players: withScore("p2", 0) }))).toEqual(["incorrect"]);
   });
 

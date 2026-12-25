@@ -6,7 +6,7 @@
  * Next.js runs a page's actions one at a time: a suggestion can take a
  * minute, and auto-saves would wait behind it.
  */
-import { suggestClueAlternativesAction, suggestReplacementCategoryAction } from "../ai-actions";
+import { suggestClueAlternativesAction, suggestFinalRoundAction, suggestReplacementCategoryAction } from "../ai-actions";
 
 // The AI gets 60 seconds, plus the database reads around it.
 export const maxDuration = 75;
@@ -21,7 +21,7 @@ function sameOrigin(request: Request): boolean {
   return !!origin && URL.canParse(origin) && new URL(origin).host === host;
 }
 
-/** Form fields: kind ("clue" or "category"), then clueId or categoryId. */
+/** Form fields: kind ("clue", "category" or "final"), then clueId, categoryId or gameId. */
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return new Response(null, { status: 403 });
 
@@ -35,5 +35,6 @@ export async function POST(request: Request): Promise<Response> {
   const kind = form.get("kind");
   if (kind === "clue") return Response.json(await suggestClueAlternativesAction({ status: "idle" }, form));
   if (kind === "category") return Response.json(await suggestReplacementCategoryAction({ status: "idle" }, form));
+  if (kind === "final") return Response.json(await suggestFinalRoundAction({ status: "idle" }, form));
   return new Response(null, { status: 400 });
 }

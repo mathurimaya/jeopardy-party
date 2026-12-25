@@ -313,3 +313,27 @@ describe("Back to the lobby on the TV", () => {
     expect(lobby).toContain("Player 2");
   });
 });
+
+describe("join QR on the TV", () => {
+  const overlay = (changes: Partial<PublicView>) => show(view(changes));
+
+  it.each(["how_to_play", "board", "round_scoreboard"] as const)("covers the %s screen while shown", (phase) => {
+    const html = overlay({ phase, showJoinQr: true });
+    expect(html).toContain("data-join-overlay");
+    expect(html).toContain("<svg data-qr></svg>");
+    expect(visible(html)).toContain("example.test/join");
+    expect(visible(html)).toContain("ABCDE");
+  });
+
+  it("is absent when the flag is off or missing, and never over the Final Round or winner", () => {
+    for (const changes of [
+      { phase: "board" },
+      { phase: "board", showJoinQr: false },
+      { phase: "clue", showJoinQr: true },
+      { phase: "game_over", showJoinQr: true },
+      { phase: "final", showJoinQr: true, final: { category: "Trees", players: [] as never[] } },
+    ] as const) {
+      expect(overlay(changes)).not.toContain("data-join-overlay");
+    }
+  });
+});

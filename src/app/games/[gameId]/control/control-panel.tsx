@@ -8,7 +8,6 @@ import { ControlLayout } from "@/components/control-layout";
 import { ControlCluePanel } from "@/components/control-clue-panel";
 import { ControlFinalPanel } from "@/components/control-final-panel";
 import { ControlScoresPanel } from "@/components/control-scores-panel";
-import type { JoinInfo } from "@/components/display-lobby";
 import { JoinQr } from "@/components/host/join-qr";
 import { PendingRejoins } from "@/components/host/pending-rejoins";
 import { Scoreboard } from "@/components/scoreboard";
@@ -28,7 +27,7 @@ import {
   sendControl,
 } from "@/lib/game/control";
 import { END_GAME_CONFIRM } from "@/lib/game/end-game";
-import { isFinalPhase } from "@/lib/game/engine";
+import { canShowJoinQr, isFinalPhase } from "@/lib/game/engine";
 import type { HostActionResult, HostRequest } from "@/lib/game/host-events";
 import type { HostView } from "@/lib/game/host-view";
 import { projectState } from "@/lib/game/projection";
@@ -36,7 +35,7 @@ import { useLiveSession } from "@/lib/game/use-live-session";
 import { endSessionAction, hostEventAction, hostViewAction } from "./actions";
 
 /** HOST ONLY: the view holds every answer. */
-export function ControlPanel({ initialView, join }: { initialView: HostView; join: JoinInfo }) {
+export function ControlPanel({ initialView }: { initialView: HostView }) {
   const router = useRouter();
   const { sessionId } = initialView;
   const [view, setView] = useState(initialView);
@@ -154,7 +153,11 @@ export function ControlPanel({ initialView, join }: { initialView: HostView; joi
 
       {!view.ended && state.phase !== "game_over" && (
         <div className="flex justify-end">
-          <JoinQr join={join} />
+          <JoinQr
+            showing={state.showJoinQr === true}
+            disabled={pending || !canShowJoinQr(state.phase)}
+            onToggle={() => send({ type: state.showJoinQr ? "hide_join_qr" : "show_join_qr" })}
+          />
         </div>
       )}
 

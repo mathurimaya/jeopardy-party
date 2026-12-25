@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export function stepName(key: string | null): string {
   if (!key) return "edit";
   if (key.startsWith("eureka:")) return "Double Eureka! change";
-  if (key.startsWith("final:")) return "Final Round edit";
+  if (key.startsWith("final:")) return key.endsWith(":accept") ? "AI suggestion" : "Final Round edit";
   if (key.startsWith("category:")) return "category edit";
   if (key.startsWith("clue:")) return key.endsWith(":accept") ? "AI suggestion" : "clue edit";
   return "edit";

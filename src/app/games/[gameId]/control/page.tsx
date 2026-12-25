@@ -7,7 +7,6 @@ import { buttonClass } from "@/components/ui/button";
 import { getSignedInHost } from "@/lib/auth/session";
 import { pageTitle } from "@/lib/brand";
 import { loadHostView, type HostView } from "@/lib/game/host-view";
-import { joinInfo } from "@/lib/game/join-code";
 import { findActiveSession } from "@/lib/game/launch-game";
 import { createClient } from "@/lib/supabase/server";
 import { ControlPanel } from "./control-panel";
@@ -57,7 +56,7 @@ async function Session({ params }: { params: Promise<{ gameId: string }> }) {
       />
       <div className="flex w-full flex-1 flex-col gap-5 px-4 py-6 sm:px-10">
         <h1 className="sr-only">Control panel</h1>
-        <ControlPanel key={view.sessionId} initialView={view} join={joinInfo(session.join_code)} />
+        <ControlPanel key={view.sessionId} initialView={view} />
       </div>
     </>
   );

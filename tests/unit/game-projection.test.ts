@@ -198,3 +198,23 @@ describe("public projection", () => {
     expect(project(state).players.map((p) => p.id)).toEqual(["p1"]);
   });
 });
+
+describe("join QR flag", () => {
+  const states = everyPhase();
+
+  it("is false for a stored state without the field, and follows it on the board", () => {
+    expect(project(states.board).showJoinQr).toBe(false);
+    expect(project({ ...states.board, showJoinQr: true }).showJoinQr).toBe(true);
+  });
+
+  it("is never true over a clue, the Final Round or the winner", () => {
+    for (const state of [states.clue, states.double_eureka_wager, states.final, states.game_over]) {
+      expect(project({ ...state, showJoinQr: true }).showJoinQr).toBe(false);
+    }
+  });
+
+  it("adds one boolean and nothing else", () => {
+    const hidden = project(states.board);
+    expect(project({ ...states.board, showJoinQr: true })).toEqual({ ...hidden, showJoinQr: true });
+  });
+});

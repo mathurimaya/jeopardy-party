@@ -10,7 +10,7 @@
 import "server-only";
 
 export const MAX_GENERATIONS = 3;
-/** Clue and replacement-category suggestions together. */
+/** Clue, replacement-category and Final Round suggestions together. */
 export const MAX_SUGGESTIONS = 30;
 export const GENERATION_WINDOW_MS = 10 * 60_000;
 const MAX_HOSTS = 10_000;

@@ -115,6 +115,17 @@
   --animate-clue-fade: clue-fade 300ms ease-out both;
   /* The Final Round wager, a beat after the answer. */
   --animate-late-fade: clue-fade 500ms 1500ms ease-out both;
+  /* The phone buzzer's flash on a tap. */
+  --animate-buzz-flash: buzz-flash 250ms ease-out both;
+
+  @keyframes buzz-flash {
+    from {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 
   @keyframes clue-zoom {
     from {

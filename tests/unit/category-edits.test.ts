@@ -10,7 +10,7 @@ vi.mock("@/app/games/[gameId]/edit/actions", () => ({
   updateFinalRoundAction: vi.fn(),
 }));
 
-const { acceptClueText, combinedView, flushThen, replaceColumn, typeField } = await import("@/app/games/[gameId]/edit/category-edits");
+const { acceptText, combinedView, flushThen, replaceColumn, typeField } = await import("@/app/games/[gameId]/edit/category-edits");
 const { blankDraft, buildFields } = await import("@/app/games/[gameId]/edit/category-panel");
 
 beforeEach(() => vi.useFakeTimers());
@@ -162,7 +162,7 @@ describe("accepting a new clue", () => {
     const history = createHistory();
     const current = { clueText: "Old clue", answer: "Old answer" };
     const push = vi.fn();
-    acceptClueText({
+    acceptText({
       store,
       key: "clue:1",
       server: current,
@@ -187,6 +187,41 @@ describe("accepting a new clue", () => {
 
     await history.undo();
     expect(store.values("clue:1", current)).toEqual(current);
+    expect(history.undo()).toBeFalsy();
+  });
+});
+
+describe("accepting a new Final Round question", () => {
+  it("saves all three fields in one save and one undo step, over text still waiting to save", async () => {
+    const save = vi.fn<(values: Draft) => Promise<SaveOutcome>>(ok);
+    const store = createAutosaveStore(500);
+    const history = createHistory();
+    const server = { category: "Old", clueText: "Old clue", answer: "Old answer" };
+    const next = { category: "New", clueText: "New clue", answer: "New answer" };
+    store.edit("final:g", server, save, "answer", "Typed");
+    const before = store.values("final:g", server);
+    acceptText({
+      store,
+      key: "final:g",
+      server,
+      save,
+      chosen: next,
+      record: (key, from, to) =>
+        history.push<Draft>({
+          key,
+          before: from,
+          after: to,
+          apply: (values) => {
+            for (const [field, value] of Object.entries(values)) store.edit("final:g", server, save, field, value);
+          },
+        }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenLastCalledWith(next);
+
+    await history.undo();
+    expect(store.values("final:g", server)).toEqual(before);
     expect(history.undo()).toBeFalsy();
   });
 });

@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialState, reduceGame, type GameEvent, type GameState } from "@/lib/game/engine";
 import { POST as simulate } from "@/app/api/dev/simulate/route";
-import { runHostEvent } from "@/lib/game/host-events";
+import { endSession, runHostEvent } from "@/lib/game/host-events";
 import { publishSession } from "@/lib/game/public-view";
 import {
   buzz,
@@ -589,5 +589,26 @@ describe("a Double Eureka! clue", () => {
       ok: false,
       reason: "invalid",
     });
+  });
+});
+
+describe("join QR events", () => {
+  const publish = vi.fn(async () => {});
+  const { client } = fakeClient(() => ({}));
+  const board = () => play(lobby(), { type: "show_how_to_play" }, { type: "begin_round" });
+
+  it("lets the host show and hide it", async () => {
+    const repo = memoryRepo(board());
+    const deps = { repo, publish };
+    expect(await runHostEvent(client, SESSION, { type: "show_join_qr" }, 5, deps)).toEqual({ ok: true, version: 6 });
+    expect(repo.session.state.showJoinQr).toBe(true);
+    expect(await runHostEvent(client, SESSION, { type: "hide_join_qr" }, 6, deps)).toEqual({ ok: true, version: 7 });
+    expect(repo.session.state.showJoinQr).toBe(false);
+  });
+
+  it("takes it down when the session is ended", async () => {
+    const repo = memoryRepo(play(board(), { type: "show_join_qr" }));
+    expect(await endSession(client, SESSION, 5, { repo, publish })).toEqual({ ok: true, version: 6 });
+    expect(repo.session.state.showJoinQr).toBe(false);
   });
 });

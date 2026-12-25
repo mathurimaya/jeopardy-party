@@ -212,3 +212,33 @@ describe("AiSuggestions", () => {
     expect(html).toContain("Dismiss");
   });
 });
+
+describe("a Final Round suggestion", () => {
+  const reply = { status: "final", category: "<img src=x>", clueText: "Final clue", answer: "Final answer" } as const;
+
+  it("is kept by the store, ready to accept", async () => {
+    const store = createAiStore(() => Promise.resolve(reply));
+    await store.request("f", { kind: "final" });
+    expect(store.getState().f).toEqual({ status: "ready", suggestion: reply, accepting: false, error: null });
+  });
+
+  it("shows escaped category, clue and answer, to accept or dismiss", () => {
+    const html = (accepting: boolean) =>
+      renderToStaticMarkup(
+        createElement(AiSuggestions, {
+          label: "Suggest a new final question",
+          levels: true,
+          request: { status: "ready", suggestion: reply, accepting, error: null },
+          busy: false,
+          onSuggest: () => {},
+          onAccept: () => {},
+          onDismiss: () => {},
+        }),
+      );
+    expect(html(false)).not.toContain("<img");
+    for (const text of ["&lt;img", "Final clue", "Final answer", ">Accept<", "Dismiss"]) {
+      expect(html(false)).toContain(text);
+    }
+    expect(html(true)).toContain("Saving…");
+  });
+});

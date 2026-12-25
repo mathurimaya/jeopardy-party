@@ -16,8 +16,9 @@ const {
   SYSTEM_PROMPT,
   DIFFICULTY_LADDER,
   LEVEL_INSTRUCTIONS,
+  suggestFinalClue,
 } = await import("@/lib/ai/suggestions");
-const { suggestClueAlternativesAction, suggestReplacementCategoryAction } = await import(
+const { suggestClueAlternativesAction, suggestFinalRoundAction, suggestReplacementCategoryAction } = await import(
   "@/app/games/[gameId]/edit/ai-actions"
 );
 
@@ -350,5 +351,122 @@ describe("suggestion actions", () => {
       status: "error",
       reason: "bad_response",
     });
+  });
+});
+
+const finalReply = (overrides = {}) =>
+  JSON.stringify({ category: "Deep Sea", clueText: "New clue", answer: "New answer", ...overrides });
+const finalInput = { clueText: "Old clue", answer: "Old answer", usedTitles: ["Planets"] };
+
+describe("suggestFinalClue", () => {
+  it("returns the category, clue and answer, trimmed", async () => {
+    const reply = finalReply({ category: "  Deep Sea ", answer: " New answer " });
+    expect(await suggestFinalClue(finalInput, model(reply).deps)).toEqual({
+      ok: true,
+      category: "Deep Sea",
+      clueText: "New clue",
+      answer: "New answer",
+    });
+  });
+
+  it.each([
+    ["a missing answer", finalReply({ answer: "" })],
+    ["a clue that is too long", finalReply({ clueText: "x".repeat(501) })],
+    ["a title already on the board", finalReply({ category: " pLaNeTs " })],
+    ["prose only", "No idea."],
+  ])("rejects %s", async (_name, reply) => {
+    expect(await suggestFinalClue(finalInput, model(reply).deps)).toMatchObject({ ok: false, error: "bad_response" });
+  });
+});
+
+describe("the Final Round suggestion action", () => {
+  const GAME_ID = "33333333-3333-4333-8333-333333333333";
+  const respond = (enabled = true, finalRows: unknown[] = [{ category: "Space", clue_text: "Old clue", answer: "Old answer" }]) =>
+    (query: Query) => {
+      if (query.table === "games") {
+        return query.calls.some(([method, columns]) => method === "select" && columns === "final_round_enabled")
+          ? { data: [{ final_round_enabled: enabled }] }
+          : { data: { difficulty: "hard", theme_text: "Oceans", pack: "custom" } };
+      }
+      if (query.table === "game_final_rounds") return { data: finalRows };
+      return { data: [{ title: "Planets" }, { title: "" }] };
+    };
+  const form = (level?: string) => {
+    const data = new FormData();
+    data.set("gameId", GAME_ID);
+    if (level !== undefined) data.set("level", level);
+    return data;
+  };
+  let api: ReturnType<typeof model>["transport"];
+
+  beforeEach(() => {
+    getSignedInHost.mockResolvedValue({ id: "host-final", email: null });
+    database = fakeClient(respond());
+    api = model(finalReply()).transport;
+    vi.stubGlobal("fetch", api);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key-not-real");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("returns category, clue and answer from what the database holds, and writes nothing", async () => {
+    expect(await suggestFinalRoundAction(idle, form())).toEqual({
+      status: "final",
+      category: "Deep Sea",
+      clueText: "New clue",
+      answer: "New answer",
+    });
+    expect(sentPrompt(api)).toContain(
+      '{"clueText":"Old clue","answer":"Old answer","usedTitles":["Planets","Space"],"theme":"Oceans","difficulty":"hard"}',
+    );
+    expect(sentPrompt(api)).toContain(LEVEL_INSTRUCTIONS.similar);
+    expect(database.queries.every((query) => query.op === "select")).toBe(true);
+  });
+
+  it("sends the asked level, and treats an unknown one as similar", async () => {
+    await suggestFinalRoundAction(idle, form("harder"));
+    expect(sentPrompt(api)).toContain(LEVEL_INSTRUCTIONS.harder);
+    api.mockClear();
+    api = model(finalReply()).transport;
+    vi.stubGlobal("fetch", api);
+    await suggestFinalRoundAction(idle, form("PWNED"));
+    expect(sentPrompt(api)).toContain(LEVEL_INSTRUCTIONS.similar);
+    expect(sentPrompt(api)).not.toContain("PWNED");
+  });
+
+  it("refuses signed out, another host's game, no Final Round clue and a turned-off round without calling the AI", async () => {
+    database = fakeClient(() => ({ data: [] }));
+    expect(await suggestFinalRoundAction(idle, form())).toMatchObject({ reason: "not_found", message: "That game couldn't be found." });
+    database = fakeClient(respond(true, []));
+    expect(await suggestFinalRoundAction(idle, form())).toMatchObject({ reason: "not_found" });
+    database = fakeClient(respond(false));
+    expect(await suggestFinalRoundAction(idle, form())).toMatchObject({ reason: "invalid" });
+    getSignedInHost.mockResolvedValue(null);
+    expect(await suggestFinalRoundAction(idle, form())).toEqual({ status: "signed_out" });
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("shares the cap of 30 suggestions with the other kinds", async () => {
+    getSignedInHost.mockResolvedValue({ id: "host-final-cap", email: null });
+    for (let i = 0; i < 30; i++) {
+      vi.stubGlobal("fetch", model(finalReply()).transport);
+      expect(await suggestFinalRoundAction(idle, form())).toMatchObject({ status: "final" });
+    }
+    api.mockClear();
+    vi.stubGlobal("fetch", api);
+    expect(await suggestFinalRoundAction(idle, form())).toMatchObject({ reason: "rate_limited" });
+    const clue = new FormData();
+    clue.set("clueId", CLUE_ID);
+    database = fakeClient((query) =>
+      query.table === "game_clues"
+        ? { data: [{ category_id: CATEGORY_ID, value: 400, clue_text: "c", answer: "a" }] }
+        : { data: [{ title: "Planets", game_id: GAME_ID }] },
+    );
+    expect(await suggestClueAlternativesAction(idle, clue)).toMatchObject({ reason: "rate_limited" });
+    expect(api).not.toHaveBeenCalled();
   });
 });

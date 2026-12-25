@@ -91,6 +91,24 @@ describe("BoardEditor", () => {
   });
 });
 
+describe("the Final Round suggestion button", () => {
+  const final = { category: "Space", clue_text: "Final clue", answer: "Final answer" };
+  const label = "Suggest a new final question";
+
+  it("shows while Edit is on, with the difficulty choice", () => {
+    const html = render(board(final, true));
+    expect(html).toContain(label);
+    expect(html).toContain('value="similar" selected="">Similar</option>');
+  });
+
+  it("is hidden while Edit is off, without a clue, or with the round turned off", () => {
+    expect(render(board(null, true))).not.toContain(label);
+    expect(render(board(final, false))).not.toContain(label);
+    editing = false;
+    expect(render(board(final, true))).not.toContain(label);
+  });
+});
+
 describe("CluePanel", () => {
   it("has clue and answer fields with limits and counters", () => {
     const html = renderToStaticMarkup(

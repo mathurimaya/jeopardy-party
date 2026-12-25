@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ clue: vi.fn(), category: vi.fn() }));
+const actions = vi.hoisted(() => ({ clue: vi.fn(), category: vi.fn(), final: vi.fn() }));
 vi.mock("@/app/games/[gameId]/edit/ai-actions", () => ({
   suggestClueAlternativesAction: actions.clue,
   suggestReplacementCategoryAction: actions.category,
+  suggestFinalRoundAction: actions.final,
 }));
 
 const { POST } = await import("@/app/games/[gameId]/edit/suggest/route");
@@ -17,12 +18,15 @@ function post(kind: string, headers: Record<string, string> = { origin: "https:/
 beforeEach(() => {
   actions.clue.mockReset().mockResolvedValue({ status: "signed_out" });
   actions.category.mockReset().mockResolvedValue({ status: "signed_out" });
+  actions.final.mockReset().mockResolvedValue({ status: "signed_out" });
 });
 
 describe("the suggest route", () => {
   it("passes each kind to its action", async () => {
     expect(await (await post("clue")).json()).toEqual({ status: "signed_out" });
     await post("category");
+    await post("final");
+    expect(actions.final).toHaveBeenCalledTimes(1);
     expect(actions.clue).toHaveBeenCalledTimes(1);
     expect(actions.category).toHaveBeenCalledTimes(1);
   });

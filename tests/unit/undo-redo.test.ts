@@ -30,6 +30,7 @@ describe("stepName", () => {
     expect(stepName("clue:a:clueText")).toBe("clue edit");
     expect(stepName("clue:a:accept")).toBe("AI suggestion");
     expect(stepName("final:g:answer")).toBe("Final Round edit");
+    expect(stepName("final:g:accept")).toBe("AI suggestion");
     expect(stepName("category:c")).toBe("category edit");
     expect(stepName("eureka:a")).toBe("Double Eureka! change");
     expect(stepName("other")).toBe("edit");
