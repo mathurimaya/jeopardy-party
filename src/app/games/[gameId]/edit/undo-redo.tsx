@@ -33,7 +33,8 @@ export function UndoRedo({ canUndo, canRedo, undoKey, redoKey, busy, onUndo, onR
   const undoLabel = `Undo ${stepName(undoKey)}`;
   const redoLabel = `Redo ${stepName(redoKey)}`;
   return (
-    <div className="flex items-center gap-2">
+    // Owned by the side panel, so pressing Undo with it open doesn't close it.
+    <div data-panel-owned className="flex items-center gap-2">
       <Button
         variant="secondary"
         size="sm"

@@ -3,13 +3,13 @@
  * functions in ../ai-actions, which check the host and only read.
  *
  * This is a Route Handler rather than a direct Server Action call because
- * Next.js runs a page's actions one at a time: a suggestion can take 30
- * seconds, and auto-saves would wait behind it.
+ * Next.js runs a page's actions one at a time: a suggestion can take a
+ * minute, and auto-saves would wait behind it.
  */
 import { suggestClueAlternativesAction, suggestReplacementCategoryAction } from "../ai-actions";
 
-// The AI gets 30 seconds, plus the database reads around it.
-export const maxDuration = 45;
+// The AI gets 60 seconds, plus the database reads around it.
+export const maxDuration = 75;
 
 /**
  * Each request costs money, so it must come from our own pages. Server Actions

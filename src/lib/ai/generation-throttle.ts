@@ -1,7 +1,7 @@
 /**
- * Caps whole-board AI generations per host so the API credit cannot be burned
- * by repeated clicks or a script: a few generations per window, then a
- * friendly "try again later".
+ * Caps AI requests per host so the API credit cannot be burned by repeated
+ * clicks or a script: a few per window, then a friendly "try again later".
+ * Whole boards and editor suggestions are counted separately.
  *
  * Soft cap only: counts live in memory, so each serverless instance has its
  * own and a restart clears them. Key it by the signed-in host id, never by a
@@ -10,18 +10,26 @@
 import "server-only";
 
 export const MAX_GENERATIONS = 3;
+/** Clue and replacement-category suggestions together. */
+export const MAX_SUGGESTIONS = 30;
 export const GENERATION_WINDOW_MS = 10 * 60_000;
 const MAX_HOSTS = 10_000;
 
 export const THROTTLE_MESSAGE =
   "You've made a few boards in a short time. Please wait about ten minutes before making another.";
 
+export const SUGGESTION_THROTTLE_MESSAGE =
+  "You've asked for a lot of suggestions in a short time. Please wait about ten minutes, or edit the board yourself.";
+
 export type GenerationThrottle = {
-  /** Counts a generation before the AI call. False means the host must wait. */
+  /** Counts a request before the AI call. False means the host must wait. */
   take(hostId: string): boolean;
 };
 
-export function createGenerationThrottle(now: () => number = Date.now): GenerationThrottle {
+export function createGenerationThrottle(
+  now: () => number = Date.now,
+  max: number = MAX_GENERATIONS,
+): GenerationThrottle {
   const windows = new Map<string, { count: number; start: number }>();
   return {
     take(hostId) {
@@ -35,7 +43,7 @@ export function createGenerationThrottle(now: () => number = Date.now): Generati
         window = { count: 0, start: time };
         windows.set(hostId, window);
       }
-      if (window.count >= MAX_GENERATIONS) return false;
+      if (window.count >= max) return false;
       window.count += 1;
       return true;
     },
@@ -43,3 +51,4 @@ export function createGenerationThrottle(now: () => number = Date.now): Generati
 }
 
 export const generationThrottle = createGenerationThrottle();
+export const suggestionThrottle = createGenerationThrottle(Date.now, MAX_SUGGESTIONS);

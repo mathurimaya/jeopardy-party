@@ -27,6 +27,7 @@ import {
   revealRows,
   sendControl,
 } from "@/lib/game/control";
+import { END_GAME_CONFIRM } from "@/lib/game/end-game";
 import { isFinalPhase } from "@/lib/game/engine";
 import type { HostActionResult, HostRequest } from "@/lib/game/host-events";
 import type { HostView } from "@/lib/game/host-view";
@@ -116,7 +117,7 @@ export function ControlPanel({ initialView, join }: { initialView: HostView; joi
   }, [view, pending]);
 
   function endSession() {
-    if (window.confirm("End the game? Scores will be lost and the join code will stop working. This can't be undone.")) {
+    if (window.confirm(END_GAME_CONFIRM)) {
       void run(() => endSessionAction(sessionId, view.version));
     }
   }

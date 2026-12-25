@@ -9,6 +9,9 @@ import { pageTitle } from "@/lib/brand";
 
 export const metadata: Metadata = { title: pageTitle("New game") };
 
+// Writing a board with the AI, started from this page, makes up to three slow requests.
+export const maxDuration = 300;
+
 async function NewGameSection() {
   const host = await getSignedInHost();
   if (!host) redirect("/sign-in");

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { generateThemedBoard, THEME_MAX_LENGTH } = await import("@/lib/ai/board-generator");
+const { generateThemedBoard, ROUND_MAX_TOKENS, ROUND_TIMEOUT_MS, THEME_MAX_LENGTH } = await import(
+  "@/lib/ai/board-generator"
+);
+const { MAX_TOKENS, TIMEOUT_MS } = await import("@/lib/ai/claude");
 const { validateStarterBank } = await import("@/lib/starter-bank/validate");
 
 const pair = (n: number) => ({ clueText: `Clue ${n}`, answer: `Answer ${n}` });
@@ -45,6 +48,17 @@ describe("generateThemedBoard", () => {
     expect(result).toMatchObject({ ok: true, finalClues: [] });
     expect(result.ok && result.categories).toHaveLength(6);
     expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives each round more tokens and time, and stays within the pages' 300 seconds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { transport, deps } = model(round("A"), round("B"), finalReply());
+    await generateThemedBoard("Oceans", 2, true, deps);
+    const limits = transport.mock.calls.map((call) => JSON.parse(String(call[1]!.body)).max_tokens);
+    expect(limits).toEqual([ROUND_MAX_TOKENS, ROUND_MAX_TOKENS, MAX_TOKENS]);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([ROUND_TIMEOUT_MS, ROUND_TIMEOUT_MS, TIMEOUT_MS]);
+    expect(2 * ROUND_TIMEOUT_MS + TIMEOUT_MS).toBeLessThan(300_000);
+    timeout.mockRestore();
   });
 
   it("puts the theme only inside the data section, with angle brackets escaped", async () => {
@@ -126,5 +140,19 @@ describe("generateThemedBoard", () => {
     const result = await generateThemedBoard("Oceans", 1, false, { fetch: transport, apiKey: "" });
     expect(result).toMatchObject({ ok: false, error: "unavailable" });
     expect(transport).not.toHaveBeenCalled();
+  });
+});
+
+describe("the difficulty ladder in board prompts", () => {
+  it("is spelled out for each round and the Final Round, with the board difficulty", async () => {
+    const { DIFFICULTY_LADDER } = await import("@/lib/ai/suggestions");
+    const { transport, deps } = model(round("A"), round("B"), finalReply());
+    await generateThemedBoard("Oceans", 2, true, deps);
+    const prompts = sentPrompts(transport);
+    expect(prompts).toHaveLength(3);
+    for (const prompt of prompts) {
+      expect(prompt).toContain(DIFFICULTY_LADDER);
+      expect(prompt).toContain('"difficulty":"mixed"');
+    }
   });
 });

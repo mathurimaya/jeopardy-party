@@ -23,6 +23,16 @@ export function isGameDifficulty(value: unknown): value is GameDifficulty {
   return typeof value === "string" && (GAME_DIFFICULTIES as readonly string[]).includes(value);
 }
 
+/** How hard a new AI clue should be, compared with the one it replaces. */
+export const SUGGESTION_LEVELS = ["easier", "similar", "harder"] as const;
+export type SuggestionLevel = (typeof SUGGESTION_LEVELS)[number];
+export const DEFAULT_SUGGESTION_LEVEL: SuggestionLevel = "similar";
+
+/** Narrows untrusted input (such as a form field) to a known level. */
+export function isSuggestionLevel(value: unknown): value is SuggestionLevel {
+  return typeof value === "string" && (SUGGESTION_LEVELS as readonly string[]).includes(value);
+}
+
 /** What the host picks when creating a game. */
 export type GameFormat = {
   /** How many regular rounds: 1 or 2. */

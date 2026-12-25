@@ -52,6 +52,19 @@ describe("SettingsPanel", () => {
     expect(custom).toMatch(/<option value="" disabled="" selected="">Pirates</);
   });
 
+  it("lists exactly Regular, Christmas, Mixed and Type your own", () => {
+    const html = render(settingsDraft(game), { settings: saved, onBoardChange: () => {} });
+    const select = html.match(/data-settings-field="pack"[^]*?<\/select>/)![0];
+    const options = [...select.matchAll(/<option [^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+    expect(options).toEqual(["Regular", "Christmas", "Mixed (regular and Christmas)", "Type your own…"]);
+  });
+
+  it("names an old game's Baby shower theme without offering it", () => {
+    const html = render(settingsDraft(game), { settings: { ...saved, pack: "baby-shower" }, onBoardChange: () => {} });
+    expect(html).toMatch(/<option value="" disabled="" selected="">Baby shower</);
+    expect(html).not.toContain('value="baby-shower"');
+  });
+
   it("offers a typed theme under Theme", () => {
     const html = render(settingsDraft(game), { settings: saved, onBoardChange: () => {} });
     expect(html).toMatch(/data-settings-field="pack"(?:(?!<\/select>)[^])*<option value="custom">Type your own…<\/option><\/select>/);

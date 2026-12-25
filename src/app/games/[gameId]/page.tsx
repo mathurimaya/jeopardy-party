@@ -17,6 +17,9 @@ import { LaunchButton } from "./launch-button";
 
 export const metadata: Metadata = { title: pageTitle("Game") };
 
+// Writing a board with the AI, started from this page, makes up to three slow requests.
+export const maxDuration = 300;
+
 /*
  * The host's one page for a game: its header, the editable board and Launch.
  * It shows answers, so it is only for the signed-in owner: never reuse it for

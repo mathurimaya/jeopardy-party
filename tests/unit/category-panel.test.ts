@@ -10,16 +10,8 @@ vi.mock("@/app/games/[gameId]/edit/actions", () => ({
   updateFinalRoundAction: vi.fn(),
 }));
 
-const {
-  BLANK_PROMPT,
-  CategoryPanel,
-  DISCARD_PROMPT,
-  blankDraft,
-  rowHint,
-  saveIfValid,
-  startBlank,
-  validateDraft,
-  buildFields, isDirty, mayLeave, saveCategoryDraft } = await import(
+const { CluePanel } = await import("@/app/games/[gameId]/edit/clue-panel");
+const { AUTOSAVE_NOTE, BLANK_PROMPT, CategoryPanel, blankDraft, buildFields, rowHint, saveCategoryDraft, startBlank, validateDraft } = await import(
   "@/app/games/[gameId]/edit/category-panel"
 );
 
@@ -29,16 +21,20 @@ const initial = {
 };
 const rows = Array.from({ length: 5 }, (_, row) => ({ value: (row + 1) * 200, isDoubleEureka: row === 2 }));
 
-const render = () =>
+const render = (over: Partial<Parameters<typeof CategoryPanel>[0]> = {}) =>
   renderToStaticMarkup(
     createElement(CategoryPanel, {
       label: "Round 1, Films",
       roundLabel: "Round 1",
-      initial,
+      values: initial,
       rows,
-      onSave: async () => ({ ok: true as const }),
+      view: { status: "idle", error: null },
+      onChange: () => {},
+      onFlush: () => {},
+      onRetry: () => {},
+      onReplace: () => {},
       onClose: () => {},
-      onDirtyChange: () => {},
+      ...over,
     }),
   ).replaceAll("<!-- -->", "");
 
@@ -61,21 +57,64 @@ describe("CategoryPanel markup", () => {
     expect(html).not.toContain('name="value"');
   });
 
-  it("has Save and Cancel and no auto-save", () => {
+  it("has no Save or Cancel, only the auto-save note and Done", () => {
     const html = render();
-    expect(html).toContain(">Save<");
-    expect(html).toContain(">Cancel<");
+    expect(html).not.toContain(">Save<");
+    expect(html).not.toContain(">Cancel<");
+    expect(html).not.toContain('type="submit"');
+    expect(html).toContain(AUTOSAVE_NOTE);
+    expect(html).toContain(">Done<");
+  });
+
+  it("shows the save status at the top, above the fields", () => {
+    for (const [status, text] of [["saving", "Saving…"], ["saved", ">Saved<"]] as const) {
+      const html = render({ view: { status, error: null } });
+      expect(html.indexOf(text)).toBeGreaterThan(html.indexOf(AUTOSAVE_NOTE));
+      expect(html.indexOf(text)).toBeLessThan(html.indexOf("Category title"));
+    }
+    const failed = render({ view: { status: "error", error: "No connection." } });
+    expect(failed).toContain("Not saved. No connection.");
+    expect(failed).toContain(">Try again<");
+  });
+
+  it("warns about an empty clue or answer without an alert", () => {
+    const clues = initial.clues.map((c, i) => (i === 1 ? { clueText: "", answer: " " } : c));
+    const html = render({ values: { ...initial, clues } });
+    expect(html).toContain("Clue 2 can&#x27;t be empty.");
+    expect(html).toContain("Answer 2 can&#x27;t be empty.");
+    expect(html).not.toContain('role="alert"');
+    expect(render()).not.toContain("data-field-problem");
+  });
+
+  it("makes fields read-only while the column is being replaced, or where there is no clue", () => {
+    expect(render()).not.toContain("readOnly");
+    expect(render({ busy: true }).match(/readOnly=""/g)).toHaveLength(11);
+    const missing = rows.map((row, i) => (i === 0 ? { ...row, missing: true } : row));
+    expect(render({ rows: missing }).match(/readOnly=""/g)).toHaveLength(2);
   });
 });
 
-describe("isDirty and buildFields", () => {
-  it("is clean until something differs", () => {
-    expect(isDirty(initial, initial)).toBe(false);
-    expect(isDirty({ ...initial, title: "Movies" }, initial)).toBe(true);
-    const clues = initial.clues.map((c, i) => (i === 4 ? { ...c, answer: "x" } : c));
-    expect(isDirty({ ...initial, clues }, initial)).toBe(true);
+describe("CluePanel while its column is being replaced", () => {
+  it("makes the clue and answer read-only", () => {
+    const html = (busy: boolean) =>
+      renderToStaticMarkup(
+        createElement(CluePanel, {
+          cell: "Round 1, Films, 200",
+          clueText: "c",
+          answer: "a",
+          view: { status: "idle", error: null },
+          busy,
+          onChange: () => {},
+          onFlush: () => {},
+          onClose: () => {},
+        }),
+      );
+    expect(html(true).match(/readOnly=""/g)).toHaveLength(2);
+    expect(html(false)).not.toContain("readOnly");
   });
+});
 
+describe("buildFields", () => {
   it("builds the title and five pairs", () => {
     const fields = buildFields(initial);
     expect(Object.keys(fields)).toHaveLength(11);
@@ -84,24 +123,6 @@ describe("isDirty and buildFields", () => {
     expect(fields.answer0).toBe("Answer 0");
   });
 
-  it("asks the agreed question", () => {
-    expect(DISCARD_PROMPT).toBe("Discard changes?");
-  });
-});
-
-describe("mayLeave", () => {
-  it("asks before leaving unsaved text and honours the answer", () => {
-    const ask = vi.fn(() => false);
-    expect(mayLeave(true, ask)).toBe(false);
-    expect(ask).toHaveBeenCalledWith("Discard changes?");
-    expect(mayLeave(true, () => true)).toBe(true);
-  });
-
-  it("does not ask when nothing changed", () => {
-    const ask = vi.fn(() => false);
-    expect(mayLeave(false, ask)).toBe(true);
-    expect(ask).not.toHaveBeenCalled();
-  });
 });
 
 describe("saveCategoryDraft", () => {
@@ -196,18 +217,3 @@ describe("validateDraft", () => {
   });
 });
 
-describe("saveIfValid", () => {
-  it("never calls save for an incomplete draft", async () => {
-    const save = vi.fn(async () => ({ ok: true as const }));
-    const result = await saveIfValid(blankDraft(5), save);
-    expect(result.checked).toBe(false);
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it("saves a complete draft once and returns the outcome", async () => {
-    const save = vi.fn(async () => ({ ok: true as const }));
-    const result = await saveIfValid(initial, save);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ checked: true, outcome: { ok: true } });
-  });
-});

@@ -76,6 +76,12 @@ describe("playEffect", () => {
     expect(raw.resume).toHaveBeenCalled();
   });
 
+  it("tries to resume a context Safari interrupted", () => {
+    const { context, raw } = fakeContext("interrupted");
+    playEffect(context, "buzz");
+    expect(raw.resume).toHaveBeenCalled();
+  });
+
   it("ignores a resume that rejects", () => {
     const { context, raw } = fakeContext("suspended");
     raw.resume.mockRejectedValue(new Error("blocked"));

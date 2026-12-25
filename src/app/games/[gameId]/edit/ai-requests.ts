@@ -8,7 +8,7 @@ import type { SaveOutcome } from "@/lib/board/autosave";
 import type { CategorySuggestionState, ClueSuggestionState } from "./ai-actions";
 
 /** Longer than the server's own limit, so this only catches a hung request. */
-const REQUEST_TIMEOUT_MS = 50_000;
+const REQUEST_TIMEOUT_MS = 90_000;
 
 export const AI_UNREACHABLE_MESSAGE = "Couldn't get a suggestion. Check your connection, then try again.";
 export const AI_SIGNED_OUT_MESSAGE = "You've been signed out. Sign in again to get suggestions.";

@@ -15,6 +15,7 @@ import { askClaude, type ClaudeDeps, type ClaudeErrorReason } from "@/lib/ai/cla
 import {
   comparable,
   dataSection,
+  DIFFICULTY_LADDER,
   parseObject,
   SYSTEM_PROMPT,
   usablePairs,
@@ -28,16 +29,23 @@ import {
   CLUES_PER_CATEGORY,
   validateText,
 } from "@/lib/board/edits";
-import type { RoundNumber } from "@/lib/game/rules";
+import { DEFAULT_GAME_DIFFICULTY, type RoundNumber } from "@/lib/game/rules";
 import type { StarterBank, StarterCategory, StarterClue, StarterFinalClue } from "@/lib/starter-bank/types";
 
 /** Categories on one round's board. */
 export const CATEGORIES_PER_ROUND = 6;
 /** The longest theme accepted (the same cap as a category hint). */
 export const THEME_MAX_LENGTH = CATEGORY_HINT_MAX_LENGTH;
+/**
+ * Limits for one round's request (30 clues plus thinking). Two rounds at this
+ * time limit plus the Final Round clue stay within the pages' maxDuration (300s).
+ */
+export const ROUND_MAX_TOKENS = 16_000;
+export const ROUND_TIMEOUT_MS = 110_000;
 
 export const ROUND_CATEGORIES_PROMPT = [
   `Write ${CATEGORIES_PER_ROUND} different categories for one round of the board, each with exactly ${CLUES_PER_CATEGORY} clue and answer pairs ordered from easiest to hardest.`,
+  DIFFICULTY_LADDER,
   "Use the theme as the subject of the whole board, but give every category its own angle so they do not overlap.",
   "No title may match one in usedTitles, and no two titles may match each other.",
   'Reply format: {"categories":[{"title":"...","clues":[{"clueText":"...","answer":"..."}]}]}',
@@ -45,9 +53,14 @@ export const ROUND_CATEGORIES_PROMPT = [
 
 export const FINAL_ROUND_PROMPT = [
   "Write one Final Round clue about the theme. It should be a little harder than the board clues, but still fair.",
+  DIFFICULTY_LADDER,
+  "As the Final Round clue, pitch it at the bottom of that ladder.",
   "Its category must not match any title in usedTitles.",
   'Reply format: {"category":"...","clueText":"...","answer":"..."}',
 ].join("\n");
+
+/** A board written from a typed theme is always stored as mixed, so the AI is told that. */
+const THEMED_DIFFICULTY = DEFAULT_GAME_DIFFICULTY;
 
 export type ThemedBoardFailureReason = ClaudeErrorReason | "invalid_theme";
 export type ThemedBoardFailure = { ok: false; error: ThemedBoardFailureReason; message: string };
@@ -87,7 +100,9 @@ async function generateRound(
   const reply = await askClaude(
     {
       system: SYSTEM_PROMPT,
-      prompt: `${ROUND_CATEGORIES_PROMPT}\n\n${dataSection({ theme, round, usedTitles: [...seen] })}`,
+      maxTokens: ROUND_MAX_TOKENS,
+      timeoutMs: ROUND_TIMEOUT_MS,
+      prompt: `${ROUND_CATEGORIES_PROMPT}\n\n${dataSection({ theme, round, usedTitles: [...seen], difficulty: THEMED_DIFFICULTY })}`,
     },
     deps,
   );
@@ -112,7 +127,7 @@ async function generateFinalClue(
   deps?: ClaudeDeps,
 ): Promise<{ ok: true; finalClue: StarterFinalClue } | ThemedBoardFailure> {
   const reply = await askClaude(
-    { system: SYSTEM_PROMPT, prompt: `${FINAL_ROUND_PROMPT}\n\n${dataSection({ theme, usedTitles: [...seen] })}` },
+    { system: SYSTEM_PROMPT, prompt: `${FINAL_ROUND_PROMPT}\n\n${dataSection({ theme, usedTitles: [...seen], difficulty: THEMED_DIFFICULTY })}` },
     deps,
   );
   if (!reply.ok) return { ok: false, error: reply.error, message: reply.message };

@@ -53,9 +53,9 @@ describe("edit mode preference", () => {
 });
 
 describe("switching Edit", () => {
-  const run = async (next: boolean, open: "category" | "clue" | "settings" | null, closes: boolean) => {
+  const run = async (next: boolean, open: "category" | "clue" | "settings" | null) => {
     const { switchEditMode } = await load();
-    const close = vi.fn(() => closes);
+    const close = vi.fn();
     const set = vi.fn();
     switchEditMode(next, open, close, set);
     return { close, set };
@@ -63,19 +63,15 @@ describe("switching Edit", () => {
 
   it("off closes an open clue or category panel", async () => {
     for (const open of ["clue", "category"] as const) {
-      const { close, set } = await run(false, open, true);
+      const { close, set } = await run(false, open);
       expect(close).toHaveBeenCalled();
       expect(set).toHaveBeenCalledWith(false);
     }
   });
 
-  it("stays on when discarding unsaved changes is declined", async () => {
-    expect((await run(false, "category", false)).set).not.toHaveBeenCalled();
-  });
-
   it("leaves Settings open, and turning on closes nothing", async () => {
     for (const [next, open] of [[false, "settings"], [false, null], [true, "clue"]] as const) {
-      const { close, set } = await run(next, open, true);
+      const { close, set } = await run(next, open);
       expect(close).not.toHaveBeenCalled();
       expect(set).toHaveBeenCalledWith(next);
     }

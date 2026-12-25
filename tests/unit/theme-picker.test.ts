@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BoardChoices } from "@/app/games/new/board-choices";
-import { THEMES } from "@/lib/starter-bank/packs";
+import { isCluePack, THEMES } from "@/lib/starter-bank/packs";
 
 const render = (props: Parameters<typeof BoardChoices>[0] = {}) =>
   renderToStaticMarkup(createElement(BoardChoices, props));
@@ -10,15 +10,13 @@ const render = (props: Parameters<typeof BoardChoices>[0] = {}) =>
 const selectedPack = (markup: string) => markup.match(/<option value="([^"]+)" selected="">/)?.[1];
 
 describe("the theme dropdown", () => {
-  it("lists every registry theme in one dropdown named pack", () => {
+  it("lists Regular, Christmas and Mixed in one dropdown named pack, not Baby shower", () => {
     const markup = render();
     expect(markup.match(/<select[^>]*name="pack"/g)).toHaveLength(1);
     expect(markup).toMatch(/<label for="pack"[^>]*>Theme<\/label>/);
-    for (const theme of THEMES) {
-      expect(markup).toContain(`<option value="${theme.id}"`);
-      expect(markup).toContain(`>${theme.label}</option>`);
-    }
-    expect(markup.match(/<option /g)).toHaveLength(THEMES.length);
+    const options = [...render({ allowCustomTheme: true }).matchAll(/<option [^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+    expect(options).toEqual(["Regular", "Christmas", "Mixed (regular and Christmas)", "Type your own…"]);
+    expect(markup).not.toContain("baby-shower");
     expect(markup).not.toContain('type="radio" name="pack"');
   });
 
@@ -55,6 +53,15 @@ describe("the theme dropdown", () => {
     expect(selectedPack(picked)).toBe("custom");
     expect(picked).toContain('name="theme"');
     expect(picked).toContain('value="Pirates"');
+  });
+});
+
+describe("an old Baby shower game", () => {
+  it("keeps its theme listed and selected, and the server still accepts it", () => {
+    const markup = render({ values: { pack: "baby-shower" } });
+    expect(selectedPack(markup)).toBe("baby-shower");
+    expect(markup).toContain(">Baby shower</option>");
+    for (const theme of THEMES) expect(isCluePack(theme.id)).toBe(true);
   });
 });
 

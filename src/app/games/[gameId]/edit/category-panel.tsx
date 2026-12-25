@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Save, SaveOutcome } from "@/lib/board/autosave";
+import type { Save, SaveOutcome, SaveView } from "@/lib/board/autosave";
 import {
   ANSWER_MAX_LENGTH,
   CATEGORY_HINT_MAX_LENGTH,
@@ -9,8 +9,10 @@ import {
   CLUE_TEXT_MAX_LENGTH,
 } from "@/lib/board/edits";
 import { Button } from "@/components/ui/button";
+import type { SuggestionLevel } from "@/lib/game/rules";
 import { formatValue } from "@/lib/games/format";
 import type { AiRequest } from "./ai-requests";
+import { AiSuggestions } from "./ai-suggestions";
 import { Field, SaveStatusLine } from "./clue-panel";
 
 /** The text of one clue row, as typed. */
@@ -18,10 +20,13 @@ export type ClueText = { clueText: string; answer: string };
 /** A whole column's text: the title and one entry per row. */
 export type CategoryText = { title: string; clues: ClueText[] };
 
-/** What the panel shows read-only for a row; it is never edited here. */
-export type CategoryRowInfo = { value: number | null; isDoubleEureka: boolean };
+/** What the panel shows read-only for a row; it is never edited here. `missing` marks a row with no clue. */
+export type CategoryRowInfo = { value: number | null; isDoubleEureka: boolean; missing?: boolean };
 
-export const DISCARD_PROMPT = "Discard changes?";
+/** Which field was typed in. */
+export type CategoryField = "title" | { row: number; field: keyof ClueText };
+
+export const AUTOSAVE_NOTE = "Changes save automatically. Use Undo to go back.";
 export const BLANK_PROMPT = "Clear the title and all five clues and answers?";
 
 /** A draft with every field empty, for writing a custom category by hand. */
@@ -45,6 +50,14 @@ export function startBlank(draft: CategoryText, ask: (question: string) => boole
 
 export const AI_RESET_WARNING = "This resets the clues in this category and loses your changes";
 
+/** One row's own AI suggestions, the same entry its clue panel uses. */
+export type PanelClueAi = {
+  request: AiRequest | undefined;
+  onSuggest: (level: SuggestionLevel) => void;
+  onAccept: (index: number) => void;
+  onDismiss: () => void;
+};
+
 /** The AI part of the panel: one request at a time for the whole board. */
 export type PanelAi = {
   /** This panel's own request entry, if any. */
@@ -55,6 +68,8 @@ export type PanelAi = {
   onFill: (idea: string) => void;
   /** Forgets a finished reply once it has been used or dismissed. */
   onDismiss: () => void;
+  /** By row. A missing row has none. */
+  clues?: readonly (PanelClueAi | undefined)[];
 };
 
 /** The idea as it will be sent: trimmed, and null when it is too long. */
@@ -75,9 +90,8 @@ export function confirmFill(idea: string, onFill: (idea: string) => void): boole
 }
 
 /**
- * The draft after an AI reply: its title and clues, row by row. Only the
- * draft; nothing is saved until the host clicks Save. The AI's text is shown
- * as text and still goes through the panel's checks on Save.
+ * The column's text after an AI reply: its title and clues, row by row. The
+ * AI's text is shown as text and the server checks it again when it is saved.
  */
 export function fillFromSuggestion(
   draft: CategoryText,
@@ -96,9 +110,9 @@ export function fillFromSuggestion(
 export type DraftProblems = Record<string, string>;
 
 /**
- * The panel's own checks before Save: every field filled in, within its
- * limit (counted in characters, so an emoji is one). A convenience for the
- * host, not a security boundary; the server checks again.
+ * The panel's warnings: a field left empty, or over its limit (counted in
+ * characters, so an emoji is one). They never stop a save; the server checks
+ * what it stores.
  */
 export function validateDraft(draft: CategoryText): DraftProblems {
   const problems: DraftProblems = {};
@@ -114,16 +128,6 @@ export function validateDraft(draft: CategoryText): DraftProblems {
   return problems;
 }
 
-/** Runs the panel's checks, and only a clean draft reaches `save`. */
-export async function saveIfValid(
-  draft: CategoryText,
-  save: (draft: CategoryText) => Promise<SaveOutcome>,
-): Promise<{ checked: false; problems: DraftProblems } | { checked: true; outcome: SaveOutcome }> {
-  const problems = validateDraft(draft);
-  if (Object.keys(problems).length > 0) return { checked: false, problems };
-  return { checked: true, outcome: await save(draft) };
-}
-
 /** A short easiest-to-hardest hint for a row. */
 export function rowHint(row: number, rowCount: number): string | null {
   if (row === 0) return "Easiest";
@@ -134,23 +138,11 @@ export function rowHint(row: number, rowCount: number): string | null {
 function FieldProblem({ message }: { message: string | undefined }) {
   if (!message) return null;
   return (
-    <p role="alert" data-field-problem className="font-medium text-sm text-berry-lipstick">
+    // Not an alert: a blank column would read out eleven of them at once.
+    <p data-field-problem className="font-medium text-sm text-bright-amber">
       {message}
     </p>
   );
-}
-
-/** Whether the draft differs from the text the panel opened with. */
-export function isDirty(draft: CategoryText, original: CategoryText): boolean {
-  if (draft.title !== original.title) return true;
-  return draft.clues.some(
-    (clue, row) => clue.clueText !== original.clues[row]?.clueText || clue.answer !== original.clues[row]?.answer,
-  );
-}
-
-/** Whether leaving the open category panel may go ahead: asks first when there is unsaved text. */
-export function mayLeave(dirty: boolean, ask: (question: string) => boolean): boolean {
-  return !dirty || ask(DISCARD_PROMPT);
 }
 
 /** The form fields replaceCategoryAction reads, apart from the category id. */
@@ -183,66 +175,63 @@ export async function saveCategoryDraft(deps: {
 
 /**
  * What goes inside the editor's side panel for one column: the title and the
- * five clue/answer pairs, held as a local draft. Save sends them together;
- * Cancel (or closing the panel) drops them.
+ * five clue/answer pairs. There is no Save button: typed text saves as it goes
+ * (`onChange`), and a whole-column change is saved by `onReplace`.
  */
 export function CategoryPanel({
   label,
   roundLabel,
-  initial,
+  values,
   rows,
-  onSave,
+  view,
+  busy = false,
+  onChange,
+  onFlush,
+  onRetry,
+  onReplace,
   onClose,
-  onDirtyChange,
   ai,
 }: {
   /** Which column this is, such as "Round 1, Films". Its accessible name. */
   label: string;
   roundLabel: string;
-  initial: CategoryText;
+  values: CategoryText;
   rows: CategoryRowInfo[];
-  /** Resolves when the save finished; the parent closes the panel on success. */
-  onSave: (draft: CategoryText) => Promise<SaveOutcome>;
-  /** Cancel: the parent asks "Discard changes?" first when there is unsaved text. */
+  view: SaveView;
+  /** A whole-column change is being saved, so nothing can be typed. */
+  busy?: boolean;
+  onChange: (target: CategoryField, value: string) => void;
+  /** Saves typed text now instead of waiting for typing to pause. */
+  onFlush: () => void;
+  onRetry: () => void;
+  /** Start from blank and AI fill: the whole column at once. */
+  onReplace: (next: CategoryText) => void;
   onClose: () => void;
-  /** So the parent can ask "Discard changes?" before Escape or an outside press. */
-  onDirtyChange: (dirty: boolean) => void;
   /** Left out where AI is not offered. */
   ai?: PanelAi;
 }) {
-  const [draft, setDraft] = useState<CategoryText>(initial);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
   const [idea, setIdea] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const dirty = isDirty(draft, initial);
   const aiRequest = ai?.request;
   const aiLoading = aiRequest?.status === "loading";
   const aiBusy = (ai?.busy ?? false) || aiLoading;
-  // Read through a ref: the parent builds a new callback every render.
+  // Read through refs: the parent builds new callbacks every render.
   const dismissRef = useRef(ai?.onDismiss);
+  const fillRef = useRef<(suggestion: { title: string; clues: ClueText[] }) => void>(() => {});
   useEffect(() => {
     dismissRef.current = ai?.onDismiss;
+    fillRef.current = (suggestion) => onReplace(fillFromSuggestion(values, suggestion));
   });
 
-  useEffect(() => {
-    onDirtyChange(dirty);
-  }, [dirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-
-  // A finished reply fills the draft (never saves it), then is forgotten.
+  // A finished reply is saved over the column (the host confirmed), then forgotten.
   const reply = aiRequest?.status === "ready" ? aiRequest.suggestion : null;
   // A reply already waiting when the panel opens is old: it is dropped, never applied.
-  const [applied, setApplied] = useState<unknown>(reply);
-  if (reply?.status === "suggestion" && reply !== applied) {
-    setApplied(reply);
-    setDraft((current) => fillFromSuggestion(current, reply));
-    setTried(false);
-    setError(null);
-  }
+  const seen = useRef(reply);
   useEffect(() => {
-    if (reply?.status === "suggestion") dismissRef.current?.();
+    if (reply?.status !== "suggestion" || reply === seen.current) return;
+    seen.current = reply;
+    fillRef.current(reply);
+    dismissRef.current?.();
   }, [reply]);
   // Closing the panel forgets a finished reply; one still loading carries on.
   useEffect(() => {
@@ -250,64 +239,31 @@ export function CategoryPanel({
     return () => dismissRef.current?.();
   }, []);
 
-  const problems = tried ? validateDraft(draft) : {};
-
-  async function submit() {
-    if (saving) return;
-    setTried(true);
-    const result = await saveIfValid(draft, async (checked) => {
-      setSaving(true);
-      setError(null);
-      return onSave(checked);
-    });
-    if (!result.checked) return;
-    const outcome = result.outcome;
-    if (outcome.ok) {
-      // The parent closes the panel once saved.
-      onDirtyChange(false);
-      return;
-    }
-    setSaving(false);
-    setError(outcome.message);
-  }
-
-  const setClue = (row: number, field: keyof ClueText, value: string) =>
-    setDraft((current) => ({
-      ...current,
-      clues: current.clues.map((clue, index) => (index === row ? { ...clue, [field]: value } : clue)),
-    }));
-
-  const view = saving
-    ? ({ status: "saving", error: null } as const)
-    : error !== null
-      ? ({ status: "error", error } as const)
-      : ({ status: "idle", error: null } as const);
+  const problems = validateDraft(values);
 
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
+    <div className="space-y-4">
       <h2 className="sr-only">{label}</h2>
       <div aria-hidden className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <span className="max-w-full rounded-tile-editor bg-cayenne-red px-[18px] py-2 font-display text-host-category leading-none font-normal tracking-[0.02em] break-words">
-          {draft.title || "Untitled"}
+          {values.title || "Untitled"}
         </span>
         <span className="text-sm text-text-soft">{roundLabel}</span>
+      </div>
+      <div className="space-y-1">
+        <p className="text-sm text-text-soft">{AUTOSAVE_NOTE}</p>
+        <SaveStatusLine view={view} onRetry={onRetry} />
       </div>
       <div className="flex">
         <Button
           type="button"
           variant="tertiary"
           size="sm"
-          disabled={saving}
+          disabled={busy || aiLoading}
           onClick={() => {
-            setDraft(startBlank(draft, (question) => window.confirm(question)));
-            setTried(false);
-            setError(null);
+            if (!hasText(values)) return;
+            const next = startBlank(values, (question) => window.confirm(question));
+            if (next !== values) onReplace(next);
           }}
         >
           Start from blank
@@ -316,7 +272,7 @@ export function CategoryPanel({
       {ai && (
         <div data-panel-owned className="space-y-3">
           <Field
-            label="Or describe an idea and let the AI fill the category"
+            label="Idea for a new category (optional)"
             value={idea}
             max={CATEGORY_HINT_MAX_LENGTH}
             onChange={setIdea}
@@ -328,16 +284,16 @@ export function CategoryPanel({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={saving || aiBusy}
+              disabled={busy || aiBusy}
               onClick={() => setConfirming(true)}
             >
-              {aiLoading ? "Thinking…" : "Fill with AI"}
+              {aiLoading ? "Thinking…" : "Suggest a new category"}
             </Button>
           )}
           {confirming && (
             <div
               role="group"
-              aria-label="Confirm AI fill"
+              aria-label="Confirm new category"
               className="space-y-3 rounded-tile-editor bg-regal-navy p-4 shadow-[inset_0_0_0_2px_var(--french-blue)]"
             >
               <p className="font-medium text-sm text-bright-amber">{AI_RESET_WARNING}</p>
@@ -345,7 +301,7 @@ export function CategoryPanel({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={saving || aiBusy}
+                  disabled={busy || aiBusy}
                   onClick={() => {
                     if (confirmFill(idea, ai.onFill)) setConfirming(false);
                   }}
@@ -360,7 +316,7 @@ export function CategoryPanel({
           )}
           <p role="status" className="text-sm text-text-soft">
             {aiLoading
-              ? "Asking the AI. This can take up to 30 seconds."
+              ? "Asking the AI. This can take up to a minute."
               : aiBusy
                 ? "Another suggestion is still loading."
                 : ""}
@@ -374,17 +330,20 @@ export function CategoryPanel({
       )}
       <Field
         label="Category title"
-        value={draft.title}
+        value={values.title}
         max={CATEGORY_TITLE_MAX_LENGTH}
         autoFocus
-        onChange={(value) => setDraft((current) => ({ ...current, title: value }))}
-        onBlur={() => {}}
+        readOnly={busy}
+        onChange={(value) => onChange("title", value)}
+        onBlur={onFlush}
       />
       <FieldProblem message={problems.title} />
-      {draft.clues.map((clue, row) => {
+      {values.clues.map((clue, row) => {
         const info = rows[row];
         const name = info?.value != null ? formatValue(info.value) : `Row ${row + 1}`;
-        const hint = rowHint(row, draft.clues.length);
+        const hint = rowHint(row, values.clues.length);
+        const locked = busy || info?.missing === true;
+        const rowAi = ai?.clues?.[row];
         return (
           <fieldset key={row} data-clue-row={row} className="space-y-3 rounded-tile-editor bg-cobalt-blue p-4">
             <legend className="flex items-center gap-3 px-1">
@@ -406,35 +365,37 @@ export function CategoryPanel({
               value={clue.clueText}
               max={CLUE_TEXT_MAX_LENGTH}
               multiline
-              onChange={(value) => setClue(row, "clueText", value)}
-              onBlur={() => {}}
+              readOnly={locked}
+              onChange={(value) => onChange({ row, field: "clueText" }, value)}
+              onBlur={onFlush}
             />
             <FieldProblem message={problems[`clueText${row}`]} />
             <Field
               label={`Answer (${name})`}
               value={clue.answer}
               max={ANSWER_MAX_LENGTH}
-              onChange={(value) => setClue(row, "answer", value)}
-              onBlur={() => {}}
+              readOnly={locked}
+              onChange={(value) => onChange({ row, field: "answer" }, value)}
+              onBlur={onFlush}
             />
             <FieldProblem message={problems[`answer${row}`]} />
+            {ai && rowAi && !locked && (
+              <AiSuggestions
+                label="Suggest a new clue"
+                context={`for ${name}`}
+                levels
+                quiet
+                busy={aiBusy}
+                {...rowAi}
+              />
+            )}
           </fieldset>
         );
       })}
-      {Object.keys(problems).length > 0 && (
-        <p role="alert" className="font-medium text-sm text-berry-lipstick">
-          Fill in every field before saving.
-        </p>
-      )}
-      <SaveStatusLine view={view} onRetry={() => void submit()} />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={saving}>
-          Save
-        </Button>
-        <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+      {/* Under 900px the panel covers the board, so there is no "outside" to press. */}
+      <Button onClick={onClose} className="min-[901px]:hidden">
+        Done
+      </Button>
+    </div>
   );
 }

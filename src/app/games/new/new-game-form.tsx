@@ -109,7 +109,7 @@ export function NewGameForm({ requestId }: { requestId: string }) {
       </Button>
       {pending && writing && (
         <p role="status" className="text-center text-sm text-text-soft">
-          This can take up to a minute. Keep this page open.
+          This can take a few minutes. Keep this page open.
         </p>
       )}
     </form>

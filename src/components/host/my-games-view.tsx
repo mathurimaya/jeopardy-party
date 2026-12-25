@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LaunchButton } from "@/app/games/[gameId]/launch-button";
+import { EndGameButton } from "@/app/games/end-game-button";
 import { GameActions } from "@/app/games/game-actions";
 import { HostTopBar } from "@/components/host/host-top-bar";
 import { buttonClass, Pill } from "@/components/ui/button";
@@ -82,7 +83,7 @@ function GameList({ games }: { games: GameListEntry[] | null }) {
             >
               Edit board
             </Link>
-            {game.live && <span className="text-[1.0625rem] text-text-soft">End the game to edit it</span>}
+            {game.live && <EndGameButton gameId={game.id} gameName={game.name} />}
             <GameActions gameId={game.id} gameName={game.name} />
           </div>
         </li>

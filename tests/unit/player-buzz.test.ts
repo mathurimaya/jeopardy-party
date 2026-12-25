@@ -1,12 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { playerBuzz } from "@/app/join/[code]/actions";
 import {
   buzzerState,
   BuzzerButton,
   buzzFailed,
+  buzzFeedback,
   createTapGuard,
+  pressBuzzer,
   type BuzzerState,
 } from "@/components/player/buzzer";
 import { BUZZ_WINDOW_MS, createBuzzThrottle, MAX_BUZZES } from "@/lib/game/buzz-throttle";
@@ -15,6 +17,8 @@ import { buzz, hashDeviceToken } from "@/lib/game/player-events";
 import { playerCookieName } from "@/lib/game/player-session";
 import type { PublicView } from "@/lib/game/projection";
 import type { SessionRepo, StoredSession } from "@/lib/game/store";
+import { resetSound } from "@/lib/sound";
+import { effectNotes } from "@/lib/sound-effects";
 import { fakeClient, type Query } from "./fake-supabase";
 
 vi.mock("server-only", () => ({}));
@@ -164,6 +168,71 @@ describe("buzzFailed", () => {
       throw new Error("offline");
     });
     expect(await buzzFailed(SESSION, send)).toBe(true);
+  });
+});
+
+describe("press feedback", () => {
+  const tones = vi.fn();
+  const param = () => ({ value: 0, setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} });
+  class FakeAudio {
+    state = "running";
+    currentTime = 0;
+    destination = {};
+    resume = async () => {};
+    createGain = () => ({ gain: param(), connect: () => {} });
+    createOscillator = () => ({ frequency: param(), connect: () => {}, start: tones, stop: () => {} });
+  }
+  const phone = (vibrate: unknown, audio: unknown) => {
+    vi.stubGlobal("navigator", vibrate ? { vibrate } : {});
+    vi.stubGlobal("AudioContext", audio);
+  };
+
+  beforeEach(() => {
+    resetSound();
+    tones.mockClear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    resetSound();
+  });
+
+  it("vibrates once and plays only the buzz sound", () => {
+    const vibrate = vi.fn();
+    phone(vibrate, FakeAudio);
+    buzzFeedback();
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(80);
+    expect(tones).toHaveBeenCalledTimes(effectNotes("buzz").length);
+  });
+
+  it("still plays the sound where there is no vibration, or it throws", () => {
+    phone(undefined, FakeAudio);
+    buzzFeedback();
+    phone(() => {
+      throw new Error("no");
+    }, FakeAudio);
+    buzzFeedback();
+    expect(tones).toHaveBeenCalledTimes(2 * effectNotes("buzz").length);
+  });
+
+  it("still vibrates and sends the buzz where there is no audio", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const vibrate = vi.fn();
+    phone(vibrate, undefined);
+    const send = vi.fn(async () => ({ ok: true }) as Awaited<ReturnType<typeof playerBuzz>>);
+    expect(await pressBuzzer(SESSION, send)).toBe(false);
+    expect(send).toHaveBeenCalledExactlyOnceWith(SESSION);
+    expect(vibrate).toHaveBeenCalledOnce();
+  });
+
+  it("sends first, and gives feedback without waiting for the answer", () => {
+    const order: string[] = [];
+    const send = () => {
+      order.push("send");
+      return new Promise<never>(() => {});
+    };
+    void pressBuzzer(SESSION, send, () => void order.push("feedback"));
+    expect(order).toEqual(["send", "feedback"]);
   });
 });
 

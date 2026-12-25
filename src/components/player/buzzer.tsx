@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { playerBuzz } from "@/app/join/[code]/actions";
 import type { PublicView } from "@/lib/game/projection";
+import { getSoundContext, unlockSound } from "@/lib/sound";
+import { playEffect } from "@/lib/sound-effects";
 
 export type BuzzerState = "locked" | "open" | "won" | "lost";
 
@@ -39,6 +41,46 @@ export async function buzzFailed(sessionId: string, send: typeof playerBuzz = pl
   } catch {
     return true;
   }
+}
+
+const VIBRATE_MS = 80;
+
+/** A short vibration, where the phone has one (iPhone Safari does not). */
+function vibrate() {
+  navigator.vibrate?.(VIBRATE_MS);
+}
+
+/** The buzz sound. The press is the gesture that lets the page play audio. */
+function playBuzz() {
+  // Quiet: no test beep, only the buzz. A muted phone stays muted.
+  if (!unlockSound(undefined, true)) return;
+  const audio = getSoundContext();
+  if (audio) playEffect(audio, "buzz");
+}
+
+/** What the player feels and hears on a press. Neither can stop the other, or the buzz. */
+export function buzzFeedback(effects: readonly (() => void)[] = [vibrate, playBuzz]) {
+  for (const effect of effects) {
+    try {
+      effect();
+    } catch {
+      // Nice to have: a phone without it still buzzes.
+    }
+  }
+}
+
+/**
+ * One press: the buzz is on its way before any sound or vibration starts, and
+ * both start inside the press, as browsers require. Resolves like buzzFailed.
+ */
+export function pressBuzzer(
+  sessionId: string,
+  send: typeof playerBuzz = playerBuzz,
+  feedback: () => void = buzzFeedback,
+): Promise<boolean> {
+  const failed = buzzFailed(sessionId, send);
+  feedback();
+  return failed;
 }
 
 const MIN_FIT_PX = 12;
@@ -140,7 +182,7 @@ export function Buzzer({ view, playerId }: { view: PublicView; playerId: string 
     once(async () => {
       setSending(true);
       setFailedAt(null);
-      if (await buzzFailed(view.sessionId)) setFailedAt(view.version);
+      if (await pressBuzzer(view.sessionId)) setFailedAt(view.version);
       setSending(false);
     });
 

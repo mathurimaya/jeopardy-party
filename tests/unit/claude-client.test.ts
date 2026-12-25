@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { askClaude, CLAUDE_API_URL, MAX_TOKENS, TIMEOUT_MS } from "@/lib/ai/claude";
+import { askClaude, CLAUDE_API_URL, CLAUDE_MODEL, MAX_TOKENS, TIMEOUT_MS } from "@/lib/ai/claude";
 
 const FAKE_KEY = "test-key-not-real";
 
@@ -68,6 +68,34 @@ describe("askClaude", () => {
     expect(body.messages).toEqual([{ role: "user", content: "Suggest a clue" }]);
     expect(timeout).toHaveBeenCalledWith(TIMEOUT_MS);
     expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("asks the approved model at medium effort, with nothing it rejects", async () => {
+    const { ask, transport } = setup();
+    await ask();
+    const body = JSON.parse(transport.mock.calls[0][1]!.body as string);
+    expect(CLAUDE_MODEL).toBe("claude-sonnet-5-6");
+    expect(body.model).toBe(CLAUDE_MODEL);
+    expect(body.output_config).toEqual({ effort: "medium" });
+    // Thinking can't be disabled, sampling settings are a 400 and so is a prefill.
+    expect(Object.keys(body).sort()).toEqual(["max_tokens", "messages", "model", "output_config"]);
+  });
+
+  it("lets a request ask for more tokens and more time", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { transport } = setup();
+    await askClaude(
+      { prompt: "A round", maxTokens: 16_000, timeoutMs: 110_000 },
+      { fetch: transport as typeof fetch, apiKey: FAKE_KEY },
+    );
+    expect(JSON.parse(transport.mock.calls[0][1]!.body as string).max_tokens).toBe(16_000);
+    expect(timeout).toHaveBeenCalledWith(110_000);
+  });
+
+  it("does not retry a failed request", async () => {
+    const { ask, transport } = setup(() => reply({}, 529));
+    expect(await ask()).toMatchObject({ ok: false, error: "http_error" });
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 
   it("reads the key from ANTHROPIC_API_KEY", async () => {

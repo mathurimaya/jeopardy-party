@@ -43,6 +43,8 @@ export function BoardChoices({
 }) {
   const [pack, setPack] = useState(values?.pack ?? DEFAULT_CLUE_PACK);
   const custom = allowCustomTheme && pack === CUSTOM_THEME;
+  // A hidden theme is listed only for a game that already uses it, so its rebuild doesn't fall back to another.
+  const themes = THEMES.filter((theme) => !theme.hidden || theme.id === values?.pack);
   const themeError = `${idPrefix}theme-error`;
   const themeHint = `${idPrefix}theme-hint`;
   const roundsError = `${idPrefix}rounds-error`;
@@ -73,7 +75,7 @@ export function BoardChoices({
         <label htmlFor={`${idPrefix}pack`} className="block text-sm text-text-soft">
           Theme
         </label>
-        {/* One option per registry theme, then "Type your own..." where allowed. */}
+        {/* One option per offered theme, then "Type your own..." where allowed. */}
         <select
           id={`${idPrefix}pack`}
           name="pack"
@@ -83,7 +85,7 @@ export function BoardChoices({
           aria-describedby={errors.pack ? `${packError} ${packHint}` : packHint}
           className={`${inputClass} cursor-pointer`}
         >
-          {THEMES.map((theme) => (
+          {themes.map((theme) => (
             <option key={theme.id} value={theme.id}>
               {theme.label}
             </option>
@@ -116,7 +118,7 @@ export function BoardChoices({
               </p>
             ) : (
               <p id={themeHint} className="text-sm text-text-soft">
-                Up to {GAME_THEME_MAX_LENGTH} characters. Writing the board takes up to a minute.
+                Up to {GAME_THEME_MAX_LENGTH} characters. Writing the board can take a few minutes.
               </p>
             )}
           </div>

@@ -7,7 +7,7 @@ import { GAME_NAME_MAX_LENGTH } from "@/lib/games/limits";
 import { gameDateError, gameNameError } from "@/lib/games/validate";
 import { GAME_DIFFICULTIES } from "@/lib/game/rules";
 import type { GameSettings } from "@/lib/games/settings";
-import { isCluePack, THEMES } from "@/lib/starter-bank/packs";
+import { LISTED_THEMES, THEMES } from "@/lib/starter-bank/packs";
 import { CUSTOM_THEME_LABEL, DIFFICULTY_LABELS } from "@/app/games/new/board-choices";
 import { CUSTOM_THEME } from "@/app/games/new/theme-choice";
 import { updateGameSettingsAction } from "./actions";
@@ -116,8 +116,9 @@ export function SettingsPanel({
   const dateId = useId();
   const errors = settingsErrors(values);
   const on = values.finalRound === "true";
-  // A typed theme, or nothing saved, is shown as its own option; "Type your own" writes a new one.
-  const theme = isCluePack(settings?.pack) ? settings.pack : "";
+  // A typed or hidden theme, or nothing saved, is shown as its own option; "Type your own" writes a new one.
+  const theme = LISTED_THEMES.find((option) => option.id === settings?.pack)?.id ?? "";
+  const unlisted = settings?.themeText || THEMES.find((option) => option.id === settings?.pack)?.label || "Not saved";
   const difficulty = settings?.difficulty ?? "";
   return (
     <>
@@ -195,8 +196,8 @@ export function SettingsPanel({
         field="pack"
         value={theme}
         options={[
-          ...(theme ? [] : [{ value: "", label: settings?.themeText || "Not saved" }]),
-          ...THEMES.map((option) => ({ value: option.id, label: option.label })),
+          ...(theme ? [] : [{ value: "", label: unlisted }]),
+          ...LISTED_THEMES.map((option) => ({ value: option.id, label: option.label })),
           { value: CUSTOM_THEME, label: CUSTOM_THEME_LABEL },
         ]}
         onBoardChange={onBoardChange}

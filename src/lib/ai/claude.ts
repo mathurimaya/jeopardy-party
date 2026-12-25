@@ -10,10 +10,17 @@ import "server-only";
  */
 
 export const CLAUDE_API_URL = "https://api.anthropic.com/v1/messages";
-export const CLAUDE_MODEL = "claude-haiku-5-5";
-/** The most one request can generate. The model's thinking counts towards it. */
-export const MAX_TOKENS = 2048;
-export const TIMEOUT_MS = 30_000;
+export const CLAUDE_MODEL = "claude-sonnet-5-6";
+/**
+ * How much the model thinks. Thinking can't be turned off on this model, is
+ * billed as output and counts towards max_tokens. It takes no temperature,
+ * top_p or top_k either, so send none of them.
+ */
+export const EFFORT = "medium";
+/** The most one request can generate, thinking included. A whole round asks for more. */
+export const MAX_TOKENS = 8192;
+/** The routes and screens that wait on a suggestion allow for this. */
+export const TIMEOUT_MS = 60_000;
 
 const ERROR_MESSAGES = {
   unavailable: "AI unavailable",
@@ -31,7 +38,13 @@ export type ClaudeResult =
   | { ok: true; text: string }
   | { ok: false; error: ClaudeErrorReason; message: string; status?: number };
 
-export type ClaudeRequest = { prompt: string; system?: string };
+export type ClaudeRequest = {
+  prompt: string;
+  system?: string;
+  /** For a big answer. Defaults to MAX_TOKENS and TIMEOUT_MS. */
+  maxTokens?: number;
+  timeoutMs?: number;
+};
 
 export type ClaudeDeps = {
   /** Sends the HTTP request. Tests pass a fake so nothing reaches the network. */
@@ -81,17 +94,17 @@ export async function askClaude(request: ClaudeRequest, deps: ClaudeDeps = {}): 
         "content-type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2026-10-21",
-        // No fallback: Haiku 5.5 has none, so a refusal comes back as "refused".
+        // No server-side fallback (a beta option): a refusal comes back as "refused".
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
-        max_tokens: MAX_TOKENS,
-        output_config: { effort: "low" },
+        max_tokens: request.maxTokens ?? MAX_TOKENS,
+        output_config: { effort: EFFORT },
         ...(request.system ? { system: request.system } : {}),
         messages: [{ role: "user", content: request.prompt }],
       }),
       // Covers reading the body too, not just waiting for the first byte.
-      signal: AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS),
+      signal: AbortSignal.timeout(deps.timeoutMs ?? request.timeoutMs ?? TIMEOUT_MS),
     });
 
     if (!response.ok) {

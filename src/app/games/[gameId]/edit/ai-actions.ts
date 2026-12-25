@@ -6,8 +6,10 @@
  *
  * Every call to the AI costs money, so the host is checked first (fail closed)
  * and the clue or category must be one the database lets this host see.
- * Row-level security hides other hosts' rows.
+ * Row-level security hides other hosts' rows. Then the host's suggestion cap is
+ * taken, just before the call.
  */
+import { SUGGESTION_THROTTLE_MESSAGE, suggestionThrottle } from "@/lib/ai/generation-throttle";
 import {
   CATEGORY_HINT_MAX_LENGTH,
   suggestClueAlternatives,
@@ -17,7 +19,9 @@ import {
 } from "@/lib/ai/suggestions";
 import { getSignedInHost } from "@/lib/auth/session";
 import { validateText } from "@/lib/board/edits";
+import { DEFAULT_GAME_DIFFICULTY, DEFAULT_SUGGESTION_LEVEL, isGameDifficulty, isSuggestionLevel } from "@/lib/game/rules";
 import { isGameId } from "@/lib/games/queries";
+import { readGameSettings } from "@/lib/games/settings";
 import { createClient } from "@/lib/supabase/server";
 
 type AiFailure =
@@ -36,6 +40,8 @@ const isId = (value: unknown): value is string => typeof value === "string" && i
 const notFound = (what: string) =>
   ({ status: "error", reason: "not_found", message: `That ${what} couldn't be found.` }) as const;
 
+const tooMany = { status: "error", reason: "rate_limited", message: SUGGESTION_THROTTLE_MESSAGE } as const;
+
 const aiError = ({ error, message }: SuggestionFailure) =>
   ({
     status: "error",
@@ -49,7 +55,7 @@ const aiError = ({ error, message }: SuggestionFailure) =>
 /** Checks the host and the form, and turns a failed lookup into a message. */
 async function suggest<State>(
   formData: unknown,
-  run: (supabase: Client, form: FormData) => Promise<State>,
+  run: (supabase: Client, form: FormData, hostId: string) => Promise<State>,
 ): Promise<State | AiFailure> {
   const host = await getSignedInHost();
   if (!host) return { status: "signed_out" };
@@ -58,36 +64,47 @@ async function suggest<State>(
     return { status: "error", reason: "invalid", message: "That request couldn't be read." };
   }
   try {
-    return await run(await createClient(), formData);
+    return await run(await createClient(), formData, host.id);
   } catch (error) {
     console.error("[ai-actions]", (error as { message?: string } | null)?.message ?? error);
     return { status: "error", reason: "failed", message: "Couldn't get a suggestion. Please try again." };
   }
 }
 
-/** Form fields: clueId. */
+/** The board's difficulty, read from the database. "mixed" when it isn't known. */
+async function boardDifficulty(supabase: Client, gameId: string) {
+  const difficulty = (await readGameSettings(supabase, gameId))?.difficulty;
+  return isGameDifficulty(difficulty) ? difficulty : DEFAULT_GAME_DIFFICULTY;
+}
+
+/** Form fields: clueId, level (easier, similar or harder; anything else means similar). */
 export async function suggestClueAlternativesAction(
   _previous: ClueSuggestionState,
   formData: FormData,
 ): Promise<ClueSuggestionState> {
-  return suggest<ClueSuggestionState>(formData, async (supabase, form) => {
+  return suggest<ClueSuggestionState>(formData, async (supabase, form, hostId) => {
     const clueId = form.get("clueId");
     if (!isId(clueId)) return notFound("clue");
+    const asked = form.get("level");
+    const level = isSuggestionLevel(asked) ? asked : DEFAULT_SUGGESTION_LEVEL;
 
     const clue = await supabase.from("game_clues").select("category_id, value, clue_text, answer").eq("id", clueId);
     if (clue.error) throw clue.error;
     if (!clue.data[0]) return notFound("clue");
     const { category_id, value, clue_text, answer } = clue.data[0];
 
-    const category = await supabase.from("game_categories").select("title").eq("id", category_id);
+    const category = await supabase.from("game_categories").select("title, game_id").eq("id", category_id);
     if (category.error) throw category.error;
     if (!category.data[0]) return notFound("clue");
 
+    if (!suggestionThrottle.take(hostId)) return tooMany;
     const result = await suggestClueAlternatives({
       categoryTitle: category.data[0].title,
       value,
       clueText: clue_text,
       answer,
+      difficulty: await boardDifficulty(supabase, category.data[0].game_id),
+      level,
     });
     return result.ok ? { status: "suggestions", suggestions: result.suggestions } : aiError(result);
   });
@@ -98,7 +115,7 @@ export async function suggestReplacementCategoryAction(
   _previous: CategorySuggestionState,
   formData: FormData,
 ): Promise<CategorySuggestionState> {
-  return suggest<CategorySuggestionState>(formData, async (supabase, form) => {
+  return suggest<CategorySuggestionState>(formData, async (supabase, form, hostId) => {
     const hint = validateText(form.get("hint") ?? "", CATEGORY_HINT_MAX_LENGTH, "hint", "The hint");
     if (!hint.ok) return { status: "error", reason: "invalid", message: hint.message };
     const categoryId = form.get("categoryId");
@@ -113,10 +130,12 @@ export async function suggestReplacementCategoryAction(
     const columns = await supabase.from("game_categories").select("title").eq("game_id", game_id);
     if (columns.error) throw columns.error;
 
+    if (!suggestionThrottle.take(hostId)) return tooMany;
     const result = await suggestReplacementCategory({
       round,
       usedTitles: columns.data.map((column) => column.title).filter(Boolean),
       hint: hint.value,
+      difficulty: await boardDifficulty(supabase, game_id),
     });
     return result.ok ? { status: "suggestion", title: result.title, clues: result.clues } : aiError(result);
   });

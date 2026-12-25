@@ -1,8 +1,9 @@
 /**
  * The baby shower pack: a separate set of starter categories for baby showers.
  * There are 12 categories, enough for a full two-round board of only baby
- * shower categories, plus baby shower Final Round clues. A host picks this
- * theme when creating a game or a new board (see packs.ts).
+ * shower categories, plus baby shower Final Round clues. The theme is hidden
+ * from new choices and kept so games that already use it load and rebuild
+ * (see packs.ts).
  *
  * Same rules as the regular bank: five clues per category, easiest to hardest,
  * original wording, and nothing that stops being true after the party.

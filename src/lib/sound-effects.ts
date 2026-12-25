@@ -71,11 +71,11 @@ export function effectDuration(effect: Effect): number {
 }
 
 /**
- * Plays one effect now. A suspended context is asked to resume; the notes are
+ * Plays one effect now. A suspended or interrupted context is asked to resume; the notes are
  * scheduled either way and a context that stays locked is simply silent.
  */
 export function playEffect(context: AudioContext, effect: Effect): void {
-  if (context.state === "suspended") void context.resume().catch(() => {});
+  if (context.state === "suspended" || context.state === "interrupted") void context.resume().catch(() => {});
   const output = context.createGain();
   output.connect(context.destination);
   const now = context.currentTime;

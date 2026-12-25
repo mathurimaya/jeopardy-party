@@ -23,22 +23,22 @@ const BEFORE_AFTER_PARTS: Record<string, [string, string]> = {
   "Hot Doghouse": ["Hot Dog", "Doghouse"],
   "Ice Cream Cheese": ["Ice Cream", "Cream Cheese"],
   "Apple Pie Chart": ["Apple Pie", "Pie Chart"],
-  "Cupcake Walk": ["Cupcake", "Cake Walk"],
+  "Key Limelight": ["Key Lime", "Limelight"],
   "Bus Stop Sign": ["Bus Stop", "Stop Sign"],
   "Post Office Chair": ["Post Office", "Office Chair"],
   "Fire Truck Stop": ["Fire Truck", "Truck Stop"],
-  "Swimming Pool Table": ["Swimming Pool", "Pool Table"],
+  "Courthouse Arrest": ["Courthouse", "House Arrest"],
   "Traffic Lighthouse": ["Traffic Light", "Lighthouse"],
   "Polar Bear Hug": ["Polar Bear", "Bear Hug"],
+  "Mountain Lion's Share": ["Mountain Lion", "Lion's Share"],
   "Catfish Sticks": ["Catfish", "Fish Sticks"],
   "Bulldog Sled": ["Bulldog", "Dog Sled"],
-  "Bald Eagle Scout": ["Bald Eagle", "Eagle Scout"],
   Seahorseshoe: ["Seahorse", "Horseshoe"],
   "Statue of Liberty Bell": ["Statue of Liberty", "Liberty Bell"],
   "Christopher Columbus Day": ["Christopher Columbus", "Columbus Day"],
-  "Abraham Lincoln Memorial": ["Abraham Lincoln", "Lincoln Memorial"],
+  "Grace Kelly Clarkson": ["Grace Kelly", "Kelly Clarkson"],
   "Leonardo da Vinci Code": ["Leonardo da Vinci", "Da Vinci Code"],
-  "Golden Gate Bridge Over Troubled Water": ["Golden Gate Bridge", "Bridge Over Troubled Water"],
+  "Jack London Bridge": ["Jack London", "London Bridge"],
 };
 
 /** Joins two phrases on the longest end of the first that starts the second (case-insensitive). */
@@ -82,7 +82,7 @@ describe("wordplay categories", () => {
   });
 
   // Rhymes by sound but spelled differently, so the spelling check below skips them.
-  const SOUND_RHYMES = new Set(["Mellow Cello", "Ocean Emotion"]);
+  const SOUND_RHYMES = new Set(["Ocean Emotion"]);
 
   it("Rhyme Time answers are two words that end in the same sound", () => {
     rhymeTime.forEach((cat) =>

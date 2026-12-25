@@ -1,10 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { confirmEndGame } from "@/app/games/end-game-button";
 import { MyGamesView } from "@/components/host/my-games-view";
+import { END_GAME_CONFIRM } from "@/lib/game/end-game";
 import type { GameListEntry } from "@/lib/games/queries";
 
 vi.mock("@/app/games/[gameId]/launch-button", () => ({ LaunchButton: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("@/app/games/actions", () => ({ endGameAction: vi.fn() }));
 vi.mock("@/app/games/game-actions", () => ({ GameActions: () => null }));
 vi.mock("@/components/host/host-top-bar", () => ({ HostTopBar: () => null }));
 
@@ -31,13 +35,13 @@ describe("MyGamesView Live badge", () => {
     expect(render(games.map((g) => ({ ...g, live: false })))).not.toContain("data-pill");
   });
 
-  it("hints that a live game must be ended before editing, on its row only", () => {
+  it("offers End game on the live game's row only", () => {
     const html = render(games);
-    expect(html.match(/End the game to edit it/g)).toHaveLength(1);
+    expect(html.match(/aria-label="End game [^"]*"/g)).toEqual(['aria-label="End game Running Night"']);
     const rows = html.split("<li ").slice(1);
-    expect(rows[0]).toContain("End the game to edit it");
-    expect(rows[1]).not.toContain("End the game to edit it");
-    expect(render(games.map((g) => ({ ...g, live: false })))).not.toContain("End the game to edit it");
+    expect(rows[0]).toContain(">End game</button>");
+    expect(rows[1]).not.toContain("End game");
+    expect(render(games.map((g) => ({ ...g, live: false })))).not.toContain("End game");
   });
 });
 
@@ -47,5 +51,22 @@ describe("MyGamesView links", () => {
     expect(html).toContain('href="/games/g1"');
     expect(html).toContain('href="/games/g2"');
     expect(html).not.toContain("/edit");
+  });
+});
+
+describe("confirmEndGame", () => {
+  it("does nothing when the host cancels", () => {
+    const end = vi.fn();
+    confirmEndGame(() => false, end);
+    expect(end).not.toHaveBeenCalled();
+  });
+
+  it("ends the game once confirmed, after warning that it can't be undone", () => {
+    const end = vi.fn();
+    const confirm = vi.fn(() => true);
+    confirmEndGame(confirm, end);
+    expect(confirm).toHaveBeenCalledWith(END_GAME_CONFIRM);
+    expect(END_GAME_CONFIRM).toContain("can't be undone");
+    expect(end).toHaveBeenCalledTimes(1);
   });
 });

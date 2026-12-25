@@ -10,12 +10,14 @@ import { WORDPLAY_CATEGORIES } from "./wordplay";
 
 export type CluePack = "regular" | "christmas" | "baby-shower" | "mixed";
 
-/** A theme: one choice in the New game / New board pack list. */
+/** A theme: a clue pack, offered in the New game / New board list unless hidden. */
 export type Theme = {
   readonly id: CluePack;
   readonly label: string;
   readonly description: string;
   readonly bank: StarterBank;
+  /** Not offered in new choices; games that already use it keep loading and rebuilding. */
+  readonly hidden?: boolean;
 };
 
 export const DEFAULT_CLUE_PACK: CluePack = "regular";
@@ -31,15 +33,18 @@ const MIXED_BANK: StarterBank = {
   finalClues: [...REGULAR_BANK.finalClues, ...CHRISTMAS_BANK.finalClues],
 };
 
-/** The theme registry, in the order themes are offered. Add a theme here. */
+/** The theme registry, in the order themes are offered. Add a theme here. Never remove one a game may use: hide it. */
 export const THEMES: readonly Theme[] = [
   { id: "regular", label: "Regular", description: "General knowledge and wordplay clues.", bank: REGULAR_BANK },
   { id: "christmas", label: "Christmas", description: "Christmas clues only.", bank: CHRISTMAS_BANK },
-  { id: "baby-shower", label: "Baby shower", description: "Baby shower clues only.", bank: BABY_SHOWER_BANK },
+  { id: "baby-shower", label: "Baby shower", description: "Baby shower clues only.", bank: BABY_SHOWER_BANK, hidden: true },
   { id: "mixed", label: "Mixed (regular and Christmas)", description: "Regular and Christmas clues together.", bank: MIXED_BANK },
 ];
 
-/** The packs a host can choose from, in the order they are offered, with labels. */
+/** The themes the dropdowns offer. */
+export const LISTED_THEMES: readonly Theme[] = THEMES.filter((theme) => !theme.hidden);
+
+/** Every pack with its label, hidden ones included, in registry order. */
 export const CLUE_PACKS: readonly { readonly id: CluePack; readonly label: string; readonly description: string }[] =
   THEMES.map(({ id, label, description }) => ({ id, label, description }));
 

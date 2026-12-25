@@ -79,6 +79,14 @@ describe("rebuildBoard", () => {
     });
   });
 
+  it("still rebuilds an old Baby shower game from its hidden bank", async () => {
+    const { supabase } = client();
+    expect(await rebuildBoard(supabase, GAME, { ...choices, pack: "baby-shower" }, createSeededRandom(1))).toEqual({ ok: true });
+    const board = rpcCalls[0].args.p_board as { rounds: { categories: { title: string }[] }[] };
+    const titles = new Set(getStarterBank("baby-shower").categories.map((c) => c.title));
+    for (const category of board.rounds[0].categories) expect(titles.has(category.title)).toBe(true);
+  });
+
   it("builds the categories from the new difficulty", async () => {
     const { supabase } = client();
     await rebuildBoard(supabase, GAME, { rounds: "1", pack: "regular", difficulty: "hard" }, createSeededRandom(1));

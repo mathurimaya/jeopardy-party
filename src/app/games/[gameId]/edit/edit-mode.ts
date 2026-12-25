@@ -40,15 +40,15 @@ export function useEditMode() {
 }
 
 /**
- * Turning the switch off closes an open clue or category panel first; if that is
- * declined ("Discard changes?"), Edit stays on. Settings stays open.
+ * Turning the switch off closes an open clue or category panel first. Settings
+ * stays open.
  */
 export function switchEditMode(
   next: boolean,
   open: "category" | "clue" | "settings" | null,
-  closePanel: () => boolean,
+  closePanel: () => void,
   set: (on: boolean) => void,
 ): void {
-  if (!next && (open === "category" || open === "clue") && !closePanel()) return;
+  if (!next && (open === "category" || open === "clue")) closePanel();
   set(next);
 }

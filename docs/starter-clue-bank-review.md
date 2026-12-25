@@ -3,7 +3,7 @@
 New games are filled at random from this starter bank, and the Dec 14 test has no clue editing, so this is what testers will play. **Mathuri needs to approve it before Dec 14.**
 
 - The bank lives in [`src/lib/starter-bank/categories.ts`](../src/lib/starter-bank/categories.ts), the Christmas pack in [`src/lib/starter-bank/christmas.ts`](../src/lib/starter-bank/christmas.ts), and the baby shower pack in [`src/lib/starter-bank/baby-shower.ts`](../src/lib/starter-bank/baby-shower.ts). This page lists the same content in a readable form.
-- Bank version: **3**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
+- Bank version: **4**. If the content changes, the version goes up and this page is updated to match. A test checks that every category, clue and answer in the code appears here.
 - Clue values are not stored in the bank. The game works them out from the row: Round 1 is $200 to $1,000 and Round 2 is $400 to $2,000.
 
 ## Review checklist
@@ -12,7 +12,7 @@ Tick each line, or write the change you want next to it.
 
 - [ ] **Correct:** every answer is right, and there is only one sensible answer to each clue.
 - [ ] **Fun:** the categories feel varied and lively for a party.
-- [ ] **Difficulty:** a little easier than the TV show, and each category gets harder from row 1 to row 5.
+- [ ] **Difficulty:** row 1 is something almost everyone knows, and each category climbs to a real stretch at row 5.
 - [ ] **Original:** no TV-show catchphrases or copied clue text. The game says "Final Round" and "Double Eureka!", never the show's names.
 - [ ] **Still true on Dec 28:** no clue depends on a recent event, a current record or today's date.
 - [ ] **Names of films and books:** the "At the Movies" and "Bookshelf" answers are titles of real works. Keep them, or ask for a swap.
@@ -36,10 +36,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Cheetah**
 3. A baby kangaroo is called this  
    **Joey**
-4. This is the only mammal that can truly fly  
-   **Bat**
-5. A group of these black birds is called a murder  
-   **Crows**
+4. A group of lions is called this  
+   **Pride**
+5. This shy forest animal of central Africa has zebra-striped legs, but its closest living relative is the giraffe  
+   **Okapi**
 
 ### 2. Out of This World
 
@@ -47,12 +47,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Earth**
 2. This planet is known as the Red Planet  
    **Mars**
-3. This is the largest planet in our solar system  
-   **Jupiter**
-4. Our solar system is part of this spiral galaxy  
-   **The Milky Way**
-5. Thanks to its thick, heat-trapping clouds, this planet is the hottest in our solar system  
+3. Thanks to its thick, heat-trapping clouds, this planet is the hottest in our solar system  
    **Venus**
+4. This is the largest moon of Saturn, wrapped in a thick orange haze  
+   **Titan**
+5. This is the largest moon in our solar system, bigger even than the planet Mercury  
+   **Ganymede**
 
 ### 3. Kitchen Table
 
@@ -62,10 +62,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Pizza**
 3. This Japanese dish pairs vinegared rice with fish or vegetables  
    **Sushi**
-4. Hummus is made mainly from these legumes  
-   **Chickpeas**
-5. This bright yellow spice gives many curries their color  
-   **Turmeric**
+4. The dried threads of a certain crocus flower give us this very expensive spice  
+   **Saffron**
+5. Sheets of this paper-thin pastry are layered with nuts and honey to make baklava  
+   **Phyllo**
 
 ### 4. World Capitals
 
@@ -73,12 +73,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Paris**
 2. This city is the capital of Japan  
    **Tokyo**
-3. Not Toronto: this city is the capital of Canada  
-   **Ottawa**
-4. Not Sydney: this city is the capital of Australia  
+3. Not Sydney: this city is the capital of Australia  
    **Canberra**
-5. Not Istanbul: this city is the capital of Turkey  
-   **Ankara**
+4. Not Casablanca: this city is the capital of Morocco  
+   **Rabat**
+5. This city is the capital of Mongolia  
+   **Ulaanbaatar**
 
 ### 5. The Human Body
 
@@ -88,8 +88,8 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Skin**
 3. An adult human skeleton has this many bones  
    **206**
-4. This is the medical name for the kneecap  
-   **Patella**
+4. This is the medical name for the shoulder blade  
+   **Scapula**
 5. The smallest bone in the body, it sits in the middle ear and is named for a riding stirrup  
    **Stapes**
 
@@ -101,10 +101,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Pink**
 3. The three traditional primary colors of paint  
    **Red, yellow and blue**
-4. This color sits opposite orange on the color wheel  
-   **Blue**
-5. This color, named for a gemstone, is a blend of blue and green  
-   **Turquoise**
+4. In a rainbow, this color sits between blue and violet  
+   **Indigo**
+5. This is the M in the CMYK inks used by printers  
+   **Magenta**
 
 ### 7. Name That Instrument
 
@@ -112,12 +112,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Piano**
 2. You strum the six strings of this instrument  
    **Guitar**
-3. This string instrument is tucked under the chin and played with a bow  
-   **Violin**
-4. This brass instrument changes notes with a long sliding tube  
+3. This brass instrument changes notes with a long sliding tube  
    **Trombone**
-5. This double-reed woodwind usually gives the note the orchestra tunes to  
+4. This double-reed woodwind usually gives the note the orchestra tunes to  
    **Oboe**
+5. This Russian stringed instrument has a triangle-shaped body and usually three strings  
+   **Balalaika**
 
 ### 8. Game On
 
@@ -127,10 +127,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Tennis**
 3. A soccer team has this many players on the field at once  
    **11**
-4. In golf, finishing a hole one stroke under par earns you this bird  
-   **Birdie**
-5. Three goals by one player in a single game is called this  
-   **Hat trick**
+4. In fencing, the three weapons are the foil, the sabre and this one  
+   **Épée**
+5. In golf, finishing a hole three strokes under par earns you the name of this seabird  
+   **Albatross**
 
 ### 9. Once Upon a Time
 
@@ -138,12 +138,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Goldilocks**
 2. She left a glass slipper behind at the royal ball  
    **Cinderella**
-3. This brother and sister found a house made of gingerbread  
-   **Hansel and Gretel**
-4. Locked in a tower, she let down her very long hair  
-   **Rapunzel**
-5. This little man spun straw into gold, then dared the queen to guess his name  
+3. This little man spun straw into gold, then dared the queen to guess his name  
    **Rumpelstiltskin**
+4. This Danish author wrote "The Little Mermaid" and "The Ugly Duckling"  
+   **Hans Christian Andersen**
+5. This French author's 1697 collection gave us famous versions of "Puss in Boots" and "Bluebeard"  
+   **Charles Perrault**
 
 ### 10. Around the World
 
@@ -151,12 +151,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Pacific Ocean**
 2. This European country is shaped like a boot  
    **Italy**
-3. This is the tallest mountain above sea level  
-   **Mount Everest**
-4. This long river flows north through Egypt to the Mediterranean Sea  
+3. This long river flows north through Egypt to the Mediterranean Sea  
    **Nile**
-5. This is the largest hot desert in the world  
-   **Sahara**
+4. This narrow strait separates Spain from Morocco  
+   **Strait of Gibraltar**
+5. This mountain kingdom is completely surrounded by South Africa  
+   **Lesotho**
 
 ### 11. Bright Ideas
 
@@ -164,12 +164,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Light bulb**
 2. Alexander Graham Bell is credited with inventing this device  
    **Telephone**
-3. In 1903 the Wright brothers made the first powered flight in one of these  
-   **Airplane**
-4. Johannes Gutenberg's invention that made books much cheaper to produce  
+3. Johannes Gutenberg's invention that made books much cheaper to produce  
    **Printing press**
-5. James Watt improved this engine, which powered the Industrial Revolution  
-   **Steam engine**
+4. Mary Anderson patented this car feature in 1903 to help drivers clear snow and rain from the glass  
+   **Windshield wiper**
+5. John Harrison spent decades perfecting this kind of precise sea clock, which let sailors find longitude  
+   **Marine chronometer**
 
 ### 12. At the Movies
 
@@ -177,12 +177,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Toy Story**
 2. A clownfish dad crosses the ocean to find his son in this film  
    **Finding Nemo**
-3. A boy wizard with a lightning-bolt scar goes to Hogwarts  
-   **Harry Potter**
-4. This 1997 film is about a giant ship that hit an iceberg  
-   **Titanic**
-5. A great white shark terrorizes a beach town in this 1975 thriller  
+3. A great white shark terrorizes a beach town in this 1975 thriller  
    **Jaws**
+4. In "Casablanca," Humphrey Bogart plays this nightclub owner  
+   **Rick Blaine**
+5. This 1927 film starring Al Jolson is famous as the first feature-length "talkie"  
+   **The Jazz Singer**
 
 ### 13. Bookshelf
 
@@ -192,10 +192,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **William Shakespeare**
 3. This doctor is Sherlock Holmes's friend and partner  
    **Dr. Watson**
-4. She wrote Pride and Prejudice  
-   **Jane Austen**
-5. In Moby-Dick, this captain hunts the white whale  
-   **Captain Ahab**
+4. She wrote the 1818 novel "Frankenstein"  
+   **Mary Shelley**
+5. In "Moby-Dick," this is the name of Captain Ahab's whaling ship  
+   **Pequod**
 
 ### 14. By the Numbers
 
@@ -205,10 +205,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **6**
 3. A baker's dozen is this many  
    **13**
-4. A right angle measures this many degrees  
-   **90**
-5. Rounded to two decimal places, pi is this number  
-   **3.14**
+4. In Roman numerals, the letter D stands for this number  
+   **500**
+5. Written in binary, the number ten looks like this  
+   **1010**
 
 ### 15. Under the Weather
 
@@ -218,10 +218,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Hail**
 3. A spinning column of air that reaches down from a storm to the ground  
    **Tornado**
-4. This instrument measures air pressure to help forecast the weather  
-   **Barometer**
-5. These puffy, cotton-ball clouds often appear on fair days  
-   **Cumulus**
+4. These thin, wispy clouds high in the sky are made of ice crystals  
+   **Cirrus**
+5. Weather stations use this instrument to measure how fast the wind is blowing  
+   **Anemometer**
 
 ### 16. Holiday Cheer
 
@@ -231,10 +231,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Rudolph**
 3. This Jewish festival of lights lasts eight nights  
    **Hanukkah**
-4. Groundhog Day falls in this month  
-   **February**
-5. Celebrated on November 1 and 2, this Mexican holiday honors loved ones who have died  
-   **Day of the Dead**
+4. Mooncakes are shared at this festival, held when the harvest moon is full  
+   **Mid-Autumn Festival**
+5. In Scotland, this is the name for the New Year's Eve celebrations  
+   **Hogmanay**
 
 ### 17. Say What?
 
@@ -244,10 +244,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **French**
 3. "Arigato" means thank you in this language  
    **Japanese**
-4. "Danke" means thank you in this language  
-   **German**
-5. More people speak this as their first language than any other  
-   **Mandarin Chinese**
+4. "Obrigado" means thank you in this language  
+   **Portuguese**
+5. "Asante" means thank you in this language  
+   **Swahili**
 
 ### 18. Prehistoric Pals
 
@@ -257,10 +257,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Triceratops**
 3. This shaggy relative of the elephant lived during the Ice Age  
    **Woolly mammoth**
-4. This dinosaur had bony plates along its back and a spiked tail  
-   **Stegosaurus**
-5. These flying reptiles lived alongside the dinosaurs but were not dinosaurs  
-   **Pterosaurs**
+4. This armored plant-eating dinosaur had a heavy bony club at the end of its tail  
+   **Ankylosaurus**
+5. This sail-backed meat-eater, often mistaken for a dinosaur, died out before the first dinosaurs appeared  
+   **Dimetrodon**
 
 ### 19. Under the Sea
 
@@ -270,10 +270,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Octopus**
 3. This is the largest animal ever known to have lived  
    **Blue whale**
-4. Reefs are built by tiny animals called this  
-   **Coral**
-5. This is the world's largest coral reef system, off the coast of Australia  
-   **Great Barrier Reef**
+4. This gentle, spotted giant is the largest fish alive  
+   **Whale shark**
+5. The deepest known spot in any ocean lies in this Pacific trench  
+   **Mariana Trench**
 
 ### 20. Art Class
 
@@ -283,10 +283,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Vincent van Gogh**
 3. Michelangelo painted the ceiling of this chapel in Vatican City  
    **Sistine Chapel**
-4. This Spanish artist is famous for painting melting clocks  
-   **Salvador Dalí**
-5. Pablo Picasso helped start this art style built from geometric shapes  
-   **Cubism**
+4. This Norwegian artist painted "The Scream"  
+   **Edvard Munch**
+5. This Austrian artist painted "The Kiss," shimmering with gold leaf  
+   **Gustav Klimt**
 
 ### 21. State Lines
 
@@ -294,12 +294,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Hawaii**
 2. This is the largest US state by area  
    **Alaska**
-3. The Golden Gate Bridge is in this California city  
-   **San Francisco**
-4. The Grand Canyon is in this state  
+3. The Grand Canyon is in this state  
    **Arizona**
-5. This is the only US state whose name has just one syllable  
+4. This is the only US state whose name has just one syllable  
    **Maine**
+5. This is the only US state whose legislature has just one chamber  
+   **Nebraska**
 
 ### 22. Word Play
 
@@ -309,10 +309,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Palindrome**
 3. A word made by rearranging the letters of another, like "listen" and "silent"  
    **Anagram**
-4. Words like "pair" and "pear" that sound the same but mean different things  
-   **Homophones**
-5. Words like "buzz" and "sizzle" that sound like what they describe  
-   **Onomatopoeia**
+4. A phrase like "jumbo shrimp" that puts two opposite ideas together  
+   **Oxymoron**
+5. A word blended from two others, like "brunch" or "smog"  
+   **Portmanteau**
 
 ### 23. Lab Coat
 
@@ -322,10 +322,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Gravity**
 3. Plants take in this gas from the air to make food  
    **Carbon dioxide**
-4. Au is the chemical symbol for this precious metal  
-   **Gold**
-5. This is the name for the center of an atom  
-   **Nucleus**
+4. Na is the chemical symbol for this element, one of the two in table salt  
+   **Sodium**
+5. This is the name for a solid turning straight into a gas, as dry ice does  
+   **Sublimation**
 
 ### 24. Game Night
 
@@ -335,10 +335,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **52**
 3. This chess piece moves in an L shape  
    **Knight**
-4. A chessboard has this many squares  
-   **64**
-5. Add up every number on a standard six-sided die and you get this  
-   **21**
+4. On the classic American Monopoly board, this is the most expensive property  
+   **Boardwalk**
+5. In backgammon, each player starts the game with this many checkers  
+   **15**
 
 ### 25. Produce Aisle
 
@@ -348,10 +348,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Carrot**
 3. A dried grape is called this  
    **Raisin**
-4. This red fruit wears its seeds on the outside  
-   **Strawberry**
-5. Botanically a fruit but cooked as a vegetable, it is the base of ketchup  
-   **Tomato**
+4. This pale bulb with feathery green fronds tastes a bit like licorice  
+   **Fennel**
+5. This member of the cabbage family has a swollen, bulb-like stem and a German name  
+   **Kohlrabi**
 
 ### 26. Ancient Times
 
@@ -359,12 +359,12 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Pharaohs**
 2. This very long wall was built across northern China  
    **Great Wall of China**
-3. The ancient Romans spoke this language  
-   **Latin**
-4. The Parthenon sits on a hill above this Greek city  
-   **Athens**
-5. He was the first emperor of Rome  
+3. He was the first emperor of Rome  
    **Augustus**
+4. This general from Carthage crossed the Alps with elephants to attack Rome  
+   **Hannibal**
+5. This Babylonian king is famous for an early law code carved on a tall stone pillar  
+   **Hammurabi**
 
 ### 27. On the Move
 
@@ -374,10 +374,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Bicycle**
 3. This flying vehicle uses spinning rotor blades on top to lift off  
    **Helicopter**
-4. This long, flat-bottomed boat carries people along the canals of Venice  
-   **Gondola**
-5. A boat with two side-by-side hulls is called this  
+4. A boat with two side-by-side hulls is called this  
    **Catamaran**
+5. This old two-wheeler with a huge front wheel and tiny back wheel is nicknamed after two British coins  
+   **Penny-farthing**
 
 ### 28. Birds of a Feather
 
@@ -387,10 +387,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Penguins**
 3. This is the tallest and heaviest bird alive  
    **Ostrich**
-4. This bird is the national symbol of the United States  
-   **Bald eagle**
-5. This tiny bird can hover in place and even fly backward  
+4. This tiny bird can hover in place and even fly backward  
    **Hummingbird**
+5. This small seabird with a brightly striped bill is nicknamed the "sea parrot"  
+   **Puffin**
 
 ### 29. Myths and Legends
 
@@ -400,10 +400,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Thor**
 3. In Greek myth, this horse had wings  
    **Pegasus**
-4. This Greek hero could only be hurt in his heel  
-   **Achilles**
-5. This Roman god of the sea shares his name with the farthest planet from the Sun  
-   **Neptune**
+4. In Norse myth, this is the great hall where slain warriors feast with Odin  
+   **Valhalla**
+5. In Greek myth, this ferryman carries the souls of the dead across the river Styx  
+   **Charon**
 
 ### 30. Playground
 
@@ -413,10 +413,10 @@ Each category runs easiest (row 1) to hardest (row 5). Answers are in **bold**. 
    **Hopscotch**
 3. This toy on a string rolls down and climbs back up to your hand  
    **Yo-yo**
-4. In this game you freeze when the caller says "red light"  
-   **Red light, green light**
-5. This is another name for a seesaw  
-   **Teeter-totter**
+4. In this game two players hit a ball on a rope in opposite directions around a pole  
+   **Tetherball**
+5. In this old game, you bounce a ball and scoop up small six-pointed metal pieces before catching it  
+   **Jacks**
 
 ### 31. Famous Scientists
 
@@ -426,12 +426,12 @@ _Difficulty: hard._
    **Albert Einstein**
 2. This Polish-born scientist won Nobel Prizes in both physics and chemistry  
    **Marie Curie**
-3. This English scientist described the law of gravity, and a falling apple is the famous story about it  
-   **Isaac Newton**
-4. This naturalist wrote On the Origin of Species in 1859  
+3. This naturalist wrote On the Origin of Species in 1859  
    **Charles Darwin**
-5. This Italian astronomer was put on trial in 1633 for supporting a Sun-centered solar system  
-   **Galileo Galilei**
+4. Her X-ray images were a key clue to the double-helix shape of DNA  
+   **Rosalind Franklin**
+5. This Austrian-born physicist helped explain nuclear fission, and element 109 is named in her honor  
+   **Lise Meitner**
 
 ### 32. Rivers and Lakes
 
@@ -443,10 +443,10 @@ _Difficulty: hard._
    **Amazon**
 3. This is the largest of the five Great Lakes by area  
    **Lake Superior**
-4. Not the Thames: this river flows through the middle of Paris  
-   **Seine**
-5. Lake Baikal, the deepest lake in the world, is in this country  
-   **Russia**
+4. Shared by Peru and Bolivia, this Andean lake is often called the world's highest navigable lake  
+   **Lake Titicaca**
+5. This African river crosses the equator twice and is the deepest river in the world  
+   **Congo River**
 
 ### 33. Big Inventions
 
@@ -458,8 +458,8 @@ _Difficulty: hard._
    **Alexander Graham Bell**
 3. Not Edison: this Serbian-American engineer pioneered alternating-current electricity systems  
    **Nikola Tesla**
-4. This German printer brought movable-type printing to Europe in the 1400s  
-   **Johannes Gutenberg**
+4. This Scottish inventor gave the first public demonstration of a working television  
+   **John Logie Baird**
 5. This Swiss engineer invented Velcro after burrs stuck to his dog's fur  
    **George de Mestral**
 
@@ -473,10 +473,10 @@ _Difficulty: hard._
    **Pi**
 3. The longest side of a right triangle is called this  
    **Hypotenuse**
-4. A number with exactly two factors, 1 and itself, is called this  
-   **Prime number**
-5. This ancient Greek is known as the father of geometry  
-   **Euclid**
+4. The sequence 1, 1, 2, 3, 5, 8 is named after this Italian mathematician  
+   **Fibonacci**
+5. This regular solid has 20 faces, each an equilateral triangle  
+   **Icosahedron**
 
 ### 35. Famous Landmarks
 
@@ -488,10 +488,10 @@ _Difficulty: hard._
    **Rome**
 3. This white marble tomb in Agra, India, was built for an emperor's wife  
    **Taj Mahal**
-4. This ancient Incan city sits high in the Andes mountains of Peru  
-   **Machu Picchu**
-5. The rock-carved city of Petra, with its famous Treasury building, is in this country  
+4. The rock-carved city of Petra, with its famous Treasury building, is in this country  
    **Jordan**
+5. This huge ancient Buddhist temple stands on the Indonesian island of Java  
+   **Borobudur**
 
 ### 36. Classical Composers
 
@@ -503,10 +503,10 @@ _Difficulty: hard._
    **Tchaikovsky**
 3. This German composer kept writing music after he went deaf, including the Ninth Symphony  
    **Beethoven**
-4. Not Bach: this Italian composer wrote The Four Seasons  
-   **Vivaldi**
-5. This German-born composer wrote the oratorio Messiah, with its Hallelujah Chorus  
-   **George Frideric Handel**
+4. This French composer's "Boléro" repeats one melody as the orchestra steadily builds  
+   **Maurice Ravel**
+5. This English composer wrote the orchestral suite "The Planets"  
+   **Gustav Holst**
 
 ### 37. Farm Life
 
@@ -518,10 +518,10 @@ _Difficulty: easy._
    **Eggs**
 3. This male chicken crows at sunrise  
    **Rooster**
-4. A baby pig is called this  
-   **Piglet**
-5. Farmers store grain in this tall, round tower  
+4. Farmers store grain in this tall, round tower  
    **Silo**
+5. A young cow that has not yet had a calf is called this  
+   **Heifer**
 
 ### 38. Around the House
 
@@ -533,10 +533,10 @@ _Difficulty: easy._
    **Refrigerator**
 3. This kitchen appliance heats leftovers in a minute or two  
    **Microwave**
-4. This machine sucks up dust and crumbs from the floor  
-   **Vacuum cleaner**
-5. This wall device lets you set the temperature of your home  
+4. This wall device lets you set the temperature of your home  
    **Thermostat**
+5. This is the name for the triangle of wall under the two slopes of a pointed roof  
+   **Gable**
 
 ### 39. Calendar Fun
 
@@ -548,10 +548,10 @@ _Difficulty: easy._
    **Monday**
 3. This is the first month of the year  
    **January**
-4. Halloween falls in this month  
-   **October**
-5. In a leap year, February has this many days  
-   **29**
+4. This month is named in honor of Julius Caesar  
+   **July**
+5. This is the name for either day of the year when day and night are nearly equal in length  
+   **Equinox**
 
 ## Final Round clues (11)
 
@@ -593,12 +593,12 @@ Christmas checklist:
    **Christmas tree**
 2. This ring of evergreen branches is often hung on a front door  
    **Wreath**
-3. These thin, sparkly strips are draped on branches to look like icicles  
-   **Tinsel**
-4. Tradition says you should kiss anyone standing under this hanging plant  
+3. Tradition says you should kiss anyone standing under this hanging plant  
    **Mistletoe**
-5. This plant from Mexico, with bright red leaves, is a favorite Christmas flower  
-   **Poinsettia**
+4. Tradition says decorations should come down by this night, January 5, the eve of Epiphany  
+   **Twelfth Night**
+5. The winter flower nicknamed the Christmas rose is not a rose at all, but a kind of this plant  
+   **Hellebore**
 
 ### C2. Santa's Workshop
 
@@ -608,10 +608,10 @@ Christmas checklist:
    **Nice**
 3. These little helpers build the toys in Santa's workshop  
    **Elves**
-4. In stories, Santa slides down this to deliver presents  
-   **Chimney**
-5. In Britain, Santa is often called by this two-word name  
+4. In Britain, Santa is often called by this two-word name  
    **Father Christmas**
+5. Dutch children call St. Nicholas by this name, which gave us the words "Santa Claus"  
+   **Sinterklaas**
 
 ### C3. Reindeer Games
 
@@ -621,10 +621,10 @@ Christmas checklist:
    **Eight**
 3. This reindeer shares its name with the winged god of love  
    **Cupid**
-4. In North America, wild reindeer are known by this name  
-   **Caribou**
-5. This reindeer's name comes from the German word for thunder  
+4. This reindeer's name comes from the German word for thunder  
    **Donner**
+5. Rudolph first appeared in a 1939 booklet written for this American department store chain  
+   **Montgomery Ward**
 
 ### C4. Christmas Treats
 
@@ -636,8 +636,8 @@ Christmas checklist:
    **Gingerbread**
 4. This creamy holiday drink is made with milk, sugar and eggs  
    **Eggnog**
-5. This dense cake packed with candied fruit and nuts is a famously joked-about gift  
-   **Fruitcake**
+5. This German fruit bread, dusted with powdered sugar, is a Christmas classic  
+   **Stollen**
 
 ### C5. Carol Corner
 
@@ -647,10 +647,10 @@ Christmas checklist:
    **Holly**
 3. On the first day of Christmas, my true love gave me this bird in a pear tree  
    **Partridge**
-4. This peaceful carol was first sung in Austria in 1818  
-   **Silent Night**
-5. In "The Twelve Days of Christmas," this many lords are a-leaping  
-   **Ten**
+4. In a well-known carol, this good king looks out on the Feast of Stephen  
+   **Wenceslas**
+5. This composer's melody became the usual tune for "Hark! The Herald Angels Sing"  
+   **Felix Mendelssohn**
 
 ### C6. Snow Day
 
@@ -660,10 +660,10 @@ Christmas checklist:
    **Igloo**
 3. This is a huge mass of snow sliding down a mountainside  
    **Avalanche**
-4. This is a heavy snowstorm with strong winds that make it hard to see  
-   **Blizzard**
-5. Most snowflakes have this many sides or points  
+4. Most snowflakes have this many sides or points  
    **Six**
+5. Skiers use this word for the bumps of packed snow on a slope  
+   **Moguls**
 
 ### C7. Holiday Movies
 
@@ -675,8 +675,8 @@ Christmas checklist:
    **Elf**
 4. In "Miracle on 34th Street," Kris Kringle works as Santa at this New York department store  
    **Macy's**
-5. In "It's a Wonderful Life," this guardian angel helps George Bailey to earn his wings  
-   **Clarence**
+5. In the 1954 film "White Christmas," the big show is staged at a country inn in this state  
+   **Vermont**
 
 ### C8. A Christmas Carol
 
@@ -686,10 +686,10 @@ Christmas checklist:
    **Charles Dickens**
 3. After his old partner's visit, this many spirits come to see Scrooge  
    **Three**
-4. This is the name of Bob Cratchit's sick young son  
-   **Tiny Tim**
-5. This was the name of Scrooge's dead business partner, who appears in chains  
+4. This was the name of Scrooge's dead business partner, who appears in chains  
    **Jacob Marley**
+5. This jolly merchant threw a lively Christmas Eve party when he had two young apprentices  
+   **Fezziwig**
 
 ### C9. Christmas Around the World
 
@@ -699,10 +699,10 @@ Christmas checklist:
    **Piñata**
 3. The custom of decorating a Christmas tree is usually traced to this European country  
    **Germany**
-4. In Japan, many families have fried chicken from this fast-food chain at Christmas  
-   **KFC**
-5. In Italy, this kindly witch brings gifts on the night of January 5  
+4. In Italy, this kindly witch brings gifts on the night of January 5  
    **La Befana**
+5. In Iceland, thirteen mischievous figures visit one by one before Christmas. In English they are called this  
+   **Yule Lads**
 
 ### C10. Under the Wrapping
 
@@ -712,10 +712,10 @@ Christmas checklist:
    **Fireplace**
 3. In this office gift swap, you don't know who drew your name  
    **Secret Santa**
-4. In Canada and the UK, December 26 is this holiday  
-   **Boxing Day**
-5. In this gift-exchange game, named after a pale animal, players can steal each other's presents  
+4. In this gift-exchange game, named after a pale animal, players can steal each other's presents  
    **White elephant**
+5. In 1917 the brothers behind this greeting card company began selling envelope liners as gift wrap  
+   **Hallmark**
 
 ### C11. Christmas by the Numbers
 
@@ -725,10 +725,10 @@ Christmas checklist:
    **24**
 3. New Year's Eve is this many days after Christmas Day  
    **Six**
-4. Kwanzaa, which begins on December 26, lasts this many days  
-   **Seven**
-5. In "The Twelve Days of Christmas," this many maids are a-milking  
-   **Eight**
+4. Christmas Day comes this many days after Halloween  
+   **55**
+5. Counting every repeat, "The Twelve Days of Christmas" hands out this many gifts in total  
+   **364**
 
 ### C12. Winter Wonderland
 
@@ -738,10 +738,10 @@ Christmas checklist:
    **Scarf**
 3. Unlike gloves, these keep all four fingers together  
    **Mittens**
-4. This long, flat-bottomed sled has a front that curls up  
-   **Toboggan**
-5. This shortest day of the year in the Northern Hemisphere falls around December 21  
-   **Winter solstice**
+4. This winter sport combines cross-country skiing with rifle shooting  
+   **Biathlon**
+5. In this Olympic sliding sport, racers hurtle down an icy track head first on a small sled  
+   **Skeleton**
 
 ## Christmas Final Round clues (5)
 
@@ -971,10 +971,10 @@ _Difficulty: easy._
    **Turkey**
 3. A baby dog is called this  
    **Puppy**
-4. This gray, long-eared relative of the horse says "hee-haw"  
-   **Donkey**
-5. This small yellow songbird shares its name with a group of islands off the coast of Africa  
+4. This small yellow songbird shares its name with a group of islands off the coast of Africa  
    **Canary**
+5. This bird of prey that plunges into water to catch fish is nicknamed the fish hawk  
+   **Osprey**
 
 ### W2. Y Not? Tasty Words
 
@@ -986,10 +986,10 @@ _Difficulty: medium._
    **Candy**
 3. This small red fruit sits on top of an ice cream sundae  
    **Cherry**
-4. This brown sauce is poured over mashed potatoes and turkey  
-   **Gravy**
-5. This sweet-and-spicy condiment from India is often made with mango  
+4. This sweet-and-spicy condiment from India is often made with mango  
    **Chutney**
+5. The roasted root of this plant is used as a coffee substitute, famously in New Orleans  
+   **Chicory**
 
 ### W3. Y Not? Countries
 
@@ -1001,10 +1001,10 @@ _Difficulty: medium._
    **Norway**
 3. This European country is famous for Oktoberfest and the Black Forest  
    **Germany**
-4. The capital of this European country is Budapest  
-   **Hungary**
-5. This South American country has Montevideo as its capital and borders Argentina and Brazil  
+4. This South American country has Montevideo as its capital and borders Argentina and Brazil  
    **Uruguay**
+5. This landlocked South American country has Asunción as its capital  
+   **Paraguay**
 
 ### W4. Y Not? Around the House
 
@@ -1016,10 +1016,10 @@ _Difficulty: medium._
    **Balcony**
 3. This brick or stone structure carries smoke up and out of a fireplace  
    **Chimney**
-4. This small kitchen closet stores dry foods like pasta and cereal  
-   **Pantry**
-5. This is the name for a room set up for a baby  
-   **Nursery**
+4. This heavy woven picture is hung on a wall as decoration  
+   **Tapestry**
+5. In grand old houses, this small room off the kitchen was where the dishes were washed  
+   **Scullery**
 
 ### W5. B Is for... Anything
 
@@ -1031,10 +1031,10 @@ _Difficulty: easy._
    **Bee**
 3. A teddy is a toy version of this furry animal  
    **Bear**
-4. This flying mammal hangs upside down to sleep  
-   **Bat**
-5. A famous wall once divided this German capital in two  
+4. A famous wall once divided this German capital in two  
    **Berlin**
+5. This African tree with a hugely thick trunk can store water inside it  
+   **Baobab**
 
 ### W6. S Is for... Anything
 
@@ -1046,10 +1046,10 @@ _Difficulty: medium._
    **Snake**
 3. Madrid is the capital of this European country  
    **Spain**
-4. This planet, famous for its rings, is sixth from the Sun  
-   **Saturn**
-5. This Italian island is the largest island in the Mediterranean Sea  
+4. This Italian island is the largest island in the Mediterranean Sea  
    **Sicily**
+5. Sailors used this instrument to measure the angle of a star above the horizon  
+   **Sextant**
 
 ### W7. M Is for... Anything
 
@@ -1063,8 +1063,8 @@ _Difficulty: medium._
    **Mount Rushmore**
 4. Lemurs live on this large island country off the southeast coast of Africa  
    **Madagascar**
-5. This long river flows from Minnesota down to the Gulf of Mexico  
-   **Mississippi River**
+5. The extinct dodo lived only on this Indian Ocean island  
+   **Mauritius**
 
 ### W8. T Is for... Anything
 
@@ -1076,10 +1076,10 @@ _Difficulty: easy._
    **Tomato**
 3. This city is the capital of Japan  
    **Tokyo**
-4. In Aesop's fable, the hare loses a race to this slow animal with a shell  
-   **Tortoise**
-5. This colorful spring flower is strongly linked with the Netherlands  
-   **Tulip**
+4. This is the name for a set of three connected books or films  
+   **Trilogy**
+5. This city in Mali was a famous center of learning, and its name now means somewhere very far away  
+   **Timbuktu**
 
 ### W9. Before & After: Snack Attack
 
@@ -1093,8 +1093,8 @@ _Difficulty: easy._
    **Ice Cream Cheese**
 4. A classic dessert with a lattice crust meets a circle graph split into slices  
    **Apple Pie Chart**
-5. A small frosted treat baked in a paper liner meets a party game where you walk around numbered squares to win a dessert  
-   **Cupcake Walk**
+5. The small, tart citrus fruit in a famous Florida pie meets the center of public attention  
+   **Key Limelight**
 
 ### W10. Before & After: Around Town
 
@@ -1106,10 +1106,10 @@ _Difficulty: medium._
    **Post Office Chair**
 3. A red emergency vehicle with a ladder meets a highway rest area for big rigs  
    **Fire Truck Stop**
-4. A place to swim laps in summer meets the felt-topped table where you play billiards  
-   **Swimming Pool Table**
-5. The red, yellow and green signal at an intersection meets a coastal tower that guides ships  
+4. The red, yellow and green signal at an intersection meets a coastal tower that guides ships  
    **Traffic Lighthouse**
+5. The building where a judge hears cases meets a sentence that keeps you from leaving home  
+   **Courthouse Arrest**
 
 ### W11. Before & After: Animal Mashups
 
@@ -1121,10 +1121,10 @@ _Difficulty: medium._
    **Catfish Sticks**
 3. A wrinkly, flat-faced dog breed meets a vehicle pulled across the snow by huskies  
    **Bulldog Sled**
-4. The national bird of the United States meets the highest rank a Scout can earn  
-   **Bald Eagle Scout**
-5. A tiny fish whose father carries the babies meets the U-shaped iron nailed to a hoof  
+4. A tiny fish whose father carries the babies meets the U-shaped iron nailed to a hoof  
    **Seahorseshoe**
+5. The big cat also called a cougar meets the biggest portion when something is divided up  
+   **Mountain Lion's Share**
 
 ### W12. Before & After: Famous Names
 
@@ -1134,12 +1134,12 @@ _Difficulty: hard._
    **Statue of Liberty Bell**
 2. The explorer who sailed for Spain in 1492 meets the October holiday named after him  
    **Christopher Columbus Day**
-3. The 16th U.S. president meets the Washington, D.C. monument with his huge seated statue  
-   **Abraham Lincoln Memorial**
-4. The Italian artist who painted The Last Supper meets Dan Brown's 2003 mystery novel  
+3. The Italian artist who painted The Last Supper meets Dan Brown's 2003 mystery novel  
    **Leonardo da Vinci Code**
-5. San Francisco's famous red suspension bridge meets a 1970 hit by Simon & Garfunkel  
-   **Golden Gate Bridge Over Troubled Water**
+4. The film star who became Princess of Monaco meets the first winner of "American Idol"  
+   **Grace Kelly Clarkson**
+5. The author of "The Call of the Wild" meets the crossing that keeps falling down in a nursery rhyme  
+   **Jack London Bridge**
 
 ### W13. Rhyme Time: Starter Rhymes
 
@@ -1151,10 +1151,10 @@ _Difficulty: easy._
    **Fat Cat**
 3. A happy father  
    **Glad Dad**
-4. A soaking-wet goldfish or puppy  
-   **Wet Pet**
-5. A place to sleep with crimson sheets  
-   **Red Bed**
+4. A cozy, comfortable carpet  
+   **Snug Rug**
+5. Identical twins who are both up to mischief  
+   **Double Trouble**
 
 ### W14. Rhyme Time: Silly Pairs
 
@@ -1166,10 +1166,10 @@ _Difficulty: medium._
    **Star Car**
 3. The strength of blossoms  
    **Flower Power**
-4. Odd-looking whiskers on a chin  
-   **Weird Beard**
-5. A robber who steals only steaks  
+4. A robber who steals only steaks  
    **Beef Thief**
+5. A preacher with evil plans  
+   **Sinister Minister**
 
 ### W15. Rhyme Time: Animal Rhymes
 
@@ -1181,10 +1181,10 @@ _Difficulty: medium._
    **Mouse House**
 3. Dinner for a flipper-footed animal that barks  
    **Seal Meal**
-4. Letters delivered by a slow creature with a shell  
-   **Snail Mail**
-5. A big fuss made by a woolly animal from the Andes  
+4. A big fuss made by a woolly animal from the Andes  
    **Llama Drama**
+5. The last car on a train, reserved for a giant antlered animal  
+   **Moose Caboose**
 
 ### W16. Rhyme Time: Brain Benders
 
@@ -1196,10 +1196,10 @@ _Difficulty: hard._
    **Phony Pony**
 3. A courtroom official's chocolate candy  
    **Judge Fudge**
-4. A relaxed string instrument that's bigger than a viola  
-   **Mellow Cello**
-5. A feeling that comes from the sea  
+4. A feeling that comes from the sea  
    **Ocean Emotion**
+5. A diary that gets written only after dark  
+   **Nocturnal Journal**
 
 ### W17. Hidden Animal in the Quote
 
@@ -1211,10 +1211,10 @@ _Difficulty: easy._
    **Dog**
 3. A farm animal that moos hides in "We love taco Wednesday"  
    **Cow**
-4. A farm animal that oinks hides in "Stop! I got it!"  
-   **Pig**
-5. A flying animal that sleeps upside down hides in "The crab attacked my toe"  
-   **Bat**
+4. A striped jungle hunter hides in "Spray the anti-germ soap"  
+   **Tiger**
+5. A desert animal with humps hides in "Grandma came late"  
+   **Camel**
 
 ### W18. Hidden Fruit in the Quote
 
@@ -1226,10 +1226,10 @@ _Difficulty: medium._
    **Lime**
 3. A fuzzy brown fruit with green insides hides in "Let's ski with Grandma"  
    **Kiwi**
-4. A sweet, sticky fruit from a palm tree hides in "Fred ate early"  
-   **Date**
-5. A soft purple fruit often eaten dried hides in "What if I go first?"  
-   **Fig**
+4. A fruit hides in "Tell me long stories"  
+   **Melon**
+5. A fruit hides in "Grandpa, pay attention"  
+   **Papaya**
 
 ### W19. Hidden Color in the Quote
 
@@ -1241,10 +1241,10 @@ _Difficulty: medium._
    **Tan**
 3. The color of a flamingo hides in "Hop in, Kim!"  
    **Pink**
-4. The color of storm clouds hides in "We saw a big ray at the aquarium"  
-   **Gray**
-5. The color of a first-place medal hides in "They live in a big old house"  
-   **Gold**
+4. A color hides in "Write all of it down"  
+   **Teal**
+5. A color hides in "Jo lives here"  
+   **Olive**
 
 ### W20. Hidden Body Part in the Quote
 
@@ -1256,7 +1256,7 @@ _Difficulty: hard._
    **Arm**
 3. This sits below your mouth, hidden in "a beach in summer"  
    **Chin**
-4. You smell with this, hidden in "Take the piano seat"  
-   **Nose**
-5. The back of your foot, hidden in "Look, the elk ran off"  
-   **Heel**
+4. A body part hides in "Watch the camel bow"  
+   **Elbow**
+5. A body part hides in "It's pine wood"  
+   **Spine**

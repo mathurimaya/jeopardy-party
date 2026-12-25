@@ -154,24 +154,40 @@ describe("autosave around an accepted suggestion", () => {
 });
 
 describe("AiSuggestions", () => {
-  const render = (request: AiRequest | undefined, busy = false) =>
+  const render = (request: AiRequest | undefined, busy = false, extra: Record<string, unknown> = {}) =>
     renderToStaticMarkup(
       createElement(AiSuggestions, {
-        label: "Suggest alternatives with AI",
+        label: "Suggest a new clue",
         request,
         busy,
         values: [200, 400],
         onSuggest: () => {},
         onAccept: () => {},
         onDismiss: () => {},
+        ...extra,
       }),
     ).replaceAll("<!-- -->", "");
 
   it("offers the button, and disables it while a request is in flight", () => {
-    expect(render(undefined)).toContain("Suggest alternatives with AI");
+    expect(render(undefined)).toContain("Suggest a new clue");
     expect(render(undefined)).not.toContain('disabled=""');
     expect(render({ status: "loading" }, true)).toMatch(/<button[^>]*disabled=""[^>]*>Thinking…/);
     expect(render(undefined, true)).toContain('disabled=""');
+  });
+
+  it("offers Easier, Similar and Harder for a clue, starting at Similar", () => {
+    const html = render(undefined, false, { levels: true });
+    expect(html).toContain(">Easier</option>");
+    expect(html).toContain('value="similar" selected="">Similar</option>');
+    expect(html).toContain(">Harder</option>");
+    expect(render(undefined)).not.toContain("<select");
+    expect(render(undefined, true, { levels: true })).toMatch(/<select[^>]*disabled=""/);
+  });
+
+  it("names its controls by row, and can leave out the busy note", () => {
+    const html = render(undefined, true, { levels: true, context: "for $200", quiet: true });
+    expect(html).toContain('Suggest a new clue<span class="sr-only"> for $200</span>');
+    expect(html).not.toContain("Another suggestion is still loading.");
   });
 
   it("shows a friendly error with a retry", () => {

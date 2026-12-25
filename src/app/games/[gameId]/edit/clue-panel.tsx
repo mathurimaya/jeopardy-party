@@ -116,6 +116,7 @@ export function CluePanel({
   clueText,
   answer,
   view,
+  busy = false,
   onChange,
   onFlush,
   onClose,
@@ -133,6 +134,8 @@ export function CluePanel({
   clueText: string;
   answer: string;
   view: SaveView;
+  /** Its whole column is being saved, so nothing can be typed. */
+  busy?: boolean;
   onChange: (field: "clueText" | "answer", value: string) => void;
   onFlush: () => void;
   onClose: () => void;
@@ -170,6 +173,7 @@ export function CluePanel({
         max={CLUE_TEXT_MAX_LENGTH}
         multiline
         autoFocus
+        readOnly={busy}
         onChange={(value) => onChange("clueText", value)}
         onBlur={onFlush}
       />
@@ -177,6 +181,7 @@ export function CluePanel({
         label="Answer"
         value={answer}
         max={ANSWER_MAX_LENGTH}
+        readOnly={busy}
         onChange={(value) => onChange("answer", value)}
         onBlur={onFlush}
       />
